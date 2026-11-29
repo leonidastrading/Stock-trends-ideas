@@ -119,14 +119,14 @@
  {
   "item": "C10",
   "ticker": "UI",
-  "status": "Not found",
-  "finding": "In progress.",
-  "form": "",
-  "period": "",
-  "filing_date": "",
-  "accession_number": "",
-  "url": "",
-  "location": "",
-  "quote": ""
+  "status": "Verified",
+  "finding": "Robert Pera received no salary, bonus, stock or option awards in fiscal 2026, 2025 or 2024; he cut his base salary to $0.00 in July 2013 and has had no equity awards from fiscal 2011 to 2026. His Summary Compensation Table total is not zero, though: \"all other compensation\" of $1,088,017 (FY2026), $630,709 (FY2025) and $810,475 (FY2024), the incremental cost of personal use of the company airplane plus FICA tax reimbursements on it.",
+  "form": "DEF 14A",
+  "period": "Fiscal 2026 (year ended 2026-06-30)",
+  "filing_date": "2026-10-23",
+  "accession_number": "0001511737-26-000063",
+  "url": "https://www.sec.gov/Archives/edgar/data/1511737/000151173726000063/ubnt-20261023.htm",
+  "location": "Compensation Discussion and Analysis, Chief Executive Officer (p. 25); Fiscal 2026 Summary Compensation Table and footnote (3) (p. 30).",
+  "quote": "In July 2013, Mr. Pera determined to reduce his base salary to $0.00 per fiscal year. ... Robert J. Pera | 2026 | — | — | — | — | 1,088,017 | 1,088,017"
  }
 ]

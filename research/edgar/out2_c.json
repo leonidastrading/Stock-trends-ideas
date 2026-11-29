@@ -93,15 +93,15 @@
   {
     "item": "C27",
     "ticker": "GOOGL",
-    "status": "Not found",
-    "finding": "In progress; not yet checked.",
-    "form": "",
-    "period": "",
-    "filing_date": "",
-    "accession_number": "",
-    "url": "",
-    "location": "",
-    "quote": ""
+    "status": "Verified",
+    "finding": "The step-up is confirmed, but by the earnings-release exhibits to 8-Ks, not by the 10-K/10-Qs. Ex. 99.1 of the 4 Feb 2025 8-K expects about $75 billion of 2025 capex; Ex. 99.1 of the 23 Jul 2025 8-K raises this to about $85 billion; Ex. 99.1 of the 29 Oct 2025 8-K gives a range of $91 billion to $93 billion. The FY2024 10-K and Q1 to Q3 2025 10-Q MD&A give no dollar guidance, only that investment will increase and (Q3) that full-year 2025 capex will exceed 2024; nine-month 2025 capex was $63.6 billion.",
+    "form": "8-K",
+    "period": "FY2025 guidance",
+    "filing_date": "2025-02-04; 2025-07-23; 2025-10-29",
+    "accession_number": "0001652044-25-000010; 0001652044-25-000056; 0001652044-25-000087",
+    "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204425000010/googexhibit991q42024.htm; https://www.sec.gov/Archives/edgar/data/1652044/000165204425000056/googexhibit991q22025.htm; https://www.sec.gov/Archives/edgar/data/1652044/000165204425000087/googexhibit991q32025.htm",
+    "location": "Ex. 99.1 earnings press releases (CEO quote / highlights); also checked FY2024 10-K and Q1-Q3 2025 10-Q MD&A, 'Capital Expenditures and Leases'",
+    "quote": "we expect to invest approximately $75 billion in capital expenditures in 2025 ... capital expenditures in 2025 to approximately $85 billion ... we now expect 2025 capital expenditures to be in a range of $91 billion to $93 billion."
   },
   {
     "item": "C28",

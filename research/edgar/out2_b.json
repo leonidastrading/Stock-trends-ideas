@@ -41,15 +41,15 @@
  {
   "item": "C14",
   "ticker": "QCOM",
-  "status": "Not found",
-  "finding": "Not yet checked.",
-  "form": "",
-  "period": "",
-  "filing_date": "",
-  "accession_number": "",
-  "url": "",
-  "location": "",
-  "quote": ""
+  "status": "Partly verified",
+  "finding": "Veoneer/Arriver: closed 1 Apr 2022, total cash consideration $4.7 billion ($4.6 billion for Veoneer stock, awards and notes plus a $110 million Magna termination fee); Qualcomm kept Arriver, and SSW Partners kept the Non-Arriver businesses to sell. Alphawave: completed 18 Dec 2025 (fiscal 2026) for an accounting purchase price of $2.3 billion ($1.8 billion in equity from 11 million shares, plus $301 million cash). Autotalks and Arduino are not named in any 10-K from FY2022 to FY2026, or in any Qualcomm 10-K, 10-Q or 8-K found by EDGAR full-text search. They may be among the unnamed deals: FY2025 seven businesses for $668 million in total; FY2026 eight other businesses for $1.1 billion (plus Modular, 28 Jul 2026, $2.6 billion).",
+  "form": "10-K",
+  "period": "FY2022 to FY2026",
+  "filing_date": "2022-11-02; 2023-11-01; 2025-11-05; 2026-11-04",
+  "accession_number": "0000804328-22-000021; 0000804328-23-000055; 0000804328-25-000085; 0000804328-26-000128",
+  "url": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+  "location": "Note 9 Acquisitions (FY2022, FY2025, FY2026 10-Ks); Note 9 Acquisitions and Divestitures (FY2023 10-K)",
+  "quote": "On December 18, 2025 (the Alphawave Closing Date), we completed the acquisition of Alphawave IP Group plc (Alphawave) for an accounting purchase price of $ 2.3 billion"
  },
  {
   "item": "C15",
