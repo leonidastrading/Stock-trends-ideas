@@ -5,7 +5,7 @@
  * open at the previous close (the OCC publishes it before the open), so a day's new positions show up
  * in the next day's chain. No key needed.
  */
-import { getText } from "../http";
+import { getTextOrRelay } from "./relay-fetch";
 
 const BROWSER = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", accept: "application/json" };
 
@@ -36,9 +36,10 @@ export async function optionChain(symbol: string, fetchImpl?: typeof fetch): Pro
   // Its state goes on the health panel: a failing chain is why a dealer-gamma or options reading is missing.
   const report = (ok: boolean, detail: string) => (fetchImpl ? undefined : import("../scout/health").then(({ reportHealth }) => reportHealth("cboe_options", ok, detail)).catch(() => undefined));
   try {
-    const body = await getText(`https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(symbol)}.json`, { headers: BROWSER, fetchImpl, cacheMs: 0, minIntervalMs: 150, timeoutMs: 30000 });
+    // Cboe's CDN refuses Vercel's addresses at times (a Cloudflare challenge): then the relay fetches it.
+    const { body, via } = await getTextOrRelay(`https://cdn.cboe.com/api/global/delayed_quotes/options/${encodeURIComponent(symbol)}.json`, { headers: BROWSER, fetchImpl, cacheMs: 0, minIntervalMs: 150, timeoutMs: 30000 });
     const chain = parseChain(JSON.parse(body), symbol);
-    await report(!!chain && chain.contracts.length > 0, chain ? `${symbol}: ${chain.contracts.length} contracts, as of ${chain.asOf}` : `${symbol}: the reply had no option chain`);
+    await report(!!chain && chain.contracts.length > 0, chain ? `${symbol}: ${chain.contracts.length} contracts, as of ${chain.asOf}${via === "relay" ? " (through the relay)" : ""}` : `${symbol}: the reply had no option chain`);
     return chain;
   } catch (e) {
     // One stock with no listed options is not the source failing; an index fund or a large stock failing is.

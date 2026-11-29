@@ -5,8 +5,15 @@ User-Agent, while the rest of sec.gov answers normally. This relay runs on anoth
 project that already hosts the news-alerts worker) and forwards the scout's EDGAR searches.
 
 It is one file with no dependencies. It accepts `GET /fetch?url=<encoded url>` with `Authorization: Bearer $RELAY_TOKEN`,
-forwards the request to an allow-listed host (`efts.sec.gov` by default) with the declared SEC User-Agent, and returns the
-upstream status and body. Anything else is refused. `GET /health` reports the allowed hosts.
+forwards the request to an allow-listed host (by default `efts.sec.gov`, `cdn.cboe.com` for option chains and VIX, and
+`www.globenewswire.com` for press releases, all of which refuse Vercel's addresses) and returns the upstream status and
+body. The declared SEC User-Agent, with its contact email, is sent only to sec.gov hosts; other hosts get an ordinary
+browser User-Agent. Anything else is refused. `GET /health` reports the allowed hosts.
+
+## Updating it
+
+After pulling a new version of this repository, run `bash relay/mac-setup.sh` again on the Mac: it copies the new
+`server.mjs` into `~/.edgar-relay`, keeps the token and the User-Agent, and restarts the service.
 
 ## Run it on your own Mac (recommended)
 

@@ -1,13 +1,15 @@
 /**
- * EDGAR relay: a tiny HTTP service for a network the SEC's full-text search
- * host accepts (it refuses Vercel's addresses). It forwards one GET at a time
- * to an allow-listed host, with the declared SEC User-Agent, and returns the
- * body. No dependencies: `node server.mjs`.
+ * Relay: a tiny HTTP service on a network the sites accept (the SEC's full-text
+ * search, Cboe's delayed quotes and GlobeNewswire refuse Vercel's addresses). It
+ * forwards one GET at a time to an allow-listed host and returns the body. The
+ * declared SEC User-Agent (with its contact email) goes only to sec.gov hosts;
+ * every other host gets an ordinary browser User-Agent. No dependencies:
+ * `node server.mjs`.
  *
  * Environment:
  *   RELAY_TOKEN          required; callers send "Authorization: Bearer <token>"
  *   SEC_USER_AGENT       required; "Name email" as the SEC asks
- *   RELAY_ALLOWED_HOSTS  optional; comma-separated, default "efts.sec.gov"
+ *   RELAY_ALLOWED_HOSTS  optional; comma-separated, default "efts.sec.gov,cdn.cboe.com,www.globenewswire.com"
  *   PORT                 optional; default 8080
  *
  *   GET /health                      -> { ok: true, hosts: [...] }
@@ -15,7 +17,11 @@
  */
 import { createServer } from "node:http";
 
-const DEFAULT_HOSTS = ["efts.sec.gov"];
+const DEFAULT_HOSTS = ["efts.sec.gov", "cdn.cboe.com", "www.globenewswire.com"];
+const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+
+/** The SEC's hosts get the declared "Name email" User-Agent; no other site is sent the contact. */
+export const isSec = (host) => host === "sec.gov" || host.endsWith(".sec.gov");
 
 export function allowed(url, hosts = DEFAULT_HOSTS) {
   try {
@@ -54,7 +60,9 @@ export function createRelay({ token, userAgent, hosts = DEFAULT_HOSTS, fetchImpl
     try {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), 25000);
-      const up = await fetchImpl(target, { headers: { "user-agent": userAgent, accept: "application/json, text/plain, */*", "accept-encoding": "gzip, deflate" }, signal: ctl.signal });
+      const host = new URL(target).host;
+      const ua = isSec(host) ? userAgent : BROWSER_UA;
+      const up = await fetchImpl(target, { headers: { "user-agent": ua, accept: "application/json, application/rss+xml, application/xml, text/xml, text/plain, */*", "accept-encoding": "gzip, deflate" }, signal: ctl.signal });
       clearTimeout(timer);
       const body = await up.text();
       res.writeHead(up.status, { "content-type": up.headers.get("content-type") ?? "text/plain", "x-relay-host": new URL(target).host });

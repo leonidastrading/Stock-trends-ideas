@@ -40,11 +40,12 @@ export async function treasuryYields(year: number, fetchImpl?: typeof fetch): Pr
 export interface Vix { last: number; changePct: number | null; avg1y: number | null }
 
 export async function vix(fetchImpl?: typeof fetch): Promise<Vix | null> {
-  const q = JSON.parse(await getText("https://cdn.cboe.com/api/global/delayed_quotes/quotes/_VIX.json", { headers: BROWSER, fetchImpl, cacheMs: 10 * 60000 })) as { data?: { current_price?: number; price_change_percent?: number } };
+  const { getTextOrRelay } = await import("../sources/relay-fetch");
+  const q = JSON.parse((await getTextOrRelay("https://cdn.cboe.com/api/global/delayed_quotes/quotes/_VIX.json", { headers: BROWSER, fetchImpl, cacheMs: 10 * 60000 })).body) as { data?: { current_price?: number; price_change_percent?: number } };
   if (!q.data?.current_price) return null;
   let avg1y: number | null = null;
   try {
-    const hist = await getText("https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv", { headers: BROWSER, fetchImpl, cacheMs: 6 * 60 * 60000 });
+    const hist = (await getTextOrRelay("https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv", { headers: BROWSER, fetchImpl, cacheMs: 6 * 60 * 60000 })).body;
     const closes = hist.trim().split(/\r?\n/).slice(-252).map((l) => Number(l.split(",")[4])).filter((x) => x > 0);
     if (closes.length > 100) avg1y = closes.reduce((a, b) => a + b, 0) / closes.length;
   } catch {

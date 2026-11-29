@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { edgar, route } from "@/lib/sources/edgar";
 // @ts-expect-error plain JavaScript module
-import { allowed, createRelay } from "../relay/server.mjs";
+import { allowed, createRelay, isSec } from "../relay/server.mjs";
 
 const upstream: typeof fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const h = new Headers(init?.headers);
@@ -33,7 +33,7 @@ describe("edgar relay", () => {
     const ok = await fetch(`${base}/fetch?url=${target}`, { headers: { authorization: "Bearer t0k" } });
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { hits: { total: { value: number } } }).hits.total.value).toBe(11);
-    expect(((await (await fetch(`${base}/health`)).json()) as { hosts: string[] }).hosts).toEqual(["efts.sec.gov"]);
+    expect(((await (await fetch(`${base}/health`)).json()) as { hosts: string[] }).hosts).toEqual(["efts.sec.gov", "cdn.cboe.com", "www.globenewswire.com"]);
   });
   it("the scout's EDGAR source goes through the relay when configured", async () => {
     expect(route({} as NodeJS.ProcessEnv)).toBeNull();
@@ -76,5 +76,23 @@ describe("swing login check", () => {
     const bad = await testSwingLogin(env, (async () => new Response("no", { status: 401, headers: { "www-authenticate": "Basic" } })) as unknown as typeof fetch);
     expect(bad.ok).toBe(false);
     expect(bad.message).toMatch(/not this app's/);
+  });
+});
+
+describe("relay user agent", () => {
+  it("sends the SEC contact only to sec.gov hosts", async () => {
+    expect([isSec("efts.sec.gov"), isSec("www.sec.gov"), isSec("cdn.cboe.com"), isSec("notsec.gov")]).toEqual([true, true, false, false]);
+    const seen: string[] = [];
+    const up = (async (_u: RequestInfo | URL, init?: RequestInit) => { seen.push(new Headers(init?.headers).get("user-agent") ?? ""); return new Response("{}", { status: 200 }); }) as typeof fetch;
+    const s = createRelay({ token: "t", userAgent: "Test Person test@example.com", fetchImpl: up, minIntervalMs: 0 });
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+    const b = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    await fetch(`${b}/fetch?url=${encodeURIComponent("https://cdn.cboe.com/api/global/delayed_quotes/quotes/_VIX.json")}`, { headers: { authorization: "Bearer t" } });
+    await fetch(`${b}/fetch?url=${encodeURIComponent("https://www.globenewswire.com/RssFeed/x")}`, { headers: { authorization: "Bearer t" } });
+    await fetch(`${b}/fetch?url=${encodeURIComponent("https://efts.sec.gov/LATEST/search-index?q=x")}`, { headers: { authorization: "Bearer t" } });
+    await new Promise<void>((r) => s.close(() => r()));
+    expect(seen[0]).toMatch(/^Mozilla/);
+    expect(seen[1]).toMatch(/^Mozilla/);
+    expect(seen[2]).toBe("Test Person test@example.com");
   });
 });

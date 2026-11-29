@@ -151,7 +151,9 @@ async function fastNewsFresh(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch | u
     async (x) => { if (!fetchImpl) await import("../scout/health").then(({ reportHealth }) => reportHealth(source, true, `${x.length} items`)).catch(() => undefined); return x; },
     async (e) => { if (!fetchImpl) await import("../scout/health").then(({ reportHealth }) => reportHealth(source, false, e instanceof Error ? e.message : String(e))).catch(() => undefined); return [] as T[]; },
   );
-  const jobs: Array<Promise<NewsItem[]>> = WIRES.map((w) => seen(w.name === "GlobeNewswire" ? "wire_globenewswire" : "wire_prnewswire", getText(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 }).then((x) => wireItems(x, w.name, w.url))));
+  // GlobeNewswire refuses Vercel's addresses ("Access Denied"): its feed falls back to the relay.
+  const wire = (w: (typeof WIRES)[number]) => (w.name === "GlobeNewswire" ? import("./relay-fetch").then(({ getTextOrRelay }) => getTextOrRelay(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 })).then((x) => x.body) : getText(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 }));
+  const jobs: Array<Promise<NewsItem[]>> = WIRES.map((w) => seen(w.name === "GlobeNewswire" ? "wire_globenewswire" : "wire_prnewswire", wire(w).then((x) => wireItems(x, w.name, w.url))));
   for (const w of WORLD) jobs.push(getText(w.url, { headers: UA, fetchImpl, cacheMs: 30_000, timeoutMs: 6000, retries: 0 }).then((x) => worldItems(x, w.name, w.url)).catch(() => []));
   jobs.push(seen("nasdaq_halts", getText(HALTS, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 }).then(haltItems)));
   const ua = env.SEC_USER_AGENT?.trim();
