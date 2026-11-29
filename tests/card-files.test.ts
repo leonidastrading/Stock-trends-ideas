@@ -69,3 +69,29 @@ describe("card source files", () => {
     expect(fileUrl({ kind: "upload", filePath: "x.pdf", repo: null, fileSha: null })).toBeNull();
   });
 });
+
+describe("a card's source from its own record", () => {
+  const files = [
+    { path: "inbox/2026-11-20-alpha.json", sha: "old", readAt: "2026-11-19T10:00:00.000Z", result: { via: "block", ideas: 1 } },
+    { path: "inbox/2026-11-20-alpha.json", sha: "new", readAt: "2026-11-20T10:00:00.000Z", result: { via: "block", ideas: 1 } },
+    { path: "inbox/2026-11-20-alpha.json", sha: "later", readAt: "2026-11-25T10:00:00.000Z", result: { via: "block", ideas: 1 } },
+  ];
+  const card = (o: object) => ({ cardId: 1, origin: "human" as const, createdAt: "2026-11-20T12:00:00.000Z", term: null, observation: null, sourceLabel: null, ...o });
+
+  it("finds an inbox card's file by the name in its observation, the version read before the card", async () => {
+    const { sourceFromRecord } = await import("@/lib/scout/card-files");
+    const r = sourceFromRecord(card({ term: "inbox: Widgets", observation: 'Widgets. (From the inbox document "2026-11-20-alpha"; an idea from the bot.)' }), files, "me/bot");
+    expect(r).toMatchObject({ kind: "inbox", filePath: "inbox/2026-11-20-alpha.json", fileSha: "new", repo: "me/bot", label: "2026-11-20-alpha", matched: "from the card's own record" });
+    expect(sourceFromRecord(card({ term: "inbox: Widgets", observation: "no name here" }), files, "me/bot")).toMatchObject({ kind: "inbox", filePath: null });
+  });
+
+  it("names the desk, the stream file, a website, a paste or a note", async () => {
+    const { sourceFromRecord } = await import("@/lib/scout/card-files");
+    expect(sourceFromRecord(card({ origin: "scout", term: "story: chip ban" }), [], null)).toMatchObject({ kind: "scout", label: "Scout · story desk (News scan)" });
+    expect(sourceFromRecord(card({ term: "stream host: GPU", observation: "x (From the 2026-11-20 daily stream file; the stream host's idea.)" }), [], null)).toMatchObject({ kind: "stream", label: "Stream file · host (2026-11-20)" });
+    expect(sourceFromRecord(card({ origin: "scout", term: "site: new plant", observation: "x (From Acme Blog; an idea the scout read.)" }), [], null)).toMatchObject({ kind: "site", label: "Acme Blog" });
+    expect(sourceFromRecord(card({ term: "GPU", observation: "x (From an idea in text Vadim pasted in.)" }), [], null).kind).toBe("pasted");
+    expect(sourceFromRecord(card({ term: "GPU", observation: "I saw lines at the store", sourceLabel: "Your note" }), [], null).kind).toBe("note");
+    expect(sourceFromRecord(card({ term: "GPU", sourceLabel: "Dots" }), [], null)).toMatchObject({ kind: "note", label: "sent to research from Dots" });
+  });
+});

@@ -217,7 +217,8 @@ export async function cardSource(cardId: number): Promise<{ term: string; observ
 }
 
 /** Where an imported idea came from, kept once per card (see card_sources). */
-export interface CardFile { cardId: number; kind: "inbox" | "upload" | "pasted" | "site" | "stream"; filePath: string | null; fileSha: string | null; repo: string | null; label: string | null; ideaTerm: string | null; matched: "at creation" | "from the import log"; createdAt: string }
+export type SourceKind = "inbox" | "upload" | "pasted" | "note" | "site" | "stream" | "scout";
+export interface CardFile { cardId: number; kind: SourceKind; filePath: string | null; fileSha: string | null; repo: string | null; label: string | null; ideaTerm: string | null; matched: "at creation" | "from the import log" | "from the card's own record"; createdAt: string }
 
 const toCardFile = (r: Row): CardFile => ({ cardId: Number(r.card_id), kind: r.kind as CardFile["kind"], filePath: (r.file_path as string) ?? null, fileSha: (r.file_sha as string) ?? null, repo: (r.repo as string) ?? null, label: (r.label as string) ?? null, ideaTerm: (r.idea_term as string) ?? null, matched: r.matched as CardFile["matched"], createdAt: iso(r.created_at)! });
 
@@ -238,6 +239,12 @@ export async function allCardFiles(): Promise<CardFile[]> {
 /** Every inbox file read, with its sha (for linking older cards to the file they came from). */
 export async function inboxAll(): Promise<Array<{ path: string; sha: string; readAt: string; result: Record<string, unknown> | null }>> {
   return (await q(`SELECT path, sha, read_at, result FROM inbox_files ORDER BY read_at`)).map((r) => ({ path: r.path, sha: r.sha, readAt: iso(r.read_at)!, result: r.result ?? null }));
+}
+
+/** Each card with the candidate it was made from (the research term, observation and sending page), for its source. */
+export async function cardOrigins(): Promise<Array<{ cardId: number; origin: "scout" | "human"; createdAt: string; term: string | null; observation: string | null; sourceLabel: string | null }>> {
+  const rows = await q(`SELECT c.id, c.origin, c.created_at, k.term, k.observation, k.source_label FROM cards c LEFT JOIN LATERAL (SELECT term, observation, source_label FROM candidates WHERE card_id = c.id ORDER BY id LIMIT 1) k ON true ORDER BY c.id`);
+  return rows.map((r) => ({ cardId: Number(r.id), origin: r.origin as "scout" | "human", createdAt: iso(r.created_at)!, term: (r.term as string) ?? null, observation: (r.observation as string) ?? null, sourceLabel: (r.source_label as string) ?? null }));
 }
 
 /** Cards made from a research term (any case), with when their candidate was logged: queued ideas finish later. */

@@ -295,6 +295,10 @@ anything else happens. Cards, versions and track events are append-only, enforce
   exact version on the Inbox tab), in the CSV export (`source_kind`, `source_file`, `source_file_sha`, `source_bot`,
   `source_label`, `source_linked`) and on the Scoreboard ("Which sources produce what": results by bot, read from the
   file name `inbox/YYYY-MM-DD-<bot>.json`, and by file).
+  Every other card gets a source too, from its own record (the scout desk, your note, a paste, a website, the stream
+  file; an inbox card that names its document is matched to that file by name): written as the card is logged, and for
+  older cards by the hourly `cardfiles` job (and when the Scoreboard finds a card without one). The Scoreboard's
+  "Every card, by source" table scores them all.
 - **GitHub inbox**: an outside bot can drop documents for the scout by committing them to a folder in a GitHub repo
   (`GITHUB_INBOX_REPO`, `GITHUB_INBOX_PATH` default `inbox`, `GITHUB_INBOX_TOKEN` with read-only Contents). On each
   hourly call (or "Check the GitHub inbox" on Settings) the scout reads every new file (until near the call's deadline; opening the Inbox tab or a GitHub webhook to `/api/inbox-hook` starts a read at once): `.json` / `.md` / `.txt`

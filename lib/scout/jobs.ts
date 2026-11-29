@@ -29,6 +29,7 @@ export const JOBS = {
   watchlist: { everyMin: 720, about: "Watch-list upkeep: the scout's terms that are not terms (over four words, a card's title) and its quiet ones retire; at most 60 stay active" },
   earningsrepair: { everyMin: 10, about: "Earnings drift: rows an older scan measured a day late are measured again on the report day, 60 a pass until none are left" },
   pricecheck: { everyMin: 60, about: "Scoreboard: splits since each paper entry, and entries or closes that fail the price check (\"price unverified\")" },
+  cardfiles: { everyMin: 60, about: "every card's source: the exact inbox file from the import log, else the card's own record (new cards record it when logged)" },
   ratingstudy: { everyMin: 5, about: "the downgrade study (2019 to mid-2025): reads the news history in 4-minute passes until done, then does nothing" },
 } as const satisfies Record<string, { everyMin: number; about: string; rev?: number }>;
 export type JobName = keyof typeof JOBS;

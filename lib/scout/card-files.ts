@@ -7,6 +7,11 @@
  * creation.
  */
 import { labelOf } from "./inbox-record";
+import { docLabel, originTag } from "./origin-tag";
+import { PLAYER_LABEL, playerOf } from "./scoreboard";
+import type { CardFile, SourceKind } from "./store";
+
+export type SourceRow = Omit<CardFile, "createdAt">;
 
 export interface LogFile { path: string; sha: string; readAt: string; result: Record<string, unknown> | null }
 export interface LogRun { id: number; startedAt: string; detail: unknown }
@@ -69,10 +74,36 @@ export function matchPending(pending: Pending[], cards: Array<{ term: string; ca
   return out;
 }
 
-/** Link every imported card the log can account for; returns a line for the job log. */
+/**
+ * Pure: a card's source from its own record (the research term, the observation it was given, the page that sent it),
+ * for every card the import log cannot account for. An inbox card names its document in the observation
+ * ('From the inbox document "<label>"'), which is matched to the version of that file read last before the card.
+ */
+export function sourceFromRecord(c: { cardId: number; origin: "scout" | "human"; createdAt: string; term: string | null; observation: string | null; sourceLabel: string | null }, files: LogFile[], repo: string | null): SourceRow {
+  const term = c.term ?? undefined;
+  const player = playerOf(c.origin, term);
+  const doc = docLabel(c.observation);
+  const base = { cardId: c.cardId, fileSha: null, repo: null, ideaTerm: c.term, matched: "from the card's own record" as const };
+  if (player === "inbox_bot") {
+    const f = doc ? files.filter((x) => labelOf(x.path) === doc && !(typeof x.result?.via === "string" && (x.result.via as string).startsWith("twin of ")) && Date.parse(x.readAt) <= Date.parse(c.createdAt) + 60_000).sort((a, b) => b.readAt.localeCompare(a.readAt))[0] : undefined;
+    return { ...base, kind: "inbox", filePath: f?.path ?? null, fileSha: f?.sha ?? null, repo: f ? repo : null, label: doc ?? "inbox document (name not recorded)" };
+  }
+  if (player === "stream_host" || player === "stream_agent") {
+    const label = /From the (.+?) daily stream file/.exec(c.observation ?? "")?.[1] ?? null;
+    return { ...base, kind: "stream", filePath: null, label: `${PLAYER_LABEL[player]}${label ? ` (${label})` : ""}` };
+  }
+  if (player === "scout_sites" || (c.term ?? "").toLowerCase().startsWith("site:")) return { ...base, kind: "site", filePath: null, label: doc ?? "a website you follow" };
+  if (c.origin === "scout") return { ...base, kind: "scout", filePath: null, label: `${PLAYER_LABEL[player]} (${originTag(c.origin, term, c.observation).tag})` };
+  const o = c.observation ?? "";
+  const kind: SourceKind = c.sourceLabel === "Uploaded document" ? "upload" : /text Vadim pasted in/.test(o) ? "pasted" : "note";
+  const label = kind === "upload" ? "document uploaded on the Research tab (name not recorded)" : kind === "pasted" ? "text pasted into I noticed something" : c.sourceLabel && c.sourceLabel !== "Your note" ? `sent to research from ${c.sourceLabel}` : originTag(c.origin, term, c.observation).note;
+  return { ...base, kind, filePath: null, label };
+}
+
+/** Give every card its source: the exact file from the import log where it can be found, else the card's own record. */
 export async function backfillCardFiles(): Promise<string> {
   const store = await import("./store");
-  const [files, runs, have] = await Promise.all([store.inboxAll(), store.runsByAction("import", 5000), store.allCardFiles()]);
+  const [files, runs, have, origins] = await Promise.all([store.inboxAll(), store.runsByAction("import", 5000), store.allCardFiles(), store.cardOrigins()]);
   const repo = process.env.GITHUB_INBOX_REPO?.trim() || null;
   const { links, pending } = linksFromLog(files, runs);
   const taken = new Set([...have.map((h) => h.cardId), ...links.map((l) => l.cardId)]);
@@ -85,7 +116,19 @@ export async function backfillCardFiles(): Promise<string> {
     await store.addCardFile({ cardId: l.cardId, kind: l.kind, filePath: l.path, fileSha: l.sha, repo: l.kind === "inbox" ? repo : null, label: l.label, ideaTerm: l.term, matched: "from the import log" });
     added++;
   }
-  return `${added} card(s) linked to their source file (${have.length} already linked; ${pending.length - queued.length} queued idea(s) not matched)`;
+  // Pending queued ideas whose card may still be logged keep their slot: only cards that exist are written.
+  let fromRecord = 0, withFile = 0;
+  // A card logged in the last ten minutes is left alone: its own research step writes its source as it is logged.
+  const settled = Date.now() - 10 * 60_000;
+  for (const c of origins) {
+    if (known.has(c.cardId) || Date.parse(c.createdAt) > settled) continue;
+    known.add(c.cardId);
+    const row = sourceFromRecord(c, files, repo);
+    await store.addCardFile(row);
+    fromRecord++;
+    if (row.filePath) withFile++;
+  }
+  return `${added} card(s) linked to their file from the import log; ${fromRecord} more given their source from their own record (${withFile} of them matched to an inbox file by name); ${have.length} already had one`;
 }
 
 /** Pure: the bot's name from an inbox file name in the Inbox format (inbox/2026-11-20-<bot>.json), else the file name. */

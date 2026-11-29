@@ -285,9 +285,13 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   });
   const candidate = await store.addCandidate({ ...base, outcome: "card", reason: gated.status, cardId: stored.id });
   // The exact file the idea came from, written once with the card, so results can be scored by source file and bot.
-  if (input.provenance) {
+  {
     const p = input.provenance;
-    await store.addCardFile({ cardId: stored.id, kind: p.kind, filePath: p.path, fileSha: p.sha, repo: p.repo, label: p.label, ideaTerm: p.term, matched: "at creation" }).catch((err) => console.error(`card source not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
+    // An import knows its file; any other card (a scout desk, your note, a page that sent it) is described from its own record.
+    const row = p
+      ? { cardId: stored.id, kind: p.kind, filePath: p.path, fileSha: p.sha, repo: p.repo, label: p.label, ideaTerm: p.term, matched: "at creation" as const }
+      : await import("./card-files").then(({ sourceFromRecord }) => ({ ...sourceFromRecord({ cardId: stored.id, origin: input.origin, createdAt: stored.createdAt, term: input.term, observation: input.observation, sourceLabel: input.source?.label ?? null }, [], null), matched: "at creation" as const }));
+    await store.addCardFile(row).catch((err) => console.error(`card source not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
   }
   // Save the card's sources to the Wayback Machine (in the background job), so they stay verifiable.
   await import("./evidence-archive").then(({ queueEvidence, urlsIn }) => queueEvidence(urlsIn(`${JSON.stringify(gated.card)} ${input.observation ?? ""} ${input.source?.url ?? ""}`), `card:${stored.id}`)).catch(() => undefined);

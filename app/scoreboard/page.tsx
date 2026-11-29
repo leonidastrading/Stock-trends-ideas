@@ -135,8 +135,14 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const bySourceFile = splitBy(fromFiles, fileKey, byCalls(fileKey));
   const botRounds = rounds.filter((r) => r.player === "inbox_bot");
   const unlinked = botRounds.filter((r) => !fileOf.has(r.cardId)).length;
-  // Older cards not linked yet: link them from the import log after this page is sent (one at a time).
-  if (unlinked) after(async () => { if (await store.tryLock("lock:card-files", 300)) await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then((r) => console.log(`card files: ${r}`)).catch((err) => console.error(`card files failed: ${err instanceof Error ? err.message : String(err)}`)).finally(() => store.unlock("lock:card-files").catch(() => undefined)); });
+  const sourced = new Set(cardFiles.map((f) => f.cardId));
+  const sourceOf = new Map(cardFiles.map((f) => [f.cardId, f]));
+  const allKey = (r: Round) => { const f = sourceOf.get(r.cardId); if (!f) return null; return f.kind === "inbox" ? `Your bot · ${f.filePath ? botOf(f.filePath) : "file not recorded"}` : f.kind === "scout" || f.kind === "stream" ? (f.label ?? f.kind).replace(/\s\(.*\)$/, "") : f.kind === "site" ? `Website · ${f.label ?? ""}` : f.kind === "upload" ? "You · uploaded document" : f.kind === "pasted" ? "You · pasted text" : "You · a note"; };
+  const allKeys = (() => { const n = new Map<string, number>(); for (const r of rounds) { const k = allKey(r); if (k) n.set(k, (n.get(k) ?? 0) + 1); } return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k); })();
+  const byEverySource = splitBy(rounds, allKey, allKeys);
+  const missing = cards.filter((c) => !sourced.has(c.id)).length;
+  // Cards without a source yet: worked out after this page is sent (one run at a time).
+  if (missing) after(async () => { if (await store.tryLock("lock:card-files", 300)) await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then((r) => console.log(`card files: ${r}`)).catch((err) => console.error(`card files failed: ${err instanceof Error ? err.message : String(err)}`)).finally(() => store.unlock("lock:card-files").catch(() => undefined)); });
   const measured = rounds.filter((r) => entryOf(r)).length;
   const active = PLAYERS.filter((p) => rounds.some((r) => r.player === p));
   const recent = rounds.filter((r) => r.closed && r.points !== null).sort((a, b) => (b.exitDate ?? "").localeCompare(a.exitDate ?? "")).slice(0, 40);
@@ -263,6 +269,9 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <h2>Which sources produce what: results by the file an idea came from</h2>
         <p className="small secondary">Every card from your inbox (and from a document uploaded on the Research tab) records the exact file it came from: its path and its version (the git blob sha). New cards record it when they are logged; older ones are linked from the import log. The file is kept on the card, in the CSV export (source_file, source_file_sha, source_bot) and below. The bot is read from the file name in the Inbox format (inbox/YYYY-MM-DD-&lt;bot&gt;.json). {botRounds.length ? `${botRounds.length - unlinked} of ${botRounds.length} inbox calls are linked to their file${unlinked ? `; ${unlinked} could not be matched in the import log` : ""}.` : "No inbox calls yet."} Few calls per file means little evidence: compare bots, not single files, until each has a dozen or more closed calls.</p>
         <SplitTable title="Source" rows={bySourceBot} />
+        <h3 style={{ marginTop: "1rem" }}>Every card, by source</h3>
+        <p className="small secondary">Each card&apos;s source as recorded: the inbox file&apos;s bot, the scout desk, your note, a paste, a website or the stream file. {missing ? `${missing} card(s) do not have one yet; they are being worked out now (reload in a minute).` : `All ${cards.length} cards have one.`}</p>
+        <SplitTable title="Source" rows={byEverySource} />
         <h3 style={{ marginTop: "1rem" }}>By file</h3>
         <SplitTable title="File · version" rows={bySourceFile} />
       </section>
