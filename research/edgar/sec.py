@@ -171,7 +171,8 @@ def main(a):
     if cmd == "cik":
         print(cik(a[1]))
     elif cmd == "filings":
-        for r in filings(a[1], a[2] if len(a) > 2 and a[2] != "-" else None, a[3] if len(a) > 3 else None)[:60]:
+        # All matching filings (the list was cut at 60, which hid older Form 4s and 6-Ks).
+        for r in filings(a[1], a[2] if len(a) > 2 and a[2] != "-" else None, a[3] if len(a) > 3 else None):
             print(" | ".join(str(x) for x in r))
     elif cmd == "docs":
         for r in docs(a[1], a[2]):
