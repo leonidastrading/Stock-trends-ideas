@@ -286,6 +286,22 @@ anything else happens. Cards, versions and track events are append-only, enforce
   term, observation, kind, tickers and optional company, direction, catalyst_date, horizon_days, invalidation,
   confirmed, sources), the direct-POST alternative, and the **track record**: every document received (GitHub file,
   pasted or posted), when, how it was read, how many ideas, and each idea's outcome with a link to its card.
+- **Every inbox idea, one row each** (`lib/scout/inbox-ideas.ts`, `lib/scout/inbox-report.ts`): when a file is read,
+  each idea in it is stored in `inbox_ideas` (append-only) before research: file path, git blob sha, repo, name, type,
+  size, the bot (from the file name) and the file's own `bot` / `generated_at`, how it was read (JSON block or pulled
+  from prose by the model), its position in the file, whether it was merged into another idea on the same stock, the
+  research term, every field (term, kind, tickers, direction, catalyst date, horizon, company, confirmed, invalidation,
+  observation), and where the idea itself came from: `author` (channel, account, analyst, outlet; also as a grouping
+  key), `source_type` (declared, else read from the link), `source_url`, `published_at`, and the domains and platforms
+  of every link it cites. The bot format gained the optional fields `author`, `source_type`, `source_url` and
+  `published_at`, and the model fills them from prose documents when the document says (this changed the inbox
+  extraction prompt, so it starts a new scout version). Uploaded documents are stored the same way. Research outcomes
+  per idea go to `inbox_idea_outcomes`; the view `inbox_idea_results` joins each idea to its card (queued ones too),
+  gate status, paper track and last outcome, for SQL analysis. Files read earlier are rebuilt hourly by the `cardfiles`
+  job: from their kept text when in the JSON format, otherwise from the import log (author and source fields empty).
+  `/inbox/results` slices the funnel and paper results by bot, author, kind of source, platform and domain cited, source
+  age, idea kind, direction, horizon, catalyst date, confirmed facts, how read, file type, position in the file, month
+  and file; `/api/export/inbox` is the CSV of every idea with its result.
 - **Source file on every imported card** (`lib/scout/card-files.ts`, table `card_sources`, append-only): a card made
   from an inbox file records that file's path, git blob sha and repo when it is logged (a document uploaded on the
   Research tab records its name; a paste or stream file records its kind and label). The file is passed to research

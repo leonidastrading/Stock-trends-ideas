@@ -41,21 +41,30 @@ export function duplicateOf(existing: Existing[], call: { origin: "scout" | "hum
 
 /** Pure: ideas in one document about the same stock and direction become one idea (the first one's term, both observations). */
 export function mergeSameStock(items: ImportItem[]): ImportItem[] {
+  return mergeWithPlan(items).merged;
+}
+
+/** Pure: the merged list, and for each original item the position (in `items`) of the item it was folded into (itself when kept). */
+export function mergeWithPlan(items: ImportItem[]): { merged: ImportItem[]; into: number[] } {
   const out: ImportItem[] = [];
+  const firstOf: number[] = [];
+  const into: number[] = [];
   const key = (it: ImportItem) => {
     const t = it.tickers.map(normalizeTicker).find((x): x is string => !!x);
     return t ? `${t}:${it.direction ?? "any"}` : null;
   };
-  for (const it of items) {
+  for (const [i, it] of items.entries()) {
     const k = key(it);
-    const same = k ? out.find((o) => key(o) === k || (key(o)?.split(":")[0] === k.split(":")[0] && (!o.direction || !it.direction))) : undefined;
-    if (!same) { out.push({ ...it }); continue; }
+    const at = k ? out.findIndex((o) => key(o) === k || (key(o)?.split(":")[0] === k.split(":")[0] && (!o.direction || !it.direction))) : -1;
+    const same = at >= 0 ? out[at] : undefined;
+    if (!same) { out.push({ ...it }); firstOf.push(i); into.push(i); continue; }
+    into.push(firstOf[at]);
     same.observation = `${same.observation} Also in the same document (${it.term}): ${it.observation}`.slice(0, 2000);
     same.tickers = [...new Set([...same.tickers, ...it.tickers])].slice(0, 8);
     same.direction = same.direction ?? it.direction;
     same.catalyst_date = same.catalyst_date || it.catalyst_date;
   }
-  return out;
+  return { merged: out, into };
 }
 
 /**

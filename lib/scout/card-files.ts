@@ -27,11 +27,13 @@ export const QUEUE_DAYS = 14;
 export const uploadName = (label: string) => label.replace(/^uploaded /, "").replace(/ \d{4}-\d{2}-\d{2}$/, "").trim();
 
 /** Pure: links from the import log, and the queued ideas still to be matched to a later card. */
-export function linksFromLog(files: LogFile[], runs: LogRun[]): { links: Link[]; pending: Pending[] } {
+export function linksFromLog(files: LogFile[], runs: LogRun[]): { links: Link[]; pending: Pending[]; matched: Array<{ src: Omit<Link, "cardId" | "term">; run: LogRun }> } {
   const used = new Set<number>();
   const links: Link[] = [], pending: Pending[] = [];
+  const matched: Array<{ src: Omit<Link, "cardId" | "term">; run: LogRun }> = [];
   const take = (run: LogRun, src: Omit<Link, "cardId" | "term">) => {
     used.add(run.id);
+    matched.push({ src, run });
     for (const r of (run.detail as RunDetail | null)?.results ?? []) {
       if (!r.term) continue;
       if (typeof r.cardId === "number") links.push({ ...src, cardId: r.cardId, term: r.term });
@@ -56,7 +58,7 @@ export function linksFromLog(files: LogFile[], runs: LogRun[]): { links: Link[];
     const label = ((run.detail ?? {}) as RunDetail).label ?? "";
     if (!used.has(run.id) && /^uploaded /.test(label)) take(run, { kind: "upload", path: uploadName(label), sha: null, label });
   }
-  return { links, pending };
+  return { links, pending, matched };
 }
 
 /** Pure: queued ideas matched to the first card logged under the same term after their run (and within QUEUE_DAYS). */

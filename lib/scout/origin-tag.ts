@@ -11,6 +11,9 @@ const DOC_KINDS: Array<[RegExp, string]> = [
   [/meet[- ]?kevin|alpha[- ]?report/i, "Meet Kevin"], [/email|gmail|mail/i, "Email"], [/transcript/i, "Transcript"], [/earnings/i, "Earnings"],
 ];
 
+/** Pure: the kind of document a file or label name suggests ("YouTube", "Discord", ...), or null. */
+export const docKind = (name: string | null | undefined): string | null => (name ? DOC_KINDS.find(([re]) => re.test(name))?.[1] ?? null : null);
+
 /** Pure: the label of the document or site an observation names, if any. */
 export function docLabel(observation: string | null | undefined): string | null {
   const o = observation ?? "";

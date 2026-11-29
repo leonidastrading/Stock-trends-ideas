@@ -46,7 +46,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       }
       case "watchlist": result = await import("@/lib/scout/store").then(({ watchlistUpkeep }) => watchlistUpkeep()).then((r) => `watch-list: ${r.before.active} active and ${r.before.proposed} proposed before, ${r.after.active} active and ${r.after.proposed} proposed after; ${r.retired} retired${r.retired ? ` (${Object.entries(r.why).map(([k, n]) => `${n} ${k}`).join(", ")})` : ""}`); break;
       case "earningsrepair": result = deps.data ? `earnings repair: ${await import("@/lib/scout/earnings").then(({ repairLateScans }) => repairLateScans(deps.data!, deps.now, 60))}` : "earnings repair: waiting for market data (Alpaca keys)"; break;
-      case "cardfiles": result = await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()); break;
+      case "cardfiles": result = await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then(async (r) => `${r}; ${await import("@/lib/scout/inbox-ideas").then(({ backfillInboxIdeas }) => backfillInboxIdeas(Date.now() + 200_000))}`); break;
       case "pricecheck": result = deps.data ? await import("@/lib/scout/tracking").then(({ runPriceCheck }) => runPriceCheck(deps.data!, deps.now)) : "price check: waiting for market data (Alpaca keys)"; break;
       case "preearnings": result = await import("@/lib/scout/pre-earnings").then(({ runPreEarnings }) => runPreEarnings(deps)); break;
       case "ratingstudy": {

@@ -3,6 +3,7 @@
  * to give such a bot. One source of truth for the Inbox tab and the README.
  */
 import { KINDS } from "@/config/scout";
+import { SOURCE_TYPES } from "./source-types";
 
 export const INBOX_EXAMPLE = {
   bot: "my-research-bot",
@@ -20,6 +21,10 @@ export const INBOX_EXAMPLE = {
       invalidation: "US retail crypto volumes recover above September levels in Robinhood's November report",
       confirmed: "Robinhood's 48% figure is from its own monthly metrics release",
       sources: ["https://investors.robinhood.com/..."],
+      author: "Robinhood investor relations",
+      source_type: "company",
+      source_url: "https://investors.robinhood.com/...",
+      published_at: "2026-11-13",
     },
   ],
 };
@@ -36,6 +41,10 @@ export const INBOX_FIELDS: Array<{ name: string; required: boolean; about: strin
   { name: "invalidation", required: false, about: "what would prove the idea wrong" },
   { name: "confirmed", required: false, about: "which facts are confirmed and by whom" },
   { name: "sources", required: false, about: "up to 10 links the facts came from" },
+  { name: "author", required: false, about: "who made or first reported the idea: the YouTube channel, X account, Reddit user, analyst, newsletter or outlet (so ideas can be scored by who they came from)" },
+  { name: "source_type", required: false, about: `the kind of source: one of ${SOURCE_TYPES.join(", ")}` },
+  { name: "source_url", required: false, about: "the one link the idea came from (the video, post, article or filing)" },
+  { name: "published_at", required: false, about: "when that source was published (YYYY-MM-DD, or with a time)" },
 ];
 
 export function botPrompt(repo: string | null, path: string): string {

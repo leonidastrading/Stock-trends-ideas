@@ -119,7 +119,7 @@ export default async function InboxPage() {
           <h2 style={{ margin: 0 }}>Track record</h2>
           {repo && <CheckInbox />}
         </div>
-        <p className="small secondary">Every document received, newest first, and what the scout did with each idea.</p>
+        <p className="small secondary">Every document received, newest first, and what the scout did with each idea. <a href="/inbox/results"><b>Inbox results</b></a>: every idea from every file, one row each, by bot, author, kind of source, platform and domain cited, file and more, with its paper result (<a href="/api/export/inbox">CSV of every idea</a>).</p>
         {waiting.length > 0 && <p className="small warn">Reading now: {waiting.join(", ")}. Opening this page starts the read; refresh in a minute or two to see them here (text and PDF files take longer than JSON, because the model pulls the ideas out of the prose).</p>}
         <div className="table-wrap"><table>
           <thead><tr><th>Received</th><th>Document</th><th>How it was read</th><th className="num">Ideas</th><th>What the scout did</th></tr></thead>

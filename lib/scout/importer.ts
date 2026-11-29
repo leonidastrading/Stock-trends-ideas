@@ -27,6 +27,11 @@ export const importItemSchema = z.object({
   invalidation: z.string().max(400).optional(),
   horizon_days: z.number().int().min(1).max(180).optional().catch(undefined),
   sources: z.array(z.string().max(300)).max(10).optional().catch(undefined),
+  /** Where the idea itself came from, for scoring by source: who made or reported it, on what kind of platform, the link and when. */
+  author: z.string().trim().max(120).optional().catch(undefined),
+  source_type: z.string().trim().toLowerCase().max(30).optional().catch(undefined),
+  source_url: z.string().trim().max(300).optional().catch(undefined),
+  published_at: z.string().trim().max(40).optional().catch(undefined),
 });
 export type ImportItem = z.infer<typeof importItemSchema>;
 

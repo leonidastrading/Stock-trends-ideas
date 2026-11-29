@@ -163,6 +163,8 @@ export async function runImportJob(items: import("./importer").ImportItem[], lab
   try {
     const results = await runImport(items, deps, label, 3, from, file);
     await store.finishRun(run, "ok", { label, ...(file ? { file } : {}), results });
+    // Each idea's outcome, kept with its file for the inbox results (cards logged later from the queue join by their source).
+    if (file?.path) await import("./inbox-ideas").then(({ recordOutcomes }) => recordOutcomes(file, results)).catch((err) => console.error(`inbox outcomes not stored: ${err instanceof Error ? err.message : String(err)}`));
     return { status: "ok" as const, results };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

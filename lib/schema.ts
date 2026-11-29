@@ -1148,6 +1148,81 @@ CREATE TABLE IF NOT EXISTS card_sources (
 CREATE INDEX IF NOT EXISTS card_sources_file_idx ON card_sources (file_path);
 CREATE OR REPLACE TRIGGER card_sources_ro BEFORE UPDATE OR DELETE ON card_sources FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
+-- Every idea in every inbox file (and uploaded document), one row each, for analysis by bot, author, platform and file.
+-- Written when the file is read (older files rebuilt from their kept text or the import log); never edited.
+CREATE TABLE IF NOT EXISTS inbox_ideas (
+  id bigserial PRIMARY KEY,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  recorded text NOT NULL,            -- at read | rebuilt from the file | rebuilt from the log
+  file_path text NOT NULL,
+  file_sha text,
+  repo text,
+  file_kind text NOT NULL,           -- inbox | upload
+  file_name text NOT NULL,
+  file_ext text,
+  file_bytes int,
+  bot text NOT NULL,                 -- from the file name (YYYY-MM-DD-<bot>.json)
+  bot_declared text,                 -- the file's own "bot" field
+  generated_at text,                 -- the file's own "generated_at" field
+  read_at timestamptz NOT NULL,
+  via text NOT NULL,                 -- block (the file's JSON) | model (pulled from prose) | log (rebuilt)
+  doc_kind text,                     -- what the file name suggests (YouTube, Discord, ...)
+  idea_no int NOT NULL,              -- position in the file, from 1
+  merged_into int,                   -- idea_no it was folded into (same stock, same file); null when researched itself
+  import_term text NOT NULL,         -- the research term (joins to card_sources.idea_term and inbox_idea_outcomes.term)
+  term text NOT NULL,
+  kind text,
+  tickers text[] NOT NULL DEFAULT '{}',
+  direction text,
+  catalyst_date text,
+  horizon_days int,
+  company text,
+  confirmed text,
+  invalidation text,
+  observation text NOT NULL,
+  sources text[] NOT NULL DEFAULT '{}',
+  source_url text,
+  author text,
+  author_key text,
+  source_type text,
+  source_types text[] NOT NULL DEFAULT '{}',
+  source_domains text[] NOT NULL DEFAULT '{}',
+  published_at text
+);
+CREATE UNIQUE INDEX IF NOT EXISTS inbox_ideas_file_idx ON inbox_ideas (file_path, coalesce(file_sha, ''), idea_no);
+CREATE INDEX IF NOT EXISTS inbox_ideas_term_idx ON inbox_ideas (lower(import_term));
+CREATE OR REPLACE TRIGGER inbox_ideas_ro BEFORE UPDATE OR DELETE ON inbox_ideas FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- What research made of each idea of a file: card (with its gate status), rejected (with why), error, or capped/queued.
+CREATE TABLE IF NOT EXISTS inbox_idea_outcomes (
+  id bigserial PRIMARY KEY,
+  at timestamptz NOT NULL DEFAULT now(),
+  file_path text NOT NULL,
+  file_sha text,
+  term text NOT NULL,
+  outcome text NOT NULL,
+  card_id bigint,
+  reason text
+);
+CREATE INDEX IF NOT EXISTS inbox_idea_outcomes_file_idx ON inbox_idea_outcomes (file_path, lower(term));
+CREATE OR REPLACE TRIGGER inbox_idea_outcomes_ro BEFORE UPDATE OR DELETE ON inbox_idea_outcomes FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- One row per inbox idea with everything that became of it: its card (any card later logged from it, queued ones too),
+-- the gate status, the paper track's prices and exit, and the last research outcome. Signed and excess returns follow
+-- the Scoreboard's rules and are worked out in the CSV export (/api/export/inbox) and on /inbox/results.
+CREATE OR REPLACE VIEW inbox_idea_results AS
+SELECT i.*,
+  s.card_id, s.matched AS card_linked,
+  c.created_at AS card_created_at, c.status AS card_status, c.kind AS card_kind, c.direction AS card_direction, c.primary_ticker AS card_ticker,
+  c.sector AS card_sector, c.version_id AS card_version, c.rank_score AS card_rank, (c.card->>'confidence')::double precision AS card_confidence, c.title AS card_title,
+  t.entry_date, t.entry_price, t.exit_date, t.exit_price, t.exit_reason, t.spy_entry, t.spy_exit, t.sector_etf, t.sector_entry, t.sector_exit, t.max_drawdown_pct,
+  o.outcome AS last_outcome, o.reason AS last_reason, o.at AS last_outcome_at
+FROM inbox_ideas i
+LEFT JOIN LATERAL (SELECT card_id, matched FROM card_sources WHERE file_path = i.file_path AND coalesce(file_sha, '') = coalesce(i.file_sha, '') AND lower(idea_term) = lower(i.import_term) ORDER BY card_id LIMIT 1) s ON true
+LEFT JOIN cards c ON c.id = s.card_id
+LEFT JOIN tracks t ON t.card_id = s.card_id
+LEFT JOIN LATERAL (SELECT outcome, reason, at FROM inbox_idea_outcomes WHERE file_path = i.file_path AND coalesce(file_sha, '') = coalesce(i.file_sha, '') AND lower(term) = lower(i.import_term) ORDER BY id DESC LIMIT 1) o ON true;
+
 CREATE TABLE IF NOT EXISTS emails_sent (
   key text PRIMARY KEY,
   subject text NOT NULL,

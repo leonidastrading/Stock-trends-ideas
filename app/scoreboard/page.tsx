@@ -267,6 +267,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card" id="files">
         <h2>Which sources produce what: results by the file an idea came from</h2>
+        <p className="small"><a href="/inbox/results">Inbox results, idea by idea</a>: by author, kind of source, platform and domain cited, and more · <a href="/api/export/inbox">CSV of every inbox idea</a></p>
         <p className="small secondary">Every card from your inbox (and from a document uploaded on the Research tab) records the exact file it came from: its path and its version (the git blob sha). New cards record it when they are logged; older ones are linked from the import log. The file is kept on the card, in the CSV export (source_file, source_file_sha, source_bot) and below. The bot is read from the file name in the Inbox format (inbox/YYYY-MM-DD-&lt;bot&gt;.json). {botRounds.length ? `${botRounds.length - unlinked} of ${botRounds.length} inbox calls are linked to their file${unlinked ? `; ${unlinked} could not be matched in the import log` : ""}.` : "No inbox calls yet."} Few calls per file means little evidence: compare bots, not single files, until each has a dozen or more closed calls.</p>
         <SplitTable title="Source" rows={bySourceBot} />
         <h3 style={{ marginTop: "1rem" }}>Every card, by source</h3>

@@ -253,6 +253,50 @@ export async function cardsByTerms(terms: string[]): Promise<Array<{ term: strin
   return (await q(`SELECT lower(term) AS term, card_id, created_at FROM candidates WHERE card_id IS NOT NULL AND lower(term) = ANY($1::text[]) ORDER BY id`, [terms.map((t) => t.toLowerCase())])).map((r) => ({ term: String(r.term), cardId: Number(r.card_id), createdAt: iso(r.created_at)! }));
 }
 
+export async function addInboxIdeas(rows: import("./inbox-ideas").IdeaRow[]): Promise<number> {
+  let n = 0;
+  for (const r of rows) {
+    const out = await q(
+      `INSERT INTO inbox_ideas (recorded, file_path, file_sha, repo, file_kind, file_name, file_ext, file_bytes, bot, bot_declared, generated_at, read_at, via, doc_kind, idea_no, merged_into, import_term, term, kind, tickers, direction, catalyst_date, horizon_days, company, confirmed, invalidation, observation, sources, source_url, author, author_key, source_type, source_types, source_domains, published_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35) ON CONFLICT DO NOTHING RETURNING id`,
+      [r.recorded, r.filePath, r.fileSha, r.repo, r.fileKind, r.fileName, r.fileExt, r.fileBytes, r.bot, r.botDeclared, r.generatedAt, r.readAt, r.via, r.docKind, r.ideaNo, r.mergedInto, r.importTerm, r.term, r.kind, r.tickers, r.direction, r.catalystDate, r.horizonDays, r.company, r.confirmed, r.invalidation, r.observation, r.sources, r.sourceUrl, r.author, r.authorKey, r.sourceType, r.sourceTypes, r.sourceDomains, r.publishedAt],
+    );
+    n += out.length;
+  }
+  return n;
+}
+
+export async function addInboxOutcomes(path: string, sha: string | null, results: Array<{ term: string; outcome: string; cardId?: number; reason?: string }>): Promise<void> {
+  for (const r of results) await q(`INSERT INTO inbox_idea_outcomes (file_path, file_sha, term, outcome, card_id, reason) VALUES ($1, $2, $3, $4, $5, $6)`, [path, sha, r.term.slice(0, 200), r.outcome.slice(0, 80), r.cardId ?? null, r.reason?.slice(0, 500) ?? null]);
+}
+
+/** File versions that already have their ideas stored. */
+export async function inboxIdeaFiles(): Promise<Set<string>> {
+  return new Set((await q(`SELECT DISTINCT file_path, coalesce(file_sha, '') AS sha FROM inbox_ideas`)).map((r) => `${r.file_path}@${r.sha}`));
+}
+
+/** File versions with stored outcomes. */
+export async function inboxOutcomeFiles(): Promise<Set<string>> {
+  return new Set((await q(`SELECT DISTINCT file_path, coalesce(file_sha, '') AS sha FROM inbox_idea_outcomes`)).map((r) => `${r.file_path}@${r.sha}`));
+}
+
+/** Every inbox idea with its card, track and last outcome (the inbox_idea_results view). */
+export async function inboxIdeaResults(): Promise<Row[]> {
+  return q(`SELECT * FROM inbox_idea_results ORDER BY read_at DESC, file_path, idea_no`);
+}
+
+/** Inbox files with their kept text (for rebuilding older files' ideas). */
+export async function inboxFilesWithText(): Promise<Array<{ path: string; sha: string; readAt: string; text: string | null; result: Record<string, unknown> | null }>> {
+  return (await q(`SELECT path, sha, read_at, text, result FROM inbox_files ORDER BY read_at`)).map((r) => ({ path: r.path, sha: r.sha, readAt: iso(r.read_at)!, text: r.text ?? null, result: r.result ?? null }));
+}
+
+/** The first candidate logged under each term (any case): its observation, tickers and kind, for rebuilding ideas from the log. */
+export async function firstCandidates(terms: string[]): Promise<Map<string, { observation: string | null; tickers: string[]; kind: string | null; createdAt: string }>> {
+  if (!terms.length) return new Map();
+  const rows = await q(`SELECT DISTINCT ON (lower(term)) lower(term) AS t, observation, tickers_hint, kind_hint, created_at FROM candidates WHERE lower(term) = ANY($1::text[]) ORDER BY lower(term), id`, [terms.map((t) => t.toLowerCase())]);
+  return new Map(rows.map((r) => [String(r.t), { observation: (r.observation as string) ?? null, tickers: (r.tickers_hint as string[]) ?? [], kind: (r.kind_hint as string) ?? null, createdAt: iso(r.created_at)! }]));
+}
+
 export async function favorites(): Promise<Array<{ cardId: number; addedAt: string }>> {
   return (await q(`SELECT card_id, added_at FROM favorites ORDER BY added_at DESC`)).map((r) => ({ cardId: Number(r.card_id), addedAt: iso(r.added_at)! }));
 }

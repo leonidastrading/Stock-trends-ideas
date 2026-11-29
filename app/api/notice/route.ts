@@ -51,13 +51,17 @@ export async function POST(request: Request) {
       if (!items.length) return NextResponse.json({ ok: false, errors: [`No tradeable ideas found in the ${doc ? "document" : "pasted text"}. Add a sentence saying what you noticed, or name the tickers.`] }, { status: 422 });
       const { importResearchInput } = await import("@/lib/scout/importer");
       const { mergeSameStock } = await import("@/lib/scout/dedupe");
-      const all = mergeSameStock(items.slice(0, doc ? UPLOAD_IDEAS_MAX : 12).map((it) => ({ ...it, source: "you" as const, kind: kind ?? it.kind, tickers: tickers?.length ? [...new Set([...tickers, ...it.tickers])].slice(0, 8) : it.tickers })));
+      const pre = items.slice(0, doc ? UPLOAD_IDEAS_MAX : 12).map((it) => ({ ...it, source: "you" as const, kind: kind ?? it.kind, tickers: tickers?.length ? [...new Set([...tickers, ...it.tickers])].slice(0, 8) : it.tickers }));
+      const all = mergeSameStock(pre);
       const label = `${doc ? `uploaded ${doc.slice(0, 60)}` : "pasted"} ${new Date().toISOString().slice(0, 10)}`;
       // An upload: the first six are researched inside this call's 5 minutes, three at a time; the rest wait in line.
       const mine = doc ? all.slice(0, UPLOAD_IDEAS) : all, later = doc ? all.slice(UPLOAD_IDEAS) : [];
       const from = { label: "Uploaded document", url: "/research" };
       // The uploaded document's name, kept with each card it leads to (a paste has no file).
-      const upFile = doc ? { kind: "upload" as const, path: doc.slice(0, 300) } : null;
+      // Its version: a hash of the text, so the same name uploaded again with new text is a new version.
+      const upFile = doc ? { kind: "upload" as const, path: doc.slice(0, 300), sha: (await import("node:crypto")).createHash("sha1").update(observation).digest("hex") } : null;
+      // An uploaded document's ideas are kept one row each, like an inbox file's.
+      if (upFile) await import("@/lib/scout/inbox-ideas").then(({ ideaRows, recordIdeas }) => recordIdeas(ideaRows(pre, { path: upFile.path, sha: upFile.sha, repo: null, bytes: observation.length, via: "model", readAt: new Date().toISOString(), kind: "upload" }, null, () => "uploaded document"))).catch((err) => console.error(`upload ideas not stored: ${err instanceof Error ? err.message : String(err)}`));
       if (later.length) {
         const { startRequest } = await import("@/lib/scout/research-requests");
         const { enqueue } = await import("@/lib/scout/catchup");
