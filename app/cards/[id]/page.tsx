@@ -7,6 +7,7 @@ import SetupNotice from "@/components/SetupNotice";
 import { hasDatabase } from "@/lib/db";
 import { opposingCalls } from "@/lib/scout/calendar";
 import { botOf, fileUrl } from "@/lib/scout/card-files";
+import NeverExited from "@/components/NeverExited";
 import { originLink } from "@/lib/scout/origin-tag";
 import { PLAYER_LABEL, playerOf } from "@/lib/scout/scoreboard";
 import * as store from "@/lib/scout/store";
@@ -26,6 +27,7 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
     store.getTrack(id), store.latestFeedback().then((m) => m.get(`card:${id}`) ?? null), store.getReview(id), store.cardSource(id),
     store.cardsSince(120), store.allTracks(), store.cardBriefsSince(365).catch(() => [] as store.CardBrief[]), store.cardFile(id).catch(() => null),
   ]);
+  const call = await store.callOf(id).catch(() => ({ entry: null, excursion: null }));
   const fileLink = file ? fileUrl(file) : null;
   const opp = opposingCalls(recent.some((x) => x.id === id) ? recent : [...recent, c], tracks).get(id);
   const player = playerOf(c.origin, src?.term);
@@ -47,6 +49,7 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
       <CardView c={c} track={track} feedback={feedback} opposing={opp} review={review} actions={<CardActions cardId={c.id} canSend={c.status !== "not_promoted"} sent={!!track?.tappedAt} open={!!track && !track.exitDate && !track.invalidatedAt} swingConfigured={swingConfigured()} excluded={!!track?.excluded} />} />
+      <NeverExited call={call} direction={c.direction} exitDate={track?.exitDate ?? null} />
       <section className="card">
         <h2>Other cards on {c.primaryTicker}</h2>
         {others.length ? <CardChips cards={others} max={40} symbol={c.primaryTicker} /> : <p className="small muted">None in the last year.</p>}

@@ -96,7 +96,7 @@ function RulesTable({ rows }: { rows: RuleLine[] }) {
 export default async function ScoreboardPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   if (!hasDatabase()) return <SetupNotice />;
   const view = (await searchParams).v === "latest" ? "latest" : "all";
-  const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[])]);
+  const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles, excursions, callEntries] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[]), store.callExcursions().catch(() => new Map<number, store.CallExcursion>()), store.callEntries().catch(() => [] as store.CallEntry[])]);
   const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const ideas = await loadIdeas(cards, tracks);
@@ -141,6 +141,18 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const allKeys = (() => { const n = new Map<string, number>(); for (const r of rounds) { const k = allKey(r); if (k) n.set(k, (n.get(k) ?? 0) + 1); } return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k); })();
   const byEverySource = splitBy(rounds, allKey, allKeys);
   const missing = cards.filter((c) => !sourced.has(c.id)).length;
+  // Every call as if it never exited (held-back cards too, on their shadow entry): by player, and the latest calls.
+  const entryOfCall = new Map(callEntries.map((e) => [e.cardId, e]));
+  const neverRows = cards.filter((c) => excursions.get(c.id)?.x).map((c) => ({ c, x: excursions.get(c.id)!.x!, e: entryOfCall.get(c.id), player: playerOf(c.origin, termByCard.get(c.id)) }));
+  const neverBy = (rows: typeof neverRows) => {
+    const by = new Map<string, typeof neverRows>();
+    for (const r of rows) { const k = `${PLAYER_LABEL[r.player]}${r.c.status === "not_promoted" ? " · held back" : ""}`; by.set(k, [...(by.get(k) ?? []), r]); }
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const median = (xs: number[]) => { const s2 = xs.slice().sort((a, b) => a - b), m = Math.floor(s2.length / 2); return s2.length % 2 ? s2[m] : (s2[m - 1] + s2[m]) / 2; };
+    return [...by.entries()].map(([key, rs]) => ({ key, n: rs.length, gain: median(rs.map((r) => r.x.maxGainPct)), loss: median(rs.map((r) => r.x.maxLossPct)), held: mean(rs.map((r) => r.x.heldPct)), up10: rs.filter((r) => r.x.maxGainPct >= 10).length / rs.length, down10: rs.filter((r) => r.x.maxLossPct <= -10).length / rs.length })).sort((a, b) => b.n - a.n);
+  };
+  const neverSummary = neverBy(neverRows);
+  const neverLatest = neverRows.slice().sort((a, b) => b.c.id - a.c.id).slice(0, 60);
   // Cards without a source yet: worked out after this page is sent (one run at a time).
   if (missing) after(async () => { if (await store.tryLock("lock:card-files", 300)) await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then((r) => console.log(`card files: ${r}`)).catch((err) => console.error(`card files failed: ${err instanceof Error ? err.message : String(err)}`)).finally(() => store.unlock("lock:card-files").catch(() => undefined)); });
   const measured = rounds.filter((r) => entryOf(r)).length;
@@ -275,6 +287,37 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <SplitTable title="Source" rows={byEverySource} />
         <h3 style={{ marginTop: "1rem" }}>By file</h3>
         <SplitTable title="File · version" rows={bySourceFile} />
+      </section>
+
+      <section className="card" id="never-exited">
+        <h2>If no call had ever exited: the most each was up and down</h2>
+        <p className="small secondary">Every call&apos;s entry is recorded once (the paper track&apos;s entry; for a card held back by the gates, a shadow entry at the open after it was written, never scored). From it the best and worst the trade reached on any day since, through the latest close, ignoring the time limit, invalidation and every other exit. Medians per player; &quot;held&quot; is the mean return if still held today. Daily highs and lows, before costs and borrow. {neverRows.length} of {cards.length} calls measured; the rest have no prices since entry yet, or a price series that cannot be compared (a split or a reused ticker).</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Player</th><th className="num">Calls</th><th className="num">Median best</th><th className="num">Median worst</th><th className="num">Ever up 10%+</th><th className="num">Ever down 10%+</th><th className="num">Mean if held today</th></tr></thead>
+          <tbody>
+            {neverSummary.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.n}</td><td className={`num ${cls(r.gain)}`}>{r.gain.toFixed(1)}%</td><td className={`num ${cls(r.loss)}`}>{r.loss.toFixed(1)}%</td><td className="num">{pc(r.up10)}</td><td className="num">{pc(r.down10)}</td><td className={`num ${cls(r.held)}`}>{r.held > 0 ? "+" : ""}{r.held.toFixed(1)}%</td></tr>)}
+            {neverSummary.length === 0 && <tr><td colSpan={7} className="muted small">Not measured yet: the hourly job records entries and fills this in.</td></tr>}
+          </tbody>
+        </table></div>
+        <h3 style={{ marginTop: "1rem" }}>Latest calls</h3>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Call</th><th>Entry</th><th className="num">Most up</th><th className="num">Most down</th><th className="num">If held today</th><th>Paper trade</th></tr></thead>
+          <tbody>
+            {neverLatest.map(({ c, x, e }) => {
+              const t = tracks.find((tr) => tr.cardId === c.id);
+              return (
+                <tr key={c.id}>
+                  <td><a href={`/cards/${c.id}#never-exited`}><b className={c.direction === "long" ? "pos" : "neg"}>{c.direction === "long" ? "▲" : "▼"} {c.primaryTicker}</b></a> <span className="small muted">#{c.id}{c.status === "not_promoted" ? " · held back" : ""}</span></td>
+                  <td className="small">{e ? `$${e.entryPrice.toFixed(2)} · ${e.entryDate}` : "—"}</td>
+                  <td className="num pos">{x.maxGainPct > 0 ? "+" : ""}{x.maxGainPct.toFixed(1)}%<div className="small muted">{x.maxGainDate}</div></td>
+                  <td className="num neg">{x.maxLossPct.toFixed(1)}%<div className="small muted">{x.maxLossDate}</div></td>
+                  <td className={`num ${cls(x.heldPct)}`}>{x.heldPct > 0 ? "+" : ""}{x.heldPct.toFixed(1)}%</td>
+                  <td className="small">{t?.exitDate ? `exited ${t.exitDate} (${t.exitReason ?? "—"})` : t ? "open" : "no paper trade"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table></div>
       </section>
 
       <section className="card">

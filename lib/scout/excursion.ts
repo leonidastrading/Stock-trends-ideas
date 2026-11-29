@@ -1,0 +1,144 @@
+/**
+ * Every call, as if it had never exited: the entry is recorded once (table call_entries, append-only), and from it the
+ * best and worst the paper trade reached on any day since, through the latest close, whatever the exit rules did
+ * (table call_excursions, refreshed by the hourly "excursions" job). A card with a paper track uses the track's entry;
+ * a card held back by the gates has none, so it gets a shadow entry at the open after it was written, by the same rule,
+ * and is marked as such (it is never scored). Daily highs and lows: the best is the best intraday price, the worst the
+ * worst; on an entry day where the entry was mid-session (the live price) only that day's close counts, because the
+ * day's earlier prices came before the entry.
+ */
+import { toEt, addDays } from "../time";
+import type { DailyBarRow } from "./store";
+import { entryBar, signedReturn } from "./tracking";
+
+export const STAKE = 1000;
+
+export interface Excursion {
+  throughDate: string; lastClose: number; heldPct: number;
+  maxGainPct: number; maxGainDate: string; maxGainPrice: number;
+  maxLossPct: number; maxLossDate: string; maxLossPrice: number;
+  /** Days from entry to the best and to the worst. */
+  daysToGain: number; daysToLoss: number;
+}
+
+const r2 = (x: number) => Math.round(x * 10000) / 100;
+const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400_000);
+
+/** Pure: was the entry mid-session (a live price, not the day's open)? */
+export const intradayEntry = (price: number, bar: DailyBarRow | undefined) => !!bar && Math.abs(price / bar.o - 1) > 0.0005;
+
+/**
+ * Pure: a day-to-day move no stock makes without a split or a reused ticker (the open below 55% or above 180% of the
+ * previous close): the prices cannot be compared across it, so the call is not measured.
+ */
+export function brokenSeries(bars: DailyBarRow[]): string | null {
+  for (let i = 1; i < bars.length; i++) {
+    const r = bars[i].o / bars[i - 1].c;
+    if (r < 0.55 || r > 1.8) return `${bars[i].date}: opened at ${Math.round(r * 100)}% of the previous close (a split or a reused ticker?)`;
+  }
+  return null;
+}
+
+/** Pure: the best and worst since entry, through the last bar, for a long or a short. */
+export function excursion(direction: "long" | "short", entry: { date: string; price: number }, symBars: DailyBarRow[]): Excursion | null {
+  const bars = symBars.filter((b) => b.date >= entry.date).sort((a, b) => a.date.localeCompare(b.date));
+  if (!bars.length || !(entry.price > 0)) return null;
+  const midSession = bars[0].date === entry.date && intradayEntry(entry.price, bars[0]);
+  let gain = { pct: -Infinity, date: entry.date, price: entry.price }, loss = { pct: Infinity, date: entry.date, price: entry.price };
+  for (const b of bars) {
+    const sameDay = b.date === entry.date && midSession;
+    const hi = sameDay ? b.c : b.h, lo = sameDay ? b.c : b.l;
+    const best = direction === "long" ? hi : lo, worst = direction === "long" ? lo : hi;
+    const g = signedReturn(direction, entry.price, best), l = signedReturn(direction, entry.price, worst);
+    if (g > gain.pct) gain = { pct: g, date: b.date, price: best };
+    if (l < loss.pct) loss = { pct: l, date: b.date, price: worst };
+  }
+  const last = bars[bars.length - 1];
+  // Never better than flat nor worse than flat would hide that the trade started at the entry price.
+  if (gain.pct < 0) gain = { pct: 0, date: entry.date, price: entry.price };
+  if (loss.pct > 0) loss = { pct: 0, date: entry.date, price: entry.price };
+  return {
+    throughDate: last.date, lastClose: last.c, heldPct: r2(signedReturn(direction, entry.price, last.c)),
+    maxGainPct: r2(gain.pct), maxGainDate: gain.date, maxGainPrice: gain.price, maxLossPct: r2(loss.pct), maxLossDate: loss.date, maxLossPrice: loss.price,
+    daysToGain: days(entry.date, gain.date), daysToLoss: days(entry.date, loss.date),
+  };
+}
+
+/** Dollars on the Scoreboard's paper stake. */
+export const dollars = (pct: number) => Math.round((pct / 100) * STAKE);
+
+export interface CallCard { id: number; createdAt: string; status: string; primaryTicker: string | null; direction: "long" | "short" }
+
+/** Pure: the shadow entry of a card with no paper track: the open of the session after it was written (same rule as a track). */
+export function shadowEntry(c: CallCard, bars: DailyBarRow[] | undefined): { date: string; price: number } | null {
+  const b = entryBar(bars, toEt(new Date(c.createdAt)).date, c.createdAt);
+  return b && b.o > 0 ? { date: b.date, price: b.o } : null;
+}
+
+/**
+ * Record entries for calls that have none, fetch the bars a held-back card's symbol needs (those symbols are not in the
+ * daily bar job), and refresh every call's best and worst. Returns a line for the job log.
+ */
+export async function runExcursions(now = new Date(), deadline = Infinity): Promise<string> {
+  const store = await import("./store");
+  const { marketDataFromEnv } = await import("../alpaca");
+  const data = marketDataFromEnv();
+  const today = toEt(now).date;
+  const [cards, tracks, entries] = await Promise.all([store.callCards(), store.allTracks(), store.callEntries()]);
+  const trackOf = new Map(tracks.map((t) => [t.cardId, t]));
+  const entryOf = new Map(entries.map((e) => [e.cardId, e]));
+  const calls = cards.filter((c) => c.primaryTicker);
+  // Bars for symbols of held-back cards: the daily job only keeps bars for tracked symbols.
+  let fetched = 0;
+  if (data) {
+    const tracked = new Set(tracks.map((t) => t.symbol));
+    const need = new Map<string, string>();
+    for (const c of calls) if (!trackOf.has(c.id) && !tracked.has(c.primaryTicker!)) { const d = addDays(toEt(new Date(c.createdAt)).date, -3); if (!need.has(c.primaryTicker!) || d < need.get(c.primaryTicker!)!) need.set(c.primaryTicker!, d); }
+    const lastOf = await store.lastBarDates([...need.keys()]);
+    const groups = new Map<string, string[]>();
+    for (const [sym, from] of need) {
+      const last = lastOf.get(sym);
+      const start = last && last >= from ? addDays(last, -4) : from;
+      if (start > today) continue;
+      groups.set(start, [...(groups.get(start) ?? []), sym]);
+    }
+    for (const [start, syms] of [...groups.entries()].sort()) {
+      if (Date.now() > deadline - 30_000) break;
+      const bars = await data.getDailyBars(syms, start, today).catch(() => []);
+      fetched += await store.upsertBars(bars.filter((b) => b.date < today || toEt(now).minutes >= 16 * 60 + 15));
+    }
+  }
+  const earliest = calls.map((c) => toEt(new Date(c.createdAt)).date).sort()[0];
+  if (!earliest) return "excursions: no calls yet";
+  const syms = [...new Set(calls.map((c) => c.primaryTicker!))];
+  const all = await store.loadBars(syms, addDays(earliest, -3), today);
+  const bySym = new Map<string, DailyBarRow[]>();
+  for (const b of all) bySym.set(b.symbol, [...(bySym.get(b.symbol) ?? []), b]);
+  let recorded = 0, measured = 0, skipped = 0;
+  const rows: Array<Parameters<typeof store.upsertExcursion>[0]> = [];
+  for (const c of calls) {
+    if (Date.now() > deadline) break;
+    const t = trackOf.get(c.id);
+    const sym = t?.symbol ?? c.primaryTicker!;
+    let e = entryOf.get(c.id);
+    if (!e) {
+      const fromTrack = t?.entryDate && t.entryPrice ? { date: t.entryDate, price: t.entryPriceRaw ?? t.entryPrice } : null;
+      const shadow = fromTrack ? null : shadowEntry(c, bySym.get(sym));
+      const got = fromTrack ?? shadow;
+      if (!got) continue;
+      e = { cardId: c.id, symbol: sym, direction: t?.direction ?? c.direction, entryDate: got.date, entryPrice: got.price, basis: fromTrack ? "paper track" : "shadow: next open (card held back, not scored)", recordedAt: now.toISOString() };
+      await store.addCallEntry(e);
+      recorded++;
+    }
+    // A track's entry on today's split-adjusted prices (as the Scoreboard uses it); a shadow entry as recorded.
+    const price = t?.entryDate && t.entryPrice && e.basis === "paper track" ? t.entryPrice : e.entryPrice;
+    const series = (bySym.get(sym) ?? []).filter((b) => b.date >= e!.entryDate);
+    const broken = t?.priceCheck ?? t?.excluded ?? brokenSeries(series);
+    const x = broken ? null : excursion(e.direction, { date: e.entryDate, price }, series);
+    if (!x) { skipped++; rows.push({ cardId: c.id, x: null, note: broken ? `not measured: ${broken}` : "no prices since entry yet" }); continue; }
+    rows.push({ cardId: c.id, x, note: null });
+    measured++;
+  }
+  for (const r of rows) await store.upsertExcursion(r);
+  return `excursions: ${recorded} entr${recorded === 1 ? "y" : "ies"} recorded, ${measured} calls measured, ${skipped} not measured; ${fetched} bars fetched for held-back cards`;
+}

@@ -1207,6 +1207,39 @@ CREATE TABLE IF NOT EXISTS inbox_idea_outcomes (
 CREATE INDEX IF NOT EXISTS inbox_idea_outcomes_file_idx ON inbox_idea_outcomes (file_path, lower(term));
 CREATE OR REPLACE TRIGGER inbox_idea_outcomes_ro BEFORE UPDATE OR DELETE ON inbox_idea_outcomes FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
+
+
+-- Every call's entry, recorded once: the paper track's entry, or for a card held back by the gates (no track) a shadow
+-- entry at the open after it was written. Never edited.
+CREATE TABLE IF NOT EXISTS call_entries (
+  card_id bigint PRIMARY KEY REFERENCES cards(id),
+  symbol text NOT NULL,
+  direction text NOT NULL,
+  entry_date date NOT NULL,
+  entry_price double precision NOT NULL,
+  basis text NOT NULL,               -- paper track | shadow: next open (card held back, not scored)
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE OR REPLACE TRIGGER call_entries_ro BEFORE UPDATE OR DELETE ON call_entries FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- Each call as if it never exited: the best and worst since entry through the latest close (refreshed hourly; derived).
+CREATE TABLE IF NOT EXISTS call_excursions (
+  card_id bigint PRIMARY KEY REFERENCES cards(id),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  through_date date,
+  last_close double precision,
+  held_pct double precision,         -- signed return entry → latest close, %
+  max_gain_pct double precision,     -- best signed return on any day since entry (intraday high for a long, low for a short), %
+  max_gain_date date,
+  max_gain_price double precision,
+  days_to_gain int,
+  max_loss_pct double precision,     -- worst, as a negative %
+  max_loss_date date,
+  max_loss_price double precision,
+  days_to_loss int,
+  note text                          -- why a call is not measured
+);
+
 -- One row per inbox idea with everything that became of it: its card (any card later logged from it, queued ones too),
 -- the gate status, the paper track's prices and exit, and the last research outcome. Signed and excess returns follow
 -- the Scoreboard's rules and are worked out in the CSV export (/api/export/inbox) and on /inbox/results.
@@ -1216,12 +1249,17 @@ SELECT i.*,
   c.created_at AS card_created_at, c.status AS card_status, c.kind AS card_kind, c.direction AS card_direction, c.primary_ticker AS card_ticker,
   c.sector AS card_sector, c.version_id AS card_version, c.rank_score AS card_rank, (c.card->>'confidence')::double precision AS card_confidence, c.title AS card_title,
   t.entry_date, t.entry_price, t.exit_date, t.exit_price, t.exit_reason, t.spy_entry, t.spy_exit, t.sector_etf, t.sector_entry, t.sector_exit, t.max_drawdown_pct,
-  o.outcome AS last_outcome, o.reason AS last_reason, o.at AS last_outcome_at
+  o.outcome AS last_outcome, o.reason AS last_reason, o.at AS last_outcome_at,
+  ce.entry_date AS never_exit_entry_date, ce.entry_price AS never_exit_entry_price, ce.basis AS never_exit_entry_basis,
+  x.held_pct AS never_exit_held_pct, x.max_gain_pct AS never_exit_max_gain_pct, x.max_gain_date AS never_exit_max_gain_date,
+  x.max_loss_pct AS never_exit_max_loss_pct, x.max_loss_date AS never_exit_max_loss_date, x.through_date AS never_exit_through
 FROM inbox_ideas i
 LEFT JOIN LATERAL (SELECT card_id, matched FROM card_sources WHERE file_path = i.file_path AND coalesce(file_sha, '') = coalesce(i.file_sha, '') AND lower(idea_term) = lower(i.import_term) ORDER BY card_id LIMIT 1) s ON true
 LEFT JOIN cards c ON c.id = s.card_id
 LEFT JOIN tracks t ON t.card_id = s.card_id
-LEFT JOIN LATERAL (SELECT outcome, reason, at FROM inbox_idea_outcomes WHERE file_path = i.file_path AND coalesce(file_sha, '') = coalesce(i.file_sha, '') AND lower(term) = lower(i.import_term) ORDER BY id DESC LIMIT 1) o ON true;
+LEFT JOIN LATERAL (SELECT outcome, reason, at FROM inbox_idea_outcomes WHERE file_path = i.file_path AND coalesce(file_sha, '') = coalesce(i.file_sha, '') AND lower(term) = lower(i.import_term) ORDER BY id DESC LIMIT 1) o ON true
+LEFT JOIN call_entries ce ON ce.card_id = s.card_id
+LEFT JOIN call_excursions x ON x.card_id = s.card_id;
 
 CREATE TABLE IF NOT EXISTS emails_sent (
   key text PRIMARY KEY,

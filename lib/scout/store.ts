@@ -297,6 +297,54 @@ export async function firstCandidates(terms: string[]): Promise<Map<string, { ob
   return new Map(rows.map((r) => [String(r.t), { observation: (r.observation as string) ?? null, tickers: (r.tickers_hint as string[]) ?? [], kind: (r.kind_hint as string) ?? null, createdAt: iso(r.created_at)! }]));
 }
 
+export interface CallEntry { cardId: number; symbol: string; direction: "long" | "short"; entryDate: string; entryPrice: number; basis: string; recordedAt: string }
+export interface CallExcursion { cardId: number; updatedAt: string; x: import("./excursion").Excursion | null; note: string | null }
+
+/** Every card, light: for recording entries and excursions. */
+export async function callCards(): Promise<Array<{ id: number; createdAt: string; status: string; primaryTicker: string | null; direction: "long" | "short" }>> {
+  return (await q(`SELECT id, created_at, status, primary_ticker, direction FROM cards ORDER BY id`)).map((r) => ({ id: Number(r.id), createdAt: iso(r.created_at)!, status: String(r.status), primaryTicker: (r.primary_ticker as string) || null, direction: r.direction as "long" | "short" }));
+}
+
+const toCallEntry = (r: Row): CallEntry => ({ cardId: Number(r.card_id), symbol: String(r.symbol), direction: r.direction as "long" | "short", entryDate: dstr(r.entry_date)!, entryPrice: Number(r.entry_price), basis: String(r.basis), recordedAt: iso(r.recorded_at)! });
+
+export async function callEntries(): Promise<CallEntry[]> {
+  return (await q(`SELECT * FROM call_entries`)).map(toCallEntry);
+}
+
+export async function addCallEntry(e: CallEntry): Promise<void> {
+  await q(`INSERT INTO call_entries (card_id, symbol, direction, entry_date, entry_price, basis) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (card_id) DO NOTHING`, [e.cardId, e.symbol, e.direction, e.entryDate, e.entryPrice, e.basis]);
+}
+
+const toExcursion = (r: Row): CallExcursion => ({
+  cardId: Number(r.card_id), updatedAt: iso(r.updated_at)!, note: (r.note as string) ?? null,
+  x: r.through_date ? { throughDate: dstr(r.through_date)!, lastClose: Number(r.last_close), heldPct: Number(r.held_pct), maxGainPct: Number(r.max_gain_pct), maxGainDate: dstr(r.max_gain_date)!, maxGainPrice: Number(r.max_gain_price), maxLossPct: Number(r.max_loss_pct), maxLossDate: dstr(r.max_loss_date)!, maxLossPrice: Number(r.max_loss_price), daysToGain: Number(r.days_to_gain), daysToLoss: Number(r.days_to_loss) } : null,
+});
+
+export async function upsertExcursion(r: { cardId: number; x: import("./excursion").Excursion | null; note: string | null }): Promise<void> {
+  const x = r.x;
+  await q(
+    `INSERT INTO call_excursions (card_id, updated_at, through_date, last_close, held_pct, max_gain_pct, max_gain_date, max_gain_price, days_to_gain, max_loss_pct, max_loss_date, max_loss_price, days_to_loss, note)
+     VALUES ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     ON CONFLICT (card_id) DO UPDATE SET updated_at = now(), through_date = $2, last_close = $3, held_pct = $4, max_gain_pct = $5, max_gain_date = $6, max_gain_price = $7, days_to_gain = $8, max_loss_pct = $9, max_loss_date = $10, max_loss_price = $11, days_to_loss = $12, note = $13`,
+    [r.cardId, x?.throughDate ?? null, x?.lastClose ?? null, x?.heldPct ?? null, x?.maxGainPct ?? null, x?.maxGainDate ?? null, x?.maxGainPrice ?? null, x?.daysToGain ?? null, x?.maxLossPct ?? null, x?.maxLossDate ?? null, x?.maxLossPrice ?? null, x?.daysToLoss ?? null, r.note],
+  );
+}
+
+export async function callExcursions(): Promise<Map<number, CallExcursion>> {
+  return new Map((await q(`SELECT * FROM call_excursions`)).map((r) => [Number(r.card_id), toExcursion(r)]));
+}
+
+export async function callOf(cardId: number): Promise<{ entry: CallEntry | null; excursion: CallExcursion | null }> {
+  const [e, x] = await Promise.all([q(`SELECT * FROM call_entries WHERE card_id = $1`, [cardId]), q(`SELECT * FROM call_excursions WHERE card_id = $1`, [cardId])]);
+  return { entry: e[0] ? toCallEntry(e[0]) : null, excursion: x[0] ? toExcursion(x[0]) : null };
+}
+
+/** The latest stored bar date of each symbol. */
+export async function lastBarDates(symbols: string[]): Promise<Map<string, string>> {
+  if (!symbols.length) return new Map();
+  return new Map((await q(`SELECT symbol, max(date) AS d FROM daily_bars WHERE symbol = ANY($1) GROUP BY symbol`, [symbols])).map((r) => [String(r.symbol), dstr(r.d)!]));
+}
+
 export async function favorites(): Promise<Array<{ cardId: number; addedAt: string }>> {
   return (await q(`SELECT card_id, added_at FROM favorites ORDER BY added_at DESC`)).map((r) => ({ cardId: Number(r.card_id), addedAt: iso(r.added_at)! }));
 }

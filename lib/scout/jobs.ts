@@ -29,6 +29,7 @@ export const JOBS = {
   watchlist: { everyMin: 720, about: "Watch-list upkeep: the scout's terms that are not terms (over four words, a card's title) and its quiet ones retire; at most 60 stay active" },
   earningsrepair: { everyMin: 10, about: "Earnings drift: rows an older scan measured a day late are measured again on the report day, 60 a pass until none are left" },
   pricecheck: { everyMin: 60, about: "Scoreboard: splits since each paper entry, and entries or closes that fail the price check (\"price unverified\")" },
+  excursions: { everyMin: 60, about: "every call as if it never exited: its entry recorded once (a shadow entry at the next open for a held-back card), and the best and worst since, through the latest close" },
   cardfiles: { everyMin: 60, about: "every card's source (the exact inbox file from the import log, else the card's own record), and the ideas and outcomes of inbox files read before ideas were kept" },
   ratingstudy: { everyMin: 5, about: "the downgrade study (2019 to mid-2025): reads the news history in 4-minute passes until done, then does nothing" },
 } as const satisfies Record<string, { everyMin: number; about: string; rev?: number }>;

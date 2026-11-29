@@ -286,6 +286,15 @@ anything else happens. Cards, versions and track events are append-only, enforce
   term, observation, kind, tickers and optional company, direction, catalyst_date, horizon_days, invalidation,
   confirmed, sources), the direct-POST alternative, and the **track record**: every document received (GitHub file,
   pasted or posted), when, how it was read, how many ideas, and each idea's outcome with a link to its card.
+- **Every call as if it never exited** (`lib/scout/excursion.ts`, hourly job `excursions`): each card's entry is recorded
+  once in `call_entries` (append-only): the paper track's entry, or for a card held back by the gates (no track) a
+  shadow entry at the open after it was written, by the same rule (never scored). `call_excursions` keeps, through the
+  latest close and ignoring every exit rule, the most the trade was ever up (best daily high for a long, low for a
+  short) and down, with date, price and days from entry, and the return if still held. On a mid-session (live) entry
+  day only the close counts. A series with a split-sized gap, a price-check flag or a wrong-security exclusion is not
+  measured (with the reason). Held-back cards' symbols get their bars fetched by the job. Shown on each card ("If the
+  trade had never exited"), on the Scoreboard (medians by player, share ever up or down 10%, latest calls), in the
+  card CSV (`never_exit_*`) and in the inbox view and CSV.
 - **Every inbox idea, one row each** (`lib/scout/inbox-ideas.ts`, `lib/scout/inbox-report.ts`): when a file is read,
   each idea in it is stored in `inbox_ideas` (append-only) before research: file path, git blob sha, repo, name, type,
   size, the bot (from the file name) and the file's own `bot` / `generated_at`, how it was read (JSON block or pulled
