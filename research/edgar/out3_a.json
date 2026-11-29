@@ -106,15 +106,15 @@
  {
   "item": "F6",
   "ticker": "NVDA",
-  "status": "Not found",
-  "finding": "Pending: not yet checked.",
-  "form": "",
-  "period": "",
-  "filing_date": "",
-  "accession_number": "",
-  "url": "",
-  "location": "",
-  "quote": ""
+  "status": "Corrected",
+  "finding": "Directors and executive officers as a group (14 persons) beneficially owned 957,313,517 shares (957,307,217 owned plus 6,300 issuable within 60 days), 3.94% of 24,312,141,810 shares outstanding at 23 Mar 2026; Jen-Hsun Huang alone holds 870,604,104 (3.58%). Mark Stevens beneficially owns 34,069,572 (34,068,672 owned plus 900 issuable; under 1%), which includes 7,399,771 in the 3rd Millennium Trust (co-trustee, shared power), 15,017,750 in the Envy Trust and 108,650 in the 970 Foundation (no pecuniary interest). The remainder, 11,542,501 shares (computed), matches the workbook's about 11.5M 'direct', and the Envy Trust's 15.0M is confirmed, but the workbook omits the 7.4M 3rd Millennium Trust shares.",
+  "form": "DEF 14A",
+  "period": "Ownership as of 2026-03-23 (2026 annual meeting)",
+  "filing_date": "2026-05-12",
+  "accession_number": "0001045810-26-000036",
+  "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000036/nvda-20260512.htm",
+  "location": "Security Ownership of Certain Beneficial Owners and Management (proxy pages 35 to 36), table and footnote (12)",
+  "quote": "Mark A. Stevens | 34,068,672 | (12) | 900 | 34,069,572 | * Directors and executive officers as a group (14 persons) | 957,307,217 | (13) | 6,300 | 957,313,517 | 3.94%"
  },
  {
   "item": "F7",
