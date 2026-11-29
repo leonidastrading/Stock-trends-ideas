@@ -104,9 +104,10 @@ describe("job waits", () => {
 });
 
 describe("bot aliases", () => {
-  it("files named plain -youtube group with youtube-stockmarket", () => {
-    expect(botOf("inbox/2026-11-28-youtube.json")).toBe("youtube-stockmarket");
-    expect(botOf("inbox/2026-11-30-youtube-stockmarket.json")).toBe("youtube-stockmarket");
+  it("Josh Answers' files group as one source whatever they are named", () => {
+    expect(botOf("inbox/2026-11-28-youtube.json")).toBe("youtube-tradingfraternity");
+    expect(botOf("inbox/2026-11-30-youtube-stockmarket.json")).toBe("youtube-tradingfraternity");
+    expect(botOf("inbox/2026-12-01-youtube-tradingfraternity.json")).toBe("youtube-tradingfraternity");
     expect(botOf("inbox/2026-11-28-youtube-meetkevin.json")).toBe("youtube-meetkevin");
   });
 });

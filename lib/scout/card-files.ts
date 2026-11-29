@@ -136,10 +136,15 @@ export async function backfillCardFiles(): Promise<string> {
 }
 
 /**
- * Older file names that belong to a bot now known by another name, so its whole record shows under one row.
- * "youtube": The Stock Market (Josh), the only channel whose files were named plain -youtube.json before 29 Nov 2026.
+ * File names that belong to one bot, so its whole record shows under one row. Josh Answers' live streams (The Stock
+ * Market channel, part of Trading Fraternity) were filed as plain -youtube.json until 29 Nov 2026, then as
+ * -youtube-stockmarket, and may be filed as -youtube-tradingfraternity.
  */
-export const BOT_ALIASES: Record<string, string> = { youtube: "youtube-stockmarket" };
+export const BOT_ALIASES: Record<string, string> = {
+  youtube: "youtube-tradingfraternity",
+  "youtube-stockmarket": "youtube-tradingfraternity",
+  "youtube-joshanswers": "youtube-tradingfraternity",
+};
 
 /** Pure: the bot's name from an inbox file name in the Inbox format (inbox/2026-11-20-<bot>.json), else the file name. */
 export function botOf(path: string): string {
