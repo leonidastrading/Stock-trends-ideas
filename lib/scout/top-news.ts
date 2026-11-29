@@ -213,3 +213,25 @@ export async function topNews(items: FeedItem[], now = new Date()): Promise<TopN
   if (hit?.data?.picks?.length && now.getTime() - Date.parse(hit.data.at) < TOP_NEWS.maxAgeH * 3600_000) return { ...hit.data, picks: oneStoryEach(hit.data.picks, await namesFor(hit.data.picks.flatMap((p) => p.symbols))) };
   return { at: now.toISOString(), by: "rules", picks: ruleTop(items, now, TOP_NEWS.picks, await namesFor(items.flatMap((i) => i.symbols))) };
 }
+
+/** How far before a headline a card or research on the same stock still counts as the scout having considered it. */
+export const CONSIDERED_BEFORE_H = 12;
+export type Considered = { kind: "card"; cardId: number; status: string } | { kind: "read"; reason: string; at: string } | null;
+
+/**
+ * Pure: has the scout already considered a top story? A card on one of its own stocks (not an index fund) logged from
+ * shortly before the headline on, or research on that stock in the same window that made no card (with why).
+ */
+export function considered(
+  p: Pick<TopPick, "at" | "symbols">,
+  cards: Array<{ id: number; createdAt: string; status: string; primaryTicker: string; tickers?: string[] }>,
+  candidates: Array<{ createdAt: string; tickersHint: string[]; outcome: string; reason: string | null; cardId: number | null }>,
+): Considered {
+  const own = p.symbols.filter((s) => !BROAD_FUNDS.has(s));
+  if (!own.length) return null;
+  const from = Date.parse(p.at) - CONSIDERED_BEFORE_H * 3600_000;
+  const card = cards.filter((c) => Date.parse(c.createdAt) >= from && (own.includes(c.primaryTicker) || (c.tickers ?? []).some((t) => own.includes(t)))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (card) return { kind: "card", cardId: card.id, status: card.status };
+  const read = candidates.filter((c) => c.cardId === null && Date.parse(c.createdAt) >= from && c.tickersHint.some((t) => own.includes(t)) && !/daily (llm|ai)( spending)? cap|queued|out of time|cut off/i.test(c.reason ?? "")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return read ? { kind: "read", reason: read.reason ?? read.outcome, at: read.createdAt } : null;
+}
