@@ -347,7 +347,7 @@ export async function lastBarDates(symbols: string[]): Promise<Map<string, strin
 
 /** Cards by source (kind, and the desk or bot), all time and in the last `days` days, with how many were promoted. */
 export async function cardSourceCounts(days = 30): Promise<Array<{ kind: string; label: string; all: number; recent: number; promoted: number }>> {
-  const rows = await q(`SELECT s.kind, CASE WHEN s.kind IN ('scout', 'stream') THEN regexp_replace(coalesce(s.label, s.kind), '\s\(.*\)$', '') WHEN s.kind = 'inbox' THEN 'inbox' ELSE s.kind END AS label,
+  const rows = await q(`SELECT s.kind, CASE WHEN s.kind IN ('scout', 'stream') THEN regexp_replace(coalesce(s.label, s.kind), '\\s\\(.*\\)$', '') WHEN s.kind = 'inbox' THEN 'inbox' ELSE s.kind END AS label,
     count(*) AS n, count(*) FILTER (WHERE c.created_at >= now() - ($1::int * interval '1 day')) AS recent, count(*) FILTER (WHERE c.status = 'promoted') AS promoted
     FROM card_sources s JOIN cards c ON c.id = s.card_id GROUP BY 1, 2 ORDER BY n DESC`, [days]);
   return rows.map((r) => ({ kind: String(r.kind), label: String(r.label), all: Number(r.n), recent: Number(r.recent), promoted: Number(r.promoted) }));
