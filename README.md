@@ -286,6 +286,13 @@ anything else happens. Cards, versions and track events are append-only, enforce
   term, observation, kind, tickers and optional company, direction, catalyst_date, horizon_days, invalidation,
   confirmed, sources), the direct-POST alternative, and the **track record**: every document received (GitHub file,
   pasted or posted), when, how it was read, how many ideas, and each idea's outcome with a link to its card.
+- **SEC facts for checking claims** (`/api/export/sec-facts`, `lib/scout/sec-check.ts`, dashboard login): CSV of the
+  companies' own reported figures from their SEC XBRL company facts (net income on both bases, equity on both bases,
+  partners' interests, long-term debt, revenue, tax, pretax income, buybacks, dividends, R&D, cash flow, capital
+  spending, cash, shares; IFRS names for 20-F filers), each with form, period, filing date, accession and a link to the
+  filing. Read through the app's declared SEC User-Agent and rate limit, so it works where a plain web fetch gets the
+  SEC's "Undeclared Automated Tool" page or a proxy refusal. Default: the 25 workbook names, annual forms;
+  `?tickers=CF,MPWR` and `&quarters=1` (10-Q, 6-K) narrow or widen it.
 - **Every call as if it never exited** (`lib/scout/excursion.ts`, hourly job `excursions`): each card's entry is recorded
   once in `call_entries` (append-only): the paper track's entry, or for a card held back by the gates (no track) a
   shadow entry at the open after it was written, by the same rule (never scored). `call_excursions` keeps, through the
