@@ -31,6 +31,14 @@ export const PLAYER_LABEL: Record<Player, string> = {
   inbox_bot: "Your bot (GitHub inbox)",
 };
 
+/** The insiders, filings & Congress desk's three kinds, by the research term the card came from (for hiding one of them). */
+export const FILINGS_PARTS: Record<string, string> = { filings_insiders: "insider buys", filings_congress: "Congress trades", filings_sec: "SEC filings (8-K, 13D, late filings)" };
+/** Pure: which of the three a card of that desk is (a buy by insiders and Congress together counts as insider buys). */
+export function filingsPart(term: string | undefined): string {
+  const t = (term ?? "").toLowerCase();
+  return /^insider(\+congress)?:/.test(t) ? "filings_insiders" : /^congress:/.test(t) ? "filings_congress" : "filings_sec";
+}
+
 /** Who made the call: by origin, and by the candidate term the card came from. */
 export function playerOf(origin: "scout" | "human", term: string | undefined): Player {
   const t = (term ?? "").toLowerCase();

@@ -9,7 +9,7 @@ import TickerSearch from "@/components/TickerSearch";
 import { hasDatabase } from "@/lib/db";
 import { opposingCalls } from "@/lib/scout/calendar";
 import { repeatCards } from "@/lib/scout/dedupe";
-import { PLAYER_LABEL, PLAYERS, playerOf, type Player } from "@/lib/scout/scoreboard";
+import { FILINGS_PARTS, filingsPart, PLAYER_LABEL, PLAYERS, playerOf, type Player } from "@/lib/scout/scoreboard";
 import * as store from "@/lib/scout/store";
 import { swingConfigured } from "@/lib/scout/swing";
 import { toEt } from "@/lib/time";
@@ -66,7 +66,7 @@ function fromLine(player: Player, term: string, src: { tag: string; url: string 
   return <>{src ? <a href={src.url}>{src.tag}</a> : PLAYER_LABEL[player]}{what ? ` · ${what}` : ""} <span className="muted">(scored as {PLAYER_LABEL[player]})</span></>;
 }
 
-type SP = { days?: string; source?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
+type SP = { days?: string; source?: string; hide?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
 
 export default async function IdeasPage({ searchParams }: { searchParams: Promise<SP> }) {
   if (!hasDatabase()) return <SetupNotice />;
@@ -84,6 +84,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     short: many(sp.short, (x) => SHORT_BANDS.some((b) => b.key === x)),
     ...Object.fromEntries(SCORE_FILTERS.map((f) => [f.param, many(sp[f.param], (x) => SCORE_BANDS(f.param).some((b) => b.key === x))])),
     source: many(sp.source, (x) => (PLAYERS as readonly string[]).includes(x)),
+    hide: many(sp.hide, (x) => (PLAYERS as readonly string[]).includes(x) || x in FILINGS_PARTS),
   };
   const joined = (k: string) => (sel[k].size ? [...sel[k]].join(",") : undefined);
   const params: Record<string, string | undefined> = { days: days === 7 ? undefined : String(days), sort: sort === "best" ? undefined : sort, rev: rev ? "1" : undefined, ...Object.fromEntries(Object.keys(sel).map((k) => [k, joined(k)])), penny: sp.penny, page: sp.page };
@@ -110,6 +111,8 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     return o;
   };
   const playerFor = (c: store.StoredCard) => playerOf(c.origin, termOf.get(c.id));
+  // For hiding, the insiders, filings & Congress desk splits into its three kinds, so insider buys can go on their own.
+  const hideKeyOf = (c: store.StoredCard) => { const pl = playerFor(c); return pl === "scout_filings" ? filingsPart(termOf.get(c.id)) : pl; };
   // A later card that repeats an earlier call by the same source is folded under the first one (and scored once).
   const repeats = repeatCards(cards, termOf);
   const angles = new Map<number, number[]>();
@@ -119,7 +122,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
 
   // The filter groups: what each card's value is in that group, and the choices offered.
   const band = (bands: ReadonlyArray<{ key: string; lo: number; hi: number }>, v: number | null) => (v === null ? "unknown" : bands.find((b) => v >= b.lo && v < b.hi)?.key ?? "");
-  const GROUPS: Array<{ param: string; title: string; options: Array<{ value: string; label: string }>; keyOf: (c: store.StoredCard) => string; scores?: boolean }> = [
+  const GROUPS: Array<{ param: string; title: string; options: Array<{ value: string; label: string }>; keyOf: (c: store.StoredCard) => string; scores?: boolean; exclude?: boolean }> = [
     { param: "dir", title: "Side", options: [{ value: "long", label: "▲ Long" }, { value: "short", label: "▼ Short" }], keyOf: (c) => c.direction },
     { param: "status", title: "Status", options: [{ value: "promoted", label: "Promoted" }, { value: "late", label: "Late" }, { value: "not_promoted", label: "Not promoted" }], keyOf: (c) => c.status },
     { param: "conf", title: "Confidence", options: CONF_BANDS.map((b) => ({ value: b.key, label: b.label.replace(/^Confidence /, "") })), keyOf: (c) => band(CONF_BANDS, c.card.confidence) },
@@ -127,9 +130,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     { param: "short", title: "Short interest", options: SHORT_BANDS.map((b) => ({ value: b.key, label: b.label.replace(/^Short /, "") })), keyOf: (c) => band(SHORT_BANDS.filter((b) => b.key !== "unknown"), shortPct(profiles.get(c.id))) },
     ...SCORE_FILTERS.map((f) => ({ param: f.param, title: `${f.label[0].toUpperCase()}${f.label.slice(1)}`, options: SCORE_BANDS(f.param).map((b) => ({ value: b.key, label: b.label })), keyOf: (c: store.StoredCard) => band(SCORE_BANDS(f.param), f.get(c)), scores: true })),
     { param: "source", title: "Source", options: PLAYERS.filter((pl) => cards.some((c) => playerFor(c) === pl)).map((pl) => ({ value: pl, label: PLAYER_LABEL[pl].replace(/^Scout · /, "") })), keyOf: (c) => playerFor(c) },
+    // Ticked sources are left out (the one group that excludes rather than includes).
+    { param: "hide", title: "Hide source", exclude: true, keyOf: hideKeyOf,
+      options: PLAYERS.flatMap((pl) => (pl === "scout_filings" ? Object.keys(FILINGS_PARTS) : [pl])).filter((k) => cards.some((c) => hideKeyOf(c) === k))
+        .map((k) => ({ value: k, label: k in FILINGS_PARTS ? FILINGS_PARTS[k] : PLAYER_LABEL[k as Player].replace(/^Scout · /, "") })) },
   ];
-  /** Does a card pass every group (but one, for that group's own counts)? */
-  const passes = (c: store.StoredCard, except?: string) => GROUPS.every((g) => g.param === except || !sel[g.param].size || sel[g.param].has(g.keyOf(c)));
+  /** Does a card pass every group (but one, for that group's own counts)? A hide group passes cards it does not name. */
+  const passes = (c: store.StoredCard, except?: string) => GROUPS.every((g) => g.param === except || !sel[g.param].size || (g.exclude ? !sel[g.param].has(g.keyOf(c)) : sel[g.param].has(g.keyOf(c))));
 
   // One list of every card in the window: filtered by source and status, sorted, 10 a page.
   const wantedId = Number(sp.card);
@@ -156,13 +163,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   }));
   // What is filtered, in words, for the folded filters line.
   const summary = [periodLabel(days), (() => { const x = SORTS.find((o) => o.value === sort)!; return `${x.label}: ${(rev ? x.rev : x.fwd).toLowerCase()}`; })(),
-    ...GROUPS.filter((g) => sel[g.param].size).map((g) => `${g.title.toLowerCase()}: ${g.options.filter((o) => sel[g.param].has(o.value)).map((o) => o.label).join(" or ")}`),
+    ...GROUPS.filter((g) => sel[g.param].size).map((g) => `${g.exclude ? "hiding" : g.title.toLowerCase()}: ${g.options.filter((o) => sel[g.param].has(o.value)).map((o) => o.label).join(g.exclude ? " and " : " or ")}`),
     `${rows.length} card${rows.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 
   return (
     <>
       <h1>Ideas</h1>
-      <RememberFilters keys={["days", "sort", "rev", "status", "source", "conf", "cap", "short", "dir", ...SCORE_FILTERS.map((f) => f.param)]} />
+      <RememberFilters keys={["days", "sort", "rev", "status", "source", "hide", "conf", "cap", "short", "dir", ...SCORE_FILTERS.map((f) => f.param)]} />
       <TickerSearch />
       <details className="card notice small section">
         <summary><b>How this page works</b></summary>

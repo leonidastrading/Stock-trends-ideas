@@ -88,3 +88,11 @@ describe("borrow at entry", () => {
     expect(borrowOf(null)).toBeNull();
   });
 });
+
+describe("insiders, filings & Congress split for hiding", () => {
+  it("tells insider buys from Congress trades and SEC filings", async () => {
+    const { filingsPart } = await import("@/lib/scout/scoreboard");
+    expect([filingsPart("insider: ACME CEO buys"), filingsPart("insider+congress: ACME"), filingsPart("congress: ACME cluster"), filingsPart("filing: ACME 13D"), filingsPart(undefined)])
+      .toEqual(["filings_insiders", "filings_insiders", "filings_congress", "filings_sec", "filings_sec"]);
+  });
+});

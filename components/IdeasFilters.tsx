@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-export interface FilterGroup { param: string; title: string; options: Array<{ value: string; label: string; count: number }>; selected: string[]; scores?: boolean }
+export interface FilterGroup { param: string; title: string; options: Array<{ value: string; label: string; count: number }>; selected: string[]; scores?: boolean; /** Ticked choices are left out rather than kept. */ exclude?: boolean }
 
 const OPEN_KEY = "ideas-filters-open";
 const SCORES_KEY = "ideas-scores-open";
@@ -49,10 +49,10 @@ export default function IdeasFilters({ days, sort, rev, sorts, groups, summary, 
     <div className="toolbar" key={g.param}>
       <span className="filter-links small">
         <span className="filter-title">{g.title}</span>
-        <button type="button" className={`chip${(sel[g.param] ?? []).length === 0 ? " active" : ""}`} onClick={() => setSel((o) => ({ ...o, [g.param]: [] }))}>Any</button>
+        <button type="button" className={`chip${(sel[g.param] ?? []).length === 0 ? " active" : ""}`} onClick={() => setSel((o) => ({ ...o, [g.param]: [] }))}>{g.exclude ? "None" : "Any"}</button>
         {g.options.map((o) => (
-          <button type="button" key={o.value} aria-pressed={(sel[g.param] ?? []).includes(o.value)} className={`chip${(sel[g.param] ?? []).includes(o.value) ? " active" : ""}`} onClick={() => toggle(g.param, o.value)}>
-            {o.label}<span className="muted"> {o.count}</span>
+          <button type="button" key={o.value} aria-pressed={(sel[g.param] ?? []).includes(o.value)} className={`chip${(sel[g.param] ?? []).includes(o.value) ? (g.exclude ? " active excluded" : " active") : ""}`} onClick={() => toggle(g.param, o.value)} title={g.exclude ? "Leave these cards out" : undefined}>
+            {g.exclude && (sel[g.param] ?? []).includes(o.value) ? "✕ " : ""}{o.label}<span className="muted"> {o.count}</span>
           </button>
         ))}
       </span>
