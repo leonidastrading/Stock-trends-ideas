@@ -130,7 +130,9 @@ export async function backfillCardFiles(): Promise<string> {
     fromRecord++;
     if (row.filePath) withFile++;
   }
-  return `${added} card(s) linked to their file from the import log; ${fromRecord} more given their source from their own record (${withFile} of them matched to an inbox file by name); ${have.length} already had one`;
+  const counts = await store.cardSourceCounts(30).catch(() => []);
+  const mix = counts.map((c) => `${c.label} ${c.all} (${c.recent} in 30d, ${c.promoted} promoted)`).join("; ");
+  return `${mix ? `cards by source: ${mix}. ` : ""}${added} card(s) linked to their file from the import log; ${fromRecord} more given their source from their own record (${withFile} of them matched to an inbox file by name); ${have.length} already had one`;
 }
 
 /** Pure: the bot's name from an inbox file name in the Inbox format (inbox/2026-11-20-<bot>.json), else the file name. */
