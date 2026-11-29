@@ -3,8 +3,9 @@
 EDGAR helper for the one-off Strict 25 claim check. Reads only SEC hosts (data.sec.gov, www.sec.gov, efts.sec.gov),
 at most about 6 requests a second (the SEC's limit is 10), with every response cached on disk.
 
-The User-Agent comes from the SEC_USER_AGENT environment variable ("Name email", which the SEC requires for the
-filing archive); without it a generic name is sent, which data.sec.gov and full-text search accept.
+The SEC requires a declared User-Agent ("Name email") for the filing archive. In the Stock-trends-ideas cloud
+environment the network proxy adds it to every request to *.sec.gov (a network secret); elsewhere set the
+SEC_USER_AGENT environment variable. Never put a contact address on a command line.
 
   sec.py cik TICKER                         CIK of a ticker
   sec.py filings TICKER [FORM] [SINCE]      filings (form, date, accession, primary document URL), newest first
@@ -14,7 +15,9 @@ filing archive); without it a generic name is sent, which data.sec.gov and full-
   sec.py facts TICKER CONCEPT [TAXONOMY] [all]  XBRL values of one concept (annual forms; "all" adds 10-Q/6-K)
   sec.py search "QUERY" [FORMS] [CIK] [FROM] [TO]   EDGAR full-text search (FORMS like 8-K,DEF 14A)
 """
-import hashlib, json, os, re, sys, time, urllib.parse, urllib.request, gzip, io
+import hashlib, json, os, re, signal, sys, time, urllib.parse, urllib.request, gzip, io, warnings
+warnings.filterwarnings("ignore")
+signal.signal(signal.SIGPIPE, signal.SIG_DFL)  # piping into head is fine
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, "cache")
@@ -53,7 +56,7 @@ def fetch(url, binary=False):
             except urllib.error.HTTPError as e:
                 body = e.read()[:400].decode("utf8", "ignore")
                 if e.code == 403 and "Undeclared Automated Tool" in body:
-                    sys.exit(f"403 from the SEC (undeclared automated tool): set SEC_USER_AGENT to 'Name email'. URL: {url}")
+                    sys.exit(f"403 from the SEC (undeclared automated tool): the declared User-Agent did not reach the SEC. URL: {url}")
                 if e.code in (429, 503) and attempt < 3:
                     time.sleep(2 + attempt * 3)
                     continue
@@ -119,9 +122,10 @@ def text(url):
         # Table cells separated by " | " and rows by newlines, so pay and ownership tables stay readable.
         for tr in soup.find_all("tr"):
             cells = [re.sub(r"\s+", " ", td.get_text(" ", strip=True)) for td in tr.find_all(["td", "th"])]
+            cells = [x.replace("\u200b", "").strip() for x in cells]
             cells = [x for x in cells if x and x not in ("$", ")", "%")]
             tr.replace_with(soup.new_string("\n" + " | ".join(cells) + "\n"))
-        t = soup.get_text("\n")
+        t = soup.get_text("\n").replace("\u200b", "")
     else:
         t = raw
     t = re.sub(r"[ \t\xa0]+", " ", t)

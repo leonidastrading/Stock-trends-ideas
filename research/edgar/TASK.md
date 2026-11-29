@@ -3,7 +3,7 @@
 One-off research. Do not change the trend-scout app, its schedule or its outputs. Do not edit any workbook.
 
 ## Tools
-Use `python3 research/edgar/sec.py` (from the repository root) (run it with no arguments for help). It reads only SEC hosts, at the SEC's rate limit, caches every response, and sends the declared User-Agent from the SEC_USER_AGENT environment variable. Never put an email address or a User-Agent on a command line yourself; never call sec.gov with curl. If sec.py says "403 ... undeclared automated tool", stop and report it.
+Use `python3 research/edgar/sec.py` (from the repository root) (run it with no arguments for help). It reads only SEC hosts, at the SEC's rate limit, caches every response, and the session's network proxy adds the declared User-Agent the SEC requires. Never put an email address or a User-Agent on a command line yourself; use sec.py rather than curl for sec.gov. If sec.py says "403 ... undeclared automated tool", stop and report it.
 - `sec.py filings TICKER "DEF 14A" 2026-01-01` lists filings (date | form | accession | report date | 8-K items | primary document URL).
 - `sec.py docs TICKER ACCESSION` lists a filing's documents (exhibits such as EX-99.1).
 - `sec.py grep URL "regex" 400` finds text with context; `sec.py text URL START LEN` reads a stretch. Tables come out as rows with cells separated by " | ".
