@@ -4,6 +4,7 @@
  * runs the whole funnel (ideas → researched → cards → promoted → tracked → closed) and the paper result, against SPY
  * on the Scoreboard's $1,000 stake. A card two ideas were merged into counts once per group. Pure.
  */
+import { BOT_ALIASES } from "./card-files";
 import type { IdeaResult } from "./scoring";
 
 export interface IdeaRec {
@@ -19,7 +20,7 @@ const str = (v: unknown): string | null => (v === null || v === undefined || v =
 /** Pure: one row of the inbox_idea_results view. */
 export function toIdeaRec(r: Record<string, unknown>): IdeaRec {
   return {
-    id: Number(r.id), filePath: String(r.file_path), fileSha: str(r.file_sha), fileName: String(r.file_name ?? ""), fileExt: String(r.file_ext ?? ""), bot: String(r.bot ?? ""),
+    id: Number(r.id), filePath: String(r.file_path), fileSha: str(r.file_sha), fileName: String(r.file_name ?? ""), fileExt: String(r.file_ext ?? ""), bot: BOT_ALIASES[String(r.bot ?? "")] ?? String(r.bot ?? ""),
     readAt: r.read_at ? new Date(r.read_at as string).toISOString() : "", via: String(r.via ?? ""), docKind: str(r.doc_kind), ideaNo: Number(r.idea_no), mergedInto: r.merged_into === null || r.merged_into === undefined ? null : Number(r.merged_into),
     term: String(r.term ?? ""), kind: str(r.kind), tickers: arr(r.tickers), direction: str(r.direction), catalystDate: str(r.catalyst_date), horizonDays: r.horizon_days === null || r.horizon_days === undefined ? null : Number(r.horizon_days),
     confirmed: str(r.confirmed), author: str(r.author), authorKey: str(r.author_key), sourceType: str(r.source_type), sourceTypes: arr(r.source_types), sourceDomains: arr(r.source_domains), publishedAt: str(r.published_at), recorded: String(r.recorded ?? ""),

@@ -135,11 +135,18 @@ export async function backfillCardFiles(): Promise<string> {
   return `${mix ? `cards by source: ${mix}. ` : ""}${added} card(s) linked to their file from the import log; ${fromRecord} more given their source from their own record (${withFile} of them matched to an inbox file by name); ${have.length} already had one`;
 }
 
+/**
+ * Older file names that belong to a bot now known by another name, so its whole record shows under one row.
+ * "youtube": The Stock Market (Josh), the only channel whose files were named plain -youtube.json before 29 Nov 2026.
+ */
+export const BOT_ALIASES: Record<string, string> = { youtube: "youtube-stockmarket" };
+
 /** Pure: the bot's name from an inbox file name in the Inbox format (inbox/2026-11-20-<bot>.json), else the file name. */
 export function botOf(path: string): string {
   const name = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
   const m = /^\d{4}-\d{2}-\d{2}(?:[-_T ]\d{2}[-:]?\d{2}(?:[-:]?\d{2})?)?[-_ ]+(.+)$/.exec(name);
-  return (m ? m[1] : name).trim() || name;
+  const bot = (m ? m[1] : name).trim() || name;
+  return BOT_ALIASES[bot] ?? bot;
 }
 
 /** A link to the file: the stored copy on the Inbox tab, or the document itself in the repo. */

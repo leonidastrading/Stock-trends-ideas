@@ -102,3 +102,11 @@ describe("job waits", () => {
     expect([slackMin(60), slackMin(10), slackMin(5), slackMin(4)]).toEqual([58, 8, 5, 4]);
   });
 });
+
+describe("bot aliases", () => {
+  it("files named plain -youtube group with youtube-stockmarket", () => {
+    expect(botOf("inbox/2026-11-28-youtube.json")).toBe("youtube-stockmarket");
+    expect(botOf("inbox/2026-11-30-youtube-stockmarket.json")).toBe("youtube-stockmarket");
+    expect(botOf("inbox/2026-11-28-youtube-meetkevin.json")).toBe("youtube-meetkevin");
+  });
+});
