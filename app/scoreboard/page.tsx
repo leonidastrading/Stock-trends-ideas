@@ -1,7 +1,9 @@
+import { after } from "next/server";
 import SetupNotice from "@/components/SetupNotice";
 import { KIND_LABEL, SCOUT, type Kind } from "@/config/scout";
 import { hasDatabase } from "@/lib/db";
 import { loadIdeas } from "@/lib/scout/ideas-load";
+import { botOf } from "@/lib/scout/card-files";
 import { boardLines, byKind, byVerdict, calibration, PLAYER_LABEL, PLAYERS, playerOf, score, splitBy, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, toRound, verdictGroup, type Line, type Round, type SplitRow } from "@/lib/scout/scoreboard";
 import { ruleRows } from "@/lib/scout/rule-books";
 import { SIZE_GROUPS, sizeGroup } from "@/lib/scout/card";
@@ -94,7 +96,7 @@ function RulesTable({ rows }: { rows: RuleLine[] }) {
 export default async function ScoreboardPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   if (!hasDatabase()) return <SetupNotice />;
   const view = (await searchParams).v === "latest" ? "latest" : "all";
-  const [cards, tracks, candidates, reviews, calibrated, versions] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions()]);
+  const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[])]);
   const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const ideas = await loadIdeas(cards, tracks);
@@ -123,6 +125,18 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const byBorrow = splitBy(rounds.filter((r) => r.direction === "short"), (r) => borrowOf.get(r.cardId) ?? null, ["easy", "hard", "not shortable"]);
   // The size gate and its two exceptions (from November 27, 2026), each scored as its own group.
   const bySize = splitBy(rounds, (r) => { const c = cardById.get(r.cardId); return c ? sizeGroup(c) : null; }, [...SIZE_GROUPS]);
+  // Imported ideas by the exact file they came from, and by the bot that sent it (from the file name).
+  const fileOf = new Map(cardFiles.filter((f) => f.filePath && (f.kind === "inbox" || f.kind === "upload")).map((f) => [f.cardId, f]));
+  const fromFiles = rounds.filter((r) => fileOf.has(r.cardId));
+  const sourceKey = (r: Round) => { const f = fileOf.get(r.cardId)!; return f.kind === "inbox" ? `Bot: ${botOf(f.filePath!)}` : "Uploaded documents"; };
+  const fileKey = (r: Round) => { const f = fileOf.get(r.cardId)!; return `${f.filePath}${f.fileSha ? ` · ${f.fileSha.slice(0, 7)}` : ""}`; };
+  const byCalls = (keyOf: (r: Round) => string) => { const n = new Map<string, number>(); for (const r of fromFiles) n.set(keyOf(r), (n.get(keyOf(r)) ?? 0) + 1); return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k); };
+  const bySourceBot = splitBy(fromFiles, sourceKey, byCalls(sourceKey));
+  const bySourceFile = splitBy(fromFiles, fileKey, byCalls(fileKey));
+  const botRounds = rounds.filter((r) => r.player === "inbox_bot");
+  const unlinked = botRounds.filter((r) => !fileOf.has(r.cardId)).length;
+  // Older cards not linked yet: link them from the import log after this page is sent (one at a time).
+  if (unlinked) after(async () => { if (await store.tryLock("lock:card-files", 300)) await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then((r) => console.log(`card files: ${r}`)).catch((err) => console.error(`card files failed: ${err instanceof Error ? err.message : String(err)}`)).finally(() => store.unlock("lock:card-files").catch(() => undefined)); });
   const measured = rounds.filter((r) => entryOf(r)).length;
   const active = PLAYERS.filter((p) => rounds.some((r) => r.player === p));
   const recent = rounds.filter((r) => r.closed && r.points !== null).sort((a, b) => (b.exitDate ?? "").localeCompare(a.exitDate ?? "")).slice(0, 40);
@@ -243,6 +257,14 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <h2>Does the size gate cost money? Results by how big the idea is for the company</h2>
         <p className="small secondary">A card is promoted when the line it is about is at least {SCOUT.minRevenueSharePct}% of the company&apos;s revenue. From November 27, 2026 a smaller line is also promoted in two cases: the trade is decided by company-wide results (the theme is the reason to look), or the card gives a measured figure for the line itself (&quot;small today&quot;). Cards held back for size are still tracked on paper. If the two exception rows do no better than the held-back row, the exceptions are not earning their place.</p>
         <SplitTable title="Size" rows={bySize} />
+      </section>
+
+      <section className="card" id="files">
+        <h2>Which sources produce what: results by the file an idea came from</h2>
+        <p className="small secondary">Every card from your inbox (and from a document uploaded on the Research tab) records the exact file it came from: its path and its version (the git blob sha). New cards record it when they are logged; older ones are linked from the import log. The file is kept on the card, in the CSV export (source_file, source_file_sha, source_bot) and below. The bot is read from the file name in the Inbox format (inbox/YYYY-MM-DD-&lt;bot&gt;.json). {botRounds.length ? `${botRounds.length - unlinked} of ${botRounds.length} inbox calls are linked to their file${unlinked ? `; ${unlinked} could not be matched in the import log` : ""}.` : "No inbox calls yet."} Few calls per file means little evidence: compare bots, not single files, until each has a dozen or more closed calls.</p>
+        <SplitTable title="Source" rows={bySourceBot} />
+        <h3 style={{ marginTop: "1rem" }}>By file</h3>
+        <SplitTable title="File · version" rows={bySourceFile} />
       </section>
 
       <section className="card">

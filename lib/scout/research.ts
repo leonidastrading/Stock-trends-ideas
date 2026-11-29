@@ -55,6 +55,8 @@ export interface ResearchInput {
   proposedDirection?: "long" | "short";
   /** Run from the catch-up queue (not queued again when the cap turns it away). */
   queued?: boolean;
+  /** An imported idea's exact source (inbox file path and sha, uploaded document): stored with the card, never put in the prompt. */
+  provenance?: import("./importer").FileProvenance;
 }
 
 /** The latest price of a stock (snapshot, else the last daily close), or null. */
@@ -282,6 +284,11 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     status: gated.status, gateNotes: gated.notes, catalystDate: cDate, rankScore: rankScore(gated.card),
   });
   const candidate = await store.addCandidate({ ...base, outcome: "card", reason: gated.status, cardId: stored.id });
+  // The exact file the idea came from, written once with the card, so results can be scored by source file and bot.
+  if (input.provenance) {
+    const p = input.provenance;
+    await store.addCardFile({ cardId: stored.id, kind: p.kind, filePath: p.path, fileSha: p.sha, repo: p.repo, label: p.label, ideaTerm: p.term, matched: "at creation" }).catch((err) => console.error(`card source not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
+  }
   // Save the card's sources to the Wayback Machine (in the background job), so they stay verifiable.
   await import("./evidence-archive").then(({ queueEvidence, urlsIn }) => queueEvidence(urlsIn(`${JSON.stringify(gated.card)} ${input.observation ?? ""} ${input.source?.url ?? ""}`), `card:${stored.id}`)).catch(() => undefined);
   // How crowded the stock is as the card is written (attention, news, searches, extension): recorded once, never back-filled.

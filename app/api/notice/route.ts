@@ -56,18 +56,20 @@ export async function POST(request: Request) {
       // An upload: the first six are researched inside this call's 5 minutes, three at a time; the rest wait in line.
       const mine = doc ? all.slice(0, UPLOAD_IDEAS) : all, later = doc ? all.slice(UPLOAD_IDEAS) : [];
       const from = { label: "Uploaded document", url: "/research" };
+      // The uploaded document's name, kept with each card it leads to (a paste has no file).
+      const upFile = doc ? { kind: "upload" as const, path: doc.slice(0, 300) } : null;
       if (later.length) {
         const { startRequest } = await import("@/lib/scout/research-requests");
         const { enqueue } = await import("@/lib/scout/catchup");
         for (const it of later) {
-          const input = importResearchInput(it, label);
+          const input = importResearchInput(it, label, upFile);
           const requestId = await startRequest({ term: input.term, tickers: input.tickersHint, from }, "queued").catch(() => undefined);
           await enqueue("research", `upload:${label}:${input.term.toLowerCase()}:${input.tickersHint.join(",")}`, { ...input, requestId });
         }
       }
       const origin = new URL(request.url).origin;
       after(async () => {
-        await runImportJob(mine, label, deps, doc ? from : undefined).catch((err) => console.error(`pasted import failed: ${err instanceof Error ? err.message : String(err)}`));
+        await runImportJob(mine, label, deps, doc ? from : undefined, upFile).catch((err) => console.error(`pasted import failed: ${err instanceof Error ? err.message : String(err)}`));
         // The ideas in line start as soon as the first six are done (day or night), in calls of their own.
         if (later.length) await import("@/lib/scout/jobs").then(({ startJob }) => startJob(origin, "/api/cron/catchup", "lock:catchup:kick", 1)).catch(() => undefined);
       });

@@ -286,6 +286,15 @@ anything else happens. Cards, versions and track events are append-only, enforce
   term, observation, kind, tickers and optional company, direction, catalyst_date, horizon_days, invalidation,
   confirmed, sources), the direct-POST alternative, and the **track record**: every document received (GitHub file,
   pasted or posted), when, how it was read, how many ideas, and each idea's outcome with a link to its card.
+- **Source file on every imported card** (`lib/scout/card-files.ts`, table `card_sources`, append-only): a card made
+  from an inbox file records that file's path, git blob sha and repo when it is logged (a document uploaded on the
+  Research tab records its name; a paste or stream file records its kind and label). The file is passed to research
+  outside the prompt, so the model never sees it. Cards logged before this are linked from the import log every night
+  (file read → the import run it started → each idea's card; a queued idea → the first card later logged under its
+  term, within 14 days), marked "linked later from the import log". Shown under "From:" on the card (with a link to that
+  exact version on the Inbox tab), in the CSV export (`source_kind`, `source_file`, `source_file_sha`, `source_bot`,
+  `source_label`, `source_linked`) and on the Scoreboard ("Which sources produce what": results by bot, read from the
+  file name `inbox/YYYY-MM-DD-<bot>.json`, and by file).
 - **GitHub inbox**: an outside bot can drop documents for the scout by committing them to a folder in a GitHub repo
   (`GITHUB_INBOX_REPO`, `GITHUB_INBOX_PATH` default `inbox`, `GITHUB_INBOX_TOKEN` with read-only Contents). On each
   hourly call (or "Check the GitHub inbox" on Settings) the scout reads every new file (until near the call's deadline; opening the Inbox tab or a GitHub webhook to `/api/inbox-hook` starts a read at once): `.json` / `.md` / `.txt`
@@ -440,7 +449,8 @@ lib/scout/chatter.ts   the chatter test: measurement, spikes, controls, outcomes
 lib/scout/staleness.ts how much today's headlines repeat a ticker's earlier stories
 lib/sources/filings.ts EDGAR daily index, Form 4, 8-K and 13D header parsers
 lib/scout/filings.ts   the filings desk: queue, signals, research
-lib/scout/inbox.ts     the GitHub inbox: list, read, extract ideas, hand to the import
+lib/scout/inbox.ts     the GitHub inbox: list, read, extract ideas, hand to the import (with the exact file)
+lib/scout/card-files.ts  which file each imported card came from: links older cards from the import log
 config/chatter.ts      the chatter test's fixed 198 stocks and rules
 lib/scout/swing.ts   the post to the Swing ideas log
 lib/schema.ts        idempotent SQL with append-only triggers

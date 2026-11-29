@@ -1132,6 +1132,22 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Where an imported idea came from: the exact file (an inbox file's path and git blob sha, an uploaded document's name),
+-- one row per card, written once and never edited. Cards themselves are read-only, so the link lives here.
+CREATE TABLE IF NOT EXISTS card_sources (
+  card_id bigint PRIMARY KEY REFERENCES cards(id),
+  kind text NOT NULL,                -- inbox | upload | pasted | site | stream
+  file_path text,
+  file_sha text,
+  repo text,
+  label text,
+  idea_term text,
+  matched text NOT NULL,             -- at creation | from the import log
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS card_sources_file_idx ON card_sources (file_path);
+CREATE OR REPLACE TRIGGER card_sources_ro BEFORE UPDATE OR DELETE ON card_sources FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
 CREATE TABLE IF NOT EXISTS emails_sent (
   key text PRIMARY KEY,
   subject text NOT NULL,

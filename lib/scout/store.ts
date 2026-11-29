@@ -216,6 +216,36 @@ export async function cardSource(cardId: number): Promise<{ term: string; observ
   return r ? { term: String(r.term), observation: (r.observation as string) ?? null, sourceLabel: (r.source_label as string) ?? null, sourceUrl: (r.source_url as string) ?? null } : null;
 }
 
+/** Where an imported idea came from, kept once per card (see card_sources). */
+export interface CardFile { cardId: number; kind: "inbox" | "upload" | "pasted" | "site" | "stream"; filePath: string | null; fileSha: string | null; repo: string | null; label: string | null; ideaTerm: string | null; matched: "at creation" | "from the import log"; createdAt: string }
+
+const toCardFile = (r: Row): CardFile => ({ cardId: Number(r.card_id), kind: r.kind as CardFile["kind"], filePath: (r.file_path as string) ?? null, fileSha: (r.file_sha as string) ?? null, repo: (r.repo as string) ?? null, label: (r.label as string) ?? null, ideaTerm: (r.idea_term as string) ?? null, matched: r.matched as CardFile["matched"], createdAt: iso(r.created_at)! });
+
+/** Written once: a later call for the same card changes nothing. */
+export async function addCardFile(f: Omit<CardFile, "createdAt">): Promise<void> {
+  await q(`INSERT INTO card_sources (card_id, kind, file_path, file_sha, repo, label, idea_term, matched) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (card_id) DO NOTHING`, [f.cardId, f.kind, f.filePath, f.fileSha, f.repo, f.label, f.ideaTerm, f.matched]);
+}
+
+export async function cardFile(cardId: number): Promise<CardFile | null> {
+  const r = (await q(`SELECT * FROM card_sources WHERE card_id = $1`, [cardId]))[0];
+  return r ? toCardFile(r) : null;
+}
+
+export async function allCardFiles(): Promise<CardFile[]> {
+  return (await q(`SELECT * FROM card_sources ORDER BY card_id`)).map(toCardFile);
+}
+
+/** Every inbox file read, with its sha (for linking older cards to the file they came from). */
+export async function inboxAll(): Promise<Array<{ path: string; sha: string; readAt: string; result: Record<string, unknown> | null }>> {
+  return (await q(`SELECT path, sha, read_at, result FROM inbox_files ORDER BY read_at`)).map((r) => ({ path: r.path, sha: r.sha, readAt: iso(r.read_at)!, result: r.result ?? null }));
+}
+
+/** Cards made from a research term (any case), with when their candidate was logged: queued ideas finish later. */
+export async function cardsByTerms(terms: string[]): Promise<Array<{ term: string; cardId: number; createdAt: string }>> {
+  if (!terms.length) return [];
+  return (await q(`SELECT lower(term) AS term, card_id, created_at FROM candidates WHERE card_id IS NOT NULL AND lower(term) = ANY($1::text[]) ORDER BY id`, [terms.map((t) => t.toLowerCase())])).map((r) => ({ term: String(r.term), cardId: Number(r.card_id), createdAt: iso(r.created_at)! }));
+}
+
 export async function favorites(): Promise<Array<{ cardId: number; addedAt: string }>> {
   return (await q(`SELECT card_id, added_at FROM favorites ORDER BY added_at DESC`)).map((r) => ({ cardId: Number(r.card_id), addedAt: iso(r.added_at)! }));
 }
@@ -744,9 +774,11 @@ export async function inboxDocsSince(from: string): Promise<Array<{ path: string
 }
 
 /** The newest stored copy of one inbox document. */
-export async function inboxDoc(path: string): Promise<{ path: string; readAt: string; text: string | null } | null> {
-  const r = (await q(`SELECT path, read_at, text FROM inbox_files WHERE path = $1 ORDER BY read_at DESC LIMIT 1`, [path]))[0];
-  return r ? { path: r.path, readAt: iso(r.read_at)!, text: r.text ?? null } : null;
+export async function inboxDoc(path: string, sha?: string | null): Promise<{ path: string; sha: string; readAt: string; text: string | null } | null> {
+  // With a sha: that exact version of the file (the one a card came from); otherwise the newest.
+  const r = (sha ? await q(`SELECT path, sha, read_at, text FROM inbox_files WHERE path = $1 AND sha = $2 LIMIT 1`, [path, sha]) : [])[0]
+    ?? (await q(`SELECT path, sha, read_at, text FROM inbox_files WHERE path = $1 ORDER BY read_at DESC LIMIT 1`, [path]))[0];
+  return r ? { path: r.path, sha: String(r.sha), readAt: iso(r.read_at)!, text: r.text ?? null } : null;
 }
 
 export async function setInboxText(path: string, sha: string, text: string): Promise<void> {

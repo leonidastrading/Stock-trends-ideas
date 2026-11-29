@@ -19,7 +19,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { KINDS } from "@/config/scout";
-import { importItemSchema, parseImport, type ImportItem } from "./importer";
+import { importItemSchema, parseImport, type ImportItem, type SourceFile } from "./importer";
+
+/** Hands a file's ideas to research; `file` is the exact inbox file they came from (kept with each card). */
+export type Deliver = (items: ImportItem[], label: string, file?: SourceFile) => Promise<string>;
 import type { ResearchDeps } from "./research";
 import * as store from "./store";
 import { toEt } from "../time";
@@ -158,7 +161,7 @@ export interface InboxReport { checked: boolean; files: number; read: Array<{ fi
  * Read new inbox files, oldest first, until `max` files or the deadline. One reader at a time (a page view and the
  * hourly call can overlap), so a file is never handed to the import twice.
  */
-export async function pollInbox(deps: ResearchDeps, max = 1, fetchImpl: typeof fetch = fetch, deliver?: (items: ImportItem[], label: string) => Promise<string>, deadline = Infinity): Promise<InboxReport> {
+export async function pollInbox(deps: ResearchDeps, max = 1, fetchImpl: typeof fetch = fetch, deliver?: Deliver, deadline = Infinity): Promise<InboxReport> {
   const cfg = inboxConfig(deps.env);
   const report: InboxReport = { checked: false, files: 0, read: [], error: null };
   if (!cfg) return { ...report, error: "GITHUB_INBOX_REPO not set" };
@@ -173,7 +176,7 @@ export async function pollInbox(deps: ResearchDeps, max = 1, fetchImpl: typeof f
   }
 }
 
-async function readNew(cfg: InboxConfig, deps: ResearchDeps, max: number, fetchImpl: typeof fetch, deliver: ((items: ImportItem[], label: string) => Promise<string>) | undefined, deadline: number, report: InboxReport): Promise<InboxReport> {
+async function readNew(cfg: InboxConfig, deps: ResearchDeps, max: number, fetchImpl: typeof fetch, deliver: Deliver | undefined, deadline: number, report: InboxReport): Promise<InboxReport> {
   const files = await listInbox(cfg, fetchImpl);
   report.checked = true;
   report.files = files.length;
@@ -184,7 +187,7 @@ async function readNew(cfg: InboxConfig, deps: ResearchDeps, max: number, fetchI
     try {
       const text = await fileText(use.name, await downloadFile(cfg, use, fetchImpl));
       const { items, via } = await ideasFrom(text, use.name, deps);
-      const sent = items.length ? await (deliver ?? sendToImport(deps.env, fetchImpl))(items, label) : "no ideas found";
+      const sent = items.length ? await (deliver ?? sendToImport(deps.env, fetchImpl))(items, label, { kind: "inbox", repo: cfg.repo, path: use.path, sha: use.sha }) : "no ideas found";
       for (const f of [use, ...also]) await store.markInbox(f.path, f.sha, f === use ? { via, ideas: items.length, sent } : { via: `twin of ${use.name}` }, f === use ? text.slice(0, 200_000) : null);
       report.read.push({ file: use.path, via, ideas: items.length, sent });
     } catch (err) {
@@ -199,10 +202,10 @@ async function readNew(cfg: InboxConfig, deps: ResearchDeps, max: number, fetchI
 
 /** POST the ideas to this app's own /api/cron/import (cron secret), which researches them in the background. */
 export function sendToImport(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch = fetch) {
-  return async (items: ImportItem[], label: string): Promise<string> => {
+  return async (items: ImportItem[], label: string, file?: SourceFile): Promise<string> => {
     const base = (env.DASHBOARD_URL?.trim() || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : "")).replace(/\/$/, "");
     if (!base || !env.CRON_SECRET) throw new Error("DASHBOARD_URL / CRON_SECRET not set: cannot hand the ideas to the import");
-    const res = await fetchImpl(`${base}/api/cron/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.CRON_SECRET}` }, body: JSON.stringify({ text: JSON.stringify(items), label }) });
+    const res = await fetchImpl(`${base}/api/cron/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.CRON_SECRET}` }, body: JSON.stringify({ text: JSON.stringify(items), label, ...(file ? { file } : {}) }) });
     const body = (await res.json().catch(() => ({}))) as { accepted?: number; errors?: string[] };
     if (!res.ok) throw new Error(`import replied ${res.status}: ${(body.errors ?? []).join("; ")}`);
     return `${body.accepted ?? items.length} idea(s) sent to research`;

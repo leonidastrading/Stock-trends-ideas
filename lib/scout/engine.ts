@@ -157,12 +157,12 @@ async function driftResearch(deps: ResearchDeps): Promise<unknown> {
 }
 
 /** Import ideas from the daily stream file; recorded in Recent runs. */
-export async function runImportJob(items: import("./importer").ImportItem[], label: string, deps = defaultDeps(), from?: { label: string; url?: string | null }) {
+export async function runImportJob(items: import("./importer").ImportItem[], label: string, deps = defaultDeps(), from?: { label: string; url?: string | null }, file?: import("./importer").SourceFile | null) {
   const { runImport } = await import("./importer");
   const run = await store.startRun("import");
   try {
-    const results = await runImport(items, deps, label, 3, from);
-    await store.finishRun(run, "ok", { label, results });
+    const results = await runImport(items, deps, label, 3, from, file);
+    await store.finishRun(run, "ok", { label, ...(file ? { file } : {}), results });
     return { status: "ok" as const, results };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -262,6 +262,8 @@ export async function maintenance(deadline: number, now = new Date(), fetchImpl?
   if (left() > 60_000) {
     out.inbox = await import("./inbox").then(async ({ inboxConfig, pollInbox }): Promise<unknown> => (inboxConfig() ? pollInbox({ ...defaultDeps(now), fetchImpl }, 50, fetchImpl ?? fetch, undefined, deadline - 50_000) : "not configured")).catch((err) => `failed: ${err instanceof Error ? err.message : String(err)}`);
   } else out.inbox = "later: not enough time";
+  // Older imported cards linked to the exact file they came from (from the import log; new cards record it when logged).
+  if (left() > 30_000) out.cardFiles = await import("./card-files").then(({ backfillCardFiles }) => backfillCardFiles()).catch((err) => `failed: ${err instanceof Error ? err.message : String(err)}`);
   // Dashboard: a year of bars for the breadth universe (once, then incremental), and the panel caches kept warm.
   if (data && left() > 45_000) {
     out.breadthBars = await import("../market/panels").then(({ ensureBreadthBars }) => ensureBreadthBars(data, now)).catch((err) => `failed: ${err instanceof Error ? err.message : String(err)}`);

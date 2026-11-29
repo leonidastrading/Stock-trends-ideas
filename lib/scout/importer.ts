@@ -91,16 +91,28 @@ export function importObservation(it: ImportItem, label: string): string {
   return bits.join("").slice(0, 2000);
 }
 
+/** The exact file a batch of ideas came from, when there is one: an inbox file (repo, path, git blob sha) or an uploaded document's name. */
+export interface SourceFile { kind?: FileProvenance["kind"]; repo?: string | null; path: string; sha?: string | null }
+
+/** Kept with the card (never shown to the model), so results can be scored by the file and bot that sent the idea. */
+export interface FileProvenance { kind: "inbox" | "upload" | "pasted" | "site" | "stream"; path: string | null; sha: string | null; repo: string | null; label: string; term: string }
+
+/** Pure: where an import item came from, with the file when the caller knows it. */
+export function provenanceOf(it: ImportItem, label: string, file?: SourceFile | null): FileProvenance {
+  const kind: FileProvenance["kind"] = file?.kind ?? (it.source === "bot" ? "inbox" : it.source === "site" ? "site" : it.source === "you" ? (/^uploaded /.test(label) ? "upload" : "pasted") : "stream");
+  return { kind, path: file?.path ?? null, sha: file?.sha ?? null, repo: file?.repo ?? null, label, term: importTerm(it) };
+}
+
 /** One import item as the research step takes it (the same for an item researched now and one that waits in the queue). */
-export function importResearchInput(it: ImportItem, label: string) {
+export function importResearchInput(it: ImportItem, label: string, file?: SourceFile | null) {
   const tickers = it.tickers.map(normalizeTicker).filter((t): t is string => !!t).slice(0, 5);
-  return { origin: (it.source === "site" ? "scout" : "human") as "scout" | "human", term: importTerm(it), kindHint: it.kind as Kind, tickersHint: tickers, observation: importObservation(it, label) };
+  return { origin: (it.source === "site" ? "scout" : "human") as "scout" | "human", term: importTerm(it), kindHint: it.kind as Kind, tickersHint: tickers, observation: importObservation(it, label), provenance: provenanceOf(it, label, file) };
 }
 
 export interface ImportResult { term: string; outcome: string; cardId?: number; reason?: string }
 
 /** Research the items, a few at a time. */
-export async function runImport(all: ImportItem[], deps: ResearchDeps, label: string, concurrency = 3, from?: { label: string; url?: string | null }): Promise<ImportResult[]> {
+export async function runImport(all: ImportItem[], deps: ResearchDeps, label: string, concurrency = 3, from?: { label: string; url?: string | null }, file?: SourceFile | null): Promise<ImportResult[]> {
   // Two angles on the same stock and direction from one document are one call, researched once.
   const items = mergeSameStock(all);
   const out: ImportResult[] = [];
@@ -108,7 +120,7 @@ export async function runImport(all: ImportItem[], deps: ResearchDeps, label: st
   const worker = async () => {
     while (next < items.length) {
       const it = items[next++];
-      const input = importResearchInput(it, label), tickers = input.tickersHint;
+      const input = importResearchInput(it, label, file), tickers = input.tickersHint;
       let r: ResearchOutcome;
       try {
         const go = () => researchCandidate(input, deps);
