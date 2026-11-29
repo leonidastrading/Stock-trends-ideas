@@ -35,9 +35,14 @@ export const JOBS = {
 } as const satisfies Record<string, { everyMin: number; about: string; rev?: number }>;
 export type JobName = keyof typeof JOBS;
 
+/** Pure: the wait actually used for a job that runs every `everyMin` minutes. */
+export const slackMin = (everyMin: number) => (everyMin >= 10 ? everyMin - 2 : everyMin);
+
 /** Start a job unless it ran in the last `everyMin` minutes. Returns whether it was started. */
 export async function startJob(origin: string, path: string, lockKey: string, everyMin: number, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
-  if (!(await store.tryLock(lockKey, everyMin))) return false;
+  // Two minutes' slack: the checks that start jobs come on a schedule of their own, and one that lands a few seconds
+  // before the wait is up would otherwise skip a whole cycle (an hourly job ran every two hours).
+  if (!(await store.tryLock(lockKey, slackMin(everyMin)))) return false;
   const secret = env.CRON_SECRET?.trim();
   // Not awaited to the end: the job runs in that call's own time limit; this only starts it.
   void fetch(`${origin}${path}`, { headers: secret ? { authorization: `Bearer ${secret}` } : {} }).catch(() => undefined);

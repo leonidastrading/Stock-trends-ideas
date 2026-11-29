@@ -95,3 +95,10 @@ describe("a card's source from its own record", () => {
     expect(sourceFromRecord(card({ term: "GPU", sourceLabel: "Dots" }), [], null)).toMatchObject({ kind: "note", label: "sent to research from Dots" });
   });
 });
+
+describe("job waits", () => {
+  it("leave two minutes of slack so an hourly job is not skipped by a check a few seconds early", async () => {
+    const { slackMin } = await import("@/lib/scout/jobs");
+    expect([slackMin(60), slackMin(10), slackMin(5), slackMin(4)]).toEqual([58, 8, 5, 4]);
+  });
+});

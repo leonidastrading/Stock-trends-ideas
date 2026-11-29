@@ -14,7 +14,9 @@ export interface ChartEntry { date: string | null; price: number | null; directi
 const RANGES = [["1M", 31], ["3M", 92], ["6M", 183], ["YTD", 0], ["1Y", 365], ["2Y", 730], ["All", -1]] as const;
 type Range = (typeof RANGES)[number][0];
 interface Prefs { range: Range; weekly: boolean; ma: number[]; log: boolean; volume: boolean; setup: boolean }
-const DEFAULT: Prefs = { range: "1Y", weekly: false, ma: [], log: false, volume: true, setup: true };
+const DEFAULT: Prefs = { range: "6M", weekly: false, ma: [], log: false, volume: true, setup: true };
+/** Bumped when the default range changes, so a range remembered before then gives way to the new default once. */
+const RANGE_REV = 2;
 const PREFS_KEY = "scout-chart-prefs";
 const MA_COLORS: Record<number, string> = { 20: "#e8a33d", 50: "#3987e5", 200: "#b36bd9" };
 
@@ -49,10 +51,10 @@ const sma = (bars: Bar[], n: number) => bars.map((b, i) => (i + 1 < n ? null : {
 /** An extra marker on the chart: an insider's buy (below the line, green) or sale (above, red), or a plain note (a grey dot), with its text. */
 export interface ChartMark { date: string; side: "buy" | "sell" | "note"; text: string }
 
-export default function StockChart({ symbol, tvSymbol, height = 680, entry, line = false, marks: extraMarks, tvOnly = false, card = false }: { symbol: string; tvSymbol: string; height?: number; entry?: ChartEntry; line?: boolean; marks?: ChartMark[]; tvOnly?: boolean; /** On a thesis card: opens on the last three months of daily bars, and remembers its settings apart from the other charts. */ card?: boolean }) {
+export default function StockChart({ symbol, tvSymbol, height = 680, entry, line = false, marks: extraMarks, tvOnly = false, card = false }: { symbol: string; tvSymbol: string; height?: number; entry?: ChartEntry; line?: boolean; marks?: ChartMark[]; tvOnly?: boolean; /** On a thesis card: opens on daily bars (the last six months), and remembers its settings apart from the other charts. */ card?: boolean }) {
   // Currencies, gold and crypto have no US stock prices for the scout chart: TradingView only.
   const [tab, setTab] = useState<"scout" | "tv">(tvOnly ? "tv" : "scout");
-  const base: Prefs = card ? { ...DEFAULT, range: "3M", weekly: false } : DEFAULT;
+  const base: Prefs = card ? { ...DEFAULT, weekly: false } : DEFAULT;
   const prefsKey = card ? `${PREFS_KEY}:card` : PREFS_KEY;
   const [prefs, setPrefs] = useState<Prefs>(base);
   const box = useRef<HTMLDivElement>(null);
@@ -67,8 +69,8 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
   useEffect(() => { if (window.matchMedia?.("(max-width: 640px)").matches) setH(Math.min(height, 460)); }, [height]);
 
   // Remembered per viewer (this browser only).
-  useEffect(() => { try { const p = JSON.parse(localStorage.getItem(prefsKey) ?? "null"); if (p) setPrefs({ ...base, ...p }); } catch { /* no storage */ } }, []);
-  const set = (p: Partial<Prefs>) => setPrefs((old) => { const next = { ...old, ...p }; try { localStorage.setItem(prefsKey, JSON.stringify(next)); } catch { /* no storage */ } return next; });
+  useEffect(() => { try { const p = JSON.parse(localStorage.getItem(prefsKey) ?? "null"); if (p) { const { range, rangeRev, ...rest } = p; setPrefs({ ...base, ...rest, ...(rangeRev === RANGE_REV && range ? { range } : {}) }); } } catch { /* no storage */ } }, []);
+  const set = (p: Partial<Prefs>) => setPrefs((old) => { const next = { ...old, ...p }; try { localStorage.setItem(prefsKey, JSON.stringify({ ...next, rangeRev: RANGE_REV })); } catch { /* no storage */ } return next; });
 
   useEffect(() => {
     const el = box.current;
