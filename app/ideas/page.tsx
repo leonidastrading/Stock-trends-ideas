@@ -1,5 +1,4 @@
 import CardActions from "@/components/CardActions";
-import { originLink } from "@/lib/scout/origin-tag";
 import CardView from "@/components/CardView";
 import { CollapseAll } from "@/components/CardCollapse";
 import Pager, { hrefWith, paginate } from "@/components/Pager";
@@ -61,10 +60,6 @@ const PAGE = 10;
 
 /** Where a card came from, in words: the desk or person, and the story / document / signal behind it. */
 /** The "From:" line: where the idea came from (and a link to it), what it was, and whose score it counts for. */
-function fromLine(player: Player, term: string, src: { tag: string; url: string } | null): React.ReactNode {
-  const what = term.replace(/^(story|inbox|stream host|stream agent|filing|insider|options|congress|insider\+congress|truth|dots|court|theme|rumor|investigate|drift|site): /, "").replace(/ → .*$/, "");
-  return <>{src ? <a href={src.url}>{src.tag}</a> : PLAYER_LABEL[player]}{what ? ` · ${what}` : ""} <span className="muted">(scored as {PLAYER_LABEL[player]})</span></>;
-}
 
 type SP = { days?: string; source?: string; hide?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
 
@@ -100,16 +95,6 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const opp = opposingCalls(recent, tracks);
   const t = new Map(tracks.map((x) => [x.cardId, x]));
   const termOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, c.term]));
-  const candOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, c]));
-  const { dotsIdeaFor, recentDotsRuns } = await import("@/lib/scout/dots");
-  const dotRuns = await recentDotsRuns().catch(() => []);
-  const srcOf = (c: store.StoredCard) => {
-    const x = candOf.get(c.id);
-    const o = originLink(c.origin, x?.term, x?.observation, x ? { label: x.sourceLabel, url: x.sourceUrl } : null);
-    // Sent from Dots before the buttons recorded their page: the idea on the same stock and side just before.
-    if (c.origin === "human" && !x?.sourceLabel && /^(Your note|Your image)$/.test(o.tag)) { const d = dotsIdeaFor(dotRuns, c.primaryTicker, c.direction, c.createdAt); if (d) return { ...o, tag: "Dots", url: d.url }; }
-    return o;
-  };
   const playerFor = (c: store.StoredCard) => playerOf(c.origin, termOf.get(c.id));
   // For hiding, the insiders, filings & Congress desk splits into its three kinds, so insider buys can go on their own.
   const hideKeyOf = (c: store.StoredCard) => { const pl = playerFor(c); return pl === "scout_filings" ? filingsPart(termOf.get(c.id)) : pl; };
@@ -187,10 +172,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
         const tr = t.get(c.id) ?? null;
         return (
           <div key={c.id}>
-            <div className="small muted from-line">From: {fromLine(playerFor(c), termOf.get(c.id) ?? "", (() => { const o = srcOf(c); return { tag: o.tag, url: o.tag === "Your note" || o.tag === "Your image" ? `#obs-${c.id}` : o.url }; })())}
-              {angles.get(c.id)?.length ? <> · also {angles.get(c.id)!.map((id, j) => <span key={id}>{j ? ", " : ""}<a href={hrefWith(params, { card: String(id), page: undefined }, `#card-${id}`)}>card #{id}</a></span>)} <span title="Another angle on the same call from the same source within 14 days: kept on file, scored once">(same call, scored once)</span></> : null}
-              {repeats.has(c.id) ? <> · <span className="warn">repeat of <a href={hrefWith(params, { card: String(repeats.get(c.id)), page: undefined }, `#card-${repeats.get(c.id)}`)}>card #{repeats.get(c.id)}</a>: not scored</span></> : null}
-            </div>
+            {/* The source is on the card's badge (and in full in the CSV export); only same-call and repeat notes are shown here. */}
+            {(angles.get(c.id)?.length || repeats.has(c.id)) ? (
+              <div className="small muted from-line">
+                {angles.get(c.id)?.length ? <>Also {angles.get(c.id)!.map((id, j) => <span key={id}>{j ? ", " : ""}<a href={hrefWith(params, { card: String(id), page: undefined }, `#card-${id}`)}>card #{id}</a></span>)} <span title="Another angle on the same call from the same source within 14 days: kept on file, scored once">(same call, scored once)</span></> : null}
+                {repeats.has(c.id) ? <>{angles.get(c.id)?.length ? " · " : ""}<span className="warn">Repeat of <a href={hrefWith(params, { card: String(repeats.get(c.id)), page: undefined }, `#card-${repeats.get(c.id)}`)}>card #{repeats.get(c.id)}</a>: not scored</span></> : null}
+              </div>
+            ) : null}
             <CardView c={c} track={tr} feedback={fb.get(`card:${c.id}`) ?? null} opposing={opp.get(c.id)} review={reviews.get(c.id) ?? null} actions={<CardActions cardId={c.id} canSend={c.status !== "not_promoted"} sent={!!tr?.tappedAt} open={!!tr && !tr.exitDate && !tr.invalidatedAt} swingConfigured={sw} excluded={!!tr?.excluded} />} />
           </div>
         );

@@ -8,8 +8,6 @@ import { hasDatabase } from "@/lib/db";
 import { opposingCalls } from "@/lib/scout/calendar";
 import { botOf, fileUrl } from "@/lib/scout/card-files";
 import NeverExited from "@/components/NeverExited";
-import { originLink } from "@/lib/scout/origin-tag";
-import { PLAYER_LABEL, playerOf } from "@/lib/scout/scoreboard";
 import * as store from "@/lib/scout/store";
 import { swingConfigured } from "@/lib/scout/swing";
 
@@ -23,23 +21,18 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(id) || id <= 0) notFound();
   const c = await store.getCard(id);
   if (!c) notFound();
-  const [track, feedback, review, src, recent, tracks, briefs, file] = await Promise.all([
-    store.getTrack(id), store.latestFeedback().then((m) => m.get(`card:${id}`) ?? null), store.getReview(id), store.cardSource(id),
+  const [track, feedback, review, recent, tracks, briefs, file] = await Promise.all([
+    store.getTrack(id), store.latestFeedback().then((m) => m.get(`card:${id}`) ?? null), store.getReview(id),
     store.cardsSince(120), store.allTracks(), store.cardBriefsSince(365).catch(() => [] as store.CardBrief[]), store.cardFile(id).catch(() => null),
   ]);
   const call = await store.callOf(id).catch(() => ({ entry: null, excursion: null }));
   const fileLink = file ? fileUrl(file) : null;
   const opp = opposingCalls(recent.some((x) => x.id === id) ? recent : [...recent, c], tracks).get(id);
-  const player = playerOf(c.origin, src?.term);
-  const from = originLink(c.origin, src?.term, src?.observation, src ? { label: src.sourceLabel, url: src.sourceUrl } : null);
   const others = briefs.filter((b) => b.id !== id && (b.primaryTicker === c.primaryTicker || b.tickers.includes(c.primaryTicker)));
   return (
     <>
       <p className="small"><a href="/ideas">← All ideas</a></p>
       <TickerSearch />
-      <div className="small muted from-line">
-        From: {from.url ? <a href={from.url}>{from.tag}</a> : from.tag}{src?.term ? ` · ${src.term.replace(/^[a-z+ ]+: /i, "")}` : ""} <span className="muted">(scored as {PLAYER_LABEL[player]})</span>
-      </div>
       {file?.filePath && (
         <div className="small muted from-line" style={{ wordBreak: "break-all" }}>
           Source file: {fileLink ? <a href={fileLink}>{file.filePath}</a> : file.filePath}
