@@ -1,5 +1,44 @@
 [
   {
+    "item": "F23",
+    "ticker": "CF",
+    "status": "Partly verified",
+    "finding": "CHS was CF's largest customer and the only one named: about 13% of consolidated net sales in 2025, 12% in 2024, 13% in 2023, 13% in 2022 and 14% in 2021 (net sales $7.08B, $5.94B and $6.63B in 2025, 2024 and 2023). No 10-K from FY2023 to FY2025 gives sales to CHS in dollars; the noncontrolling-interest note describes the supply agreement (up to about 1.1 million tons of granular urea and 580,000 tons of UAN a year at market prices) and distributions, not sales value. Share confirmed; dollar amount not disclosed.",
+    "form": "10-K",
+    "period": "FY2021 to FY2025",
+    "filing_date": "2026-02-25; 2025-02-20; 2024-02-22",
+    "accession_number": "0001324404-26-000007; 0001324404-25-000006; 0001324404-24-000008",
+    "url": "https://www.sec.gov/Archives/edgar/data/1324404/000132440426000007/cf-20251231.htm",
+    "location": "Item 1 Business, Customers; Notes to consolidated financial statements, Segment disclosures (Note 21 in FY2025, geographic and customer data) and Note 18 Noncontrolling Interests (Note 19 in FY2023-FY2024)",
+    "quote": "In 2025, 2024 and 2023, CHS accounted for approximately 13 %, 12 % and 13 % of our consolidated net sales, respectively."
+  },
+  {
+    "item": "F24",
+    "ticker": "QCOM",
+    "status": "Verified",
+    "finding": "Cash-flow statements, $ millions, repurchases and retirements of common stock / dividends paid: FY2021 3,366 / 3,008; FY2022 3,129 / 3,212; FY2023 2,973 / 3,462; FY2024 4,121 / 3,687; FY2025 8,791 / 3,805; FY2026 7,817 / 3,854. At 27 Sep 2026: short-term debt 2,492 and long-term debt 12,620 (total debt 15,112, which the MD&A also states), cash and cash equivalents 4,636 plus marketable securities 3,045 = 7,681, total stockholders' equity 30,401. Long-term debt to equity computed 12,620 / 30,401 = 41.5% (total debt to equity 49.7%), so the screen's 42% and the about $15.1B and $7.7B figures stand.",
+    "form": "10-K",
+    "period": "FY2021 to FY2026; balance sheet at 2026-09-27",
+    "filing_date": "2026-11-04; 2023-11-01",
+    "accession_number": "0000804328-26-000128; 0000804328-23-000055",
+    "url": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+    "location": "Consolidated Balance Sheets; Consolidated Statements of Cash Flows, Financing Activities (FY2026 10-K for FY2024-FY2026, FY2023 10-K for FY2021-FY2023); MD&A Liquidity table",
+    "quote": "Short-term debt | 2,492 | — ... Long-term debt | 12,620 | 14,811 ... Total stockholders’ equity | 30,401 | 21,206"
+  },
+  {
+    "item": "F25",
+    "ticker": "MANH",
+    "status": "Verified",
+    "finding": "Item 2 repurchase tables: Q1 2026 1,043,312 shares (Feb 478,193 at $143.19; Mar 565,119 at $144.23); Q2 874,029 shares (Apr 116,268 at $139.47; May 399,054 at $140.87; Jun 358,707 at $146.55); Q3 244,748 shares (Aug 145,443 at $199.61; Sep 99,305 at $211.15); total 2,162,089 shares. Program dollars, computed from remaining authority ($500,000,000 to $350,016,912, $225,017,084 and $175,017,690): $149,983,088, $124,999,828 and $49,999,394, total $324,982,310; the Q3 10-Q MD&A states 'approximately $325.0 million' (cash-flow 'Repurchase of common stock' for nine months is $356,929 thousand). FY2025 purchases of property and equipment were $15,457 thousand.",
+    "form": "10-Q; 10-K",
+    "period": "Q1 to Q3 2026; FY2025",
+    "filing_date": "2026-04-24; 2026-07-31; 2026-10-30; 2026-02-04",
+    "accession_number": "0001193125-26-175715; 0001193125-26-327591; 0001193125-26-441094; 0001193125-26-037138",
+    "url": "https://www.sec.gov/Archives/edgar/data/1056696/000119312526441094/manh-20260930.htm",
+    "location": "Part II Item 2 Unregistered Sales of Equity Securities (each 10-Q); MD&A Liquidity; FY2025 10-K consolidated statements of cash flows",
+    "quote": "during the nine months ended September 30, 2026, we repurchased approximately $325.0 million of Manhattan Associates’ outstanding common stock under the share repurchase program"
+  },
+  {
     "item": "F26",
     "ticker": "LRCX",
     "status": "Verified",
@@ -102,5 +141,44 @@
     "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
     "location": "Q3 FY2027 press release, condensed consolidated statements of cash flows and free cash flow reconciliation; 10-K and 10-Q cash-flow statements (XBRL PaymentsToAcquireProductiveAssets)",
     "quote": "GAAP net cash provided by operating activities | 48,253 | 24,077 | 23,750 | 122,675 | 66,530 Purchases related to property and equipment and intangible assets | (4,422) | (2,677) | (1,637)"
+  },
+  {
+    "item": "F29",
+    "ticker": "QLYS",
+    "status": "Partly verified",
+    "finding": "CFO Joo Mi Kim's Form 4s: 1 Feb 2026 code F, 2,769 shares withheld at $131.9 'in connection with the vesting of restricted stock units' (94,672 to 91,903), so a 1 Feb vest occurred, but no line states its size (RSUs are already counted in column 5); 2 Feb 10b5-1 sales of 3,414 (to 88,489); 3 Feb PSU acquisitions of 5,280, 3,657, 4,796 and 104 with F withholdings of 2,683, 1,861, 2,441 and 53 at $127.52 (net 6,799, to 95,288); 4 Feb 10b5-1 sales of 6,799 (back to 88,489). The 194 ESPP shares of 15 Feb 2026 are confirmed only by footnote 2 of the 4 May 2026 Form 4 (1 May F of 3,845 at $88.53, holding 84,838 = 88,489 + 194 - 3,845). The 7,553 vest stays derived: counting the 194 ESPP shares, matching the proxy's 16,983 needs a 1 Feb vest of 7,359 (computed: 79,059 - (88,683 - 16,983)), or 7,553 only if the proxy left the ESPP shares out.",
+    "form": "4",
+    "period": "2026-02-01 to 2026-05-01",
+    "filing_date": "2026-02-03; 2026-02-05; 2026-02-06; 2026-05-04",
+    "accession_number": "0001814777-26-000004; 0001814777-26-000006; 0001814777-26-000008; 0001814777-26-000011",
+    "url": "https://www.sec.gov/Archives/edgar/data/1107843/000181477726000004/xslF345X05/form4-02032026_090218.xml",
+    "location": "Form 4 Table I rows and footnotes (transactions of 1, 2, 3, 4 Feb and 1 May 2026)",
+    "quote": "Common Stock | 02/01/2026 | F | 2,769 (1) | D | $ 131.9 | 91,903 | D ... The reported shares were withheld to cover the Reporting Person's tax liability in connection with the vesting of restricted stock units."
+  },
+  {
+    "item": "F31",
+    "ticker": "AMAT",
+    "status": "Partly verified",
+    "finding": "The FY2026 10-K is not on EDGAR as of 29 Nov 2026 (latest 10-K is FY2025, filed 12 Dec 2025), so the 10%-customer names could not be checked. The Q4 FY2026 earnings release (8-K, 12 Nov 2026, unaudited) confirms total stockholders' equity $26,106M, long-term debt $5,233M (plus short-term debt $1,299M), FY2026 net income $10,088M and China revenue $9,330M, 27% of the total. No BIS accrual is outstanding: the Q3 10-Q says Applied settled with BIS on 11 Feb 2026 for $253 million, paid in full in Q2 FY2026, shown as a 'Legal settlement' expense of $253M in FY2026.",
+    "form": "8-K (EX-99.1); 10-Q",
+    "period": "FY ended 2026-10-25",
+    "filing_date": "2026-11-12; 2026-08-20",
+    "accession_number": "0001628280-26-073360; 0001628280-26-058235",
+    "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828026073360/exhibit991q42026earningsre.htm",
+    "location": "EX-99.1 consolidated condensed balance sheets, statements of operations, revenue by geography; Q3 FY2026 10-Q legal matters note (BIS settlement); EDGAR filing list (10-K)",
+    "quote": "on February 11, 2026, we entered into a settlement agreement with the U.S. Commerce Department Bureau of Industry and Security (BIS) ... agreed to pay BIS an amount of $ 253 million, which we paid in full"
+  },
+  {
+    "item": "F32",
+    "ticker": "QCOM",
+    "status": "Verified",
+    "finding": "The FY2026 10-K (Item 1A risk factors and the MD&A outlook) says Apple has historically bought Qualcomm modems and been one of its largest customers, now uses its own modem in certain smartphones, and is expected to primarily use its own modems going forward, with a 'significant negative impact' on QCT revenues, results and cash flows. The filing gives no dollar or percentage estimate of the effect; Apple and Samsung were each 10% or more of FY2026 revenues.",
+    "form": "10-K",
+    "period": "FY ended 2026-09-27",
+    "filing_date": "2026-11-04",
+    "accession_number": "0000804328-26-000128",
+    "url": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+    "location": "Item 1A Risk Factors (customer concentration; vertical integration); Item 7 MD&A, outlook bullets",
+    "quote": "we expect that Apple will primarily use its own internally developed modem products, rather than our products, in its devices going forward. This will have a significant negative impact on our QCT revenues, results of operations and cash flows"
   }
 ]
