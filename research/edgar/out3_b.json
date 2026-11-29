@@ -1,0 +1,54 @@
+[
+ {
+  "item": "F12",
+  "ticker": "GOOGL",
+  "status": "Verified",
+  "finding": "The 2026 proxy's Summary Compensation Table gives Sundar Pichai's 2025 total compensation as $10,906,079: salary $2,007,692, bonus none, stock awards none, non-equity incentive none, all other compensation $8,898,387 (including $8,803,400 for personal security); 2024 total $10,800,694 (stock awards $405,630), 2023 total $8,802,824. CEO pay ratio 35 to 1. On timing, the proxy says the committee follows a triennial cadence for CEO awards, the December 2022 award fully vested at end-December 2025, and a new award was granted in March 2026 (GSU target $84,000,000, two PSU tranches of $63,000,000 each, plus Waymo and Wing BPUs with target values of about $130,000,000 and $45,000,000); on that cadence the next would fall in 2029, but the proxy does not state a date (that inference is not filed).",
+  "form": "DEF 14A",
+  "period": "FY2025",
+  "filing_date": "2026-04-24",
+  "accession_number": "0001308179-26-000342",
+  "url": "https://www.sec.gov/Archives/edgar/data/1652044/000130817926000342/goog-20260424.htm",
+  "location": "2025 Summary Compensation Table (p. 50) and footnote 5; CD&A Section 4, 2026 CEO Award (p. 45-46); CEO Pay Ratio (p. 55)",
+  "quote": "Sundar Pichai Chief Executive Officer ... | 2025 | 2,007,692 | — | — | — | 8,898,387 | (5) | 10,906,079. ... The Compensation Committee currently follows a triennial grant cadence for CEO equity awards. ... In March 2026, the Compensation Committee granted a new equity award"
+ },
+ {
+  "item": "F13",
+  "ticker": "GOOGL",
+  "status": "Verified",
+  "finding": "2026 issuances per the 4 Jun 2026 8-K and the Q2/Q3 10-Qs: (1) underwritten offering closed 4 Jun 2026 of 25,459,689 Class A at a public offering price of $355.1982 and 25,459,689 Class C at $351.8018, plus over-allotment options of 3,818,953 shares per class exercised in full on 3 Jun (29,278,642 per class, computed; the 10-Q says 29 million each), net proceeds $20.5 billion; (2) Berkshire Hathaway private placement under a 1 Jun 2026 agreement, completed 4 Jun 2026: 14,212,035 Class A at about $351.81 and 14,359,656 Class C at about $348.20, gross $10 billion; (3) 5 Jun 2026: 385 million depositary shares (19 million shares of 6.25% Series A/B mandatory convertible preferred) at $50 per depositary share, net $19.0 billion; (4) ATM program (up to $40.0 billion, from 1 Jun 2026): in Q3 2026, 12 million Class A for net $4.3 billion and 24 million Class C for net $8.1 billion, $27.6 billion left at 30 Sep 2026; no per-sale prices are filed. Cover of the latest 10-Q (Q3 2026): at 21 Oct 2026, 5,888 million Class A, 827 million Class B and 5,579 million Class C outstanding (filed in millions only).",
+  "form": "8-K; 10-Q",
+  "period": "2026 (Q2 and Q3 2026)",
+  "filing_date": "2026-06-04; 2026-10-29",
+  "accession_number": "0001193125-26-257724; 0001652044-26-000084",
+  "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526257724/d83560d8k.htm; https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+  "location": "8-K Item 8.01 and Ex. 99.2; Q3 2026 10-Q cover page and Note 11 Stockholders' Equity (Common Stock Issuance, Mandatory Convertible Preferred Stock, At-the-Market Program)",
+  "quote": "sale of 14,212,035 shares of Class A Common Stock at a price per share of approximately $351.81 and 14,359,656 shares of Class C Capital Stock at a price per share of approximately $348.20 ... for gross proceeds of $10 billion."
+ },
+ {
+  "item": "F14",
+  "ticker": "MPWR",
+  "status": "Corrected",
+  "finding": "The 2026 proxy ownership table (as of the 15 Apr 2026 record date, 49,129,267 shares outstanding) shows Michael Hsing with 1,034,099 shares, 2.1%, not about 964,000 shares and about 2.0%: 888,234 held of record, 133,040 via the Michael Hsing 2004 Trust and 12,825 via the ZH Family Trust. All current executive officers and directors as a group: 1,786,772 shares, 3.6%.",
+  "form": "DEF 14A",
+  "period": "Record date 2026-04-15",
+  "filing_date": "2026-04-30",
+  "accession_number": "0001437749-26-014084",
+  "url": "https://www.sec.gov/Archives/edgar/data/1280452/000143774926014084/mpwr20260403_def14a.htm",
+  "location": "Security Ownership of Certain Beneficial Owners and Management, p. 27, and footnotes 1-2",
+  "quote": "Michael Hsing (2) | 1,034,099 | 2.1 ... All current executive officers and directors as a group | 1,786,772 | 3.6"
+ },
+ {
+  "item": "F15",
+  "ticker": "MPWR",
+  "status": "Verified",
+  "finding": "Revenue guidance from the prior quarter's earnings 8-K vs actual (US$ million): Q1 2025 610.0-630.0 vs 637.6; Q2 2025 640.0-660.0 vs 664.6; Q3 2025 710.0-730.0 vs 737.2; Q4 2025 730.0-750.0 vs 751.2; Q1 2026 770.0-790.0 vs 804.2; Q2 2026 890-910 vs 980.6; Q3 2026 1,140-1,160 vs 1,202.4 (the first quarter above $1 billion was Q3 2026). Every quarter came in above the top of the range. Q4 2026 guidance is $1,315 million to $1,385 million. The Item 4.02 8-K of 26 Feb 2026 (non-reliance on FY2024 and 2025 interim statements, a deferred-tax error) says revenue is not affected.",
+  "form": "8-K (Ex. 99.1 earnings releases)",
+  "period": "Q1 2025 to Q3 2026",
+  "filing_date": "2025-02-06; 2025-05-01; 2025-07-31; 2025-10-30; 2026-02-05; 2026-04-30; 2026-07-30; 2026-10-29",
+  "accession_number": "0001437749-25-003024; 0001437749-25-014082; 0001437749-25-024185; 0001437749-25-032411; 0001437749-26-003191; 0001437749-26-014182; 0001628280-26-051029; 0001628280-26-068202",
+  "url": "https://www.sec.gov/Archives/edgar/data/1280452/000162828026051029/mpwr-20260630xexx991.htm; https://www.sec.gov/Archives/edgar/data/1280452/000162828026068202/mpwr-20260930xexx991.htm",
+  "location": "Each release's 'Business Outlook' section and the first bullet / revenue table of the following release",
+  "quote": "Q3 2026 Business Outlook ... Revenue in the range of $1,140 million to $1,160 million. ... [Q3 2026 release] Total | $ 1,202.4 | $ 980.6 | $ 737.2"
+ }
+]
