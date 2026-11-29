@@ -151,7 +151,8 @@ def search(q, forms=None, ciks=None, start=None, end=None):
     if forms:
         p["forms"] = forms
     if ciks:
-        p["ciks"] = ciks
+        # EDGAR full-text search matches only the 10-digit, zero-padded CIK (a short one silently returns nothing).
+        p["ciks"] = ",".join(c.strip().zfill(10) for c in str(ciks).split(",") if c.strip())
     if start:
         p["dateRange"] = "custom"; p["startdt"] = start; p["enddt"] = end or time.strftime("%Y-%m-%d")
     j = json.loads(fetch("https://efts.sec.gov/LATEST/search-index?" + urllib.parse.urlencode(p)))
