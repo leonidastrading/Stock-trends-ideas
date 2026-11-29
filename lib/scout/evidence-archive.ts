@@ -46,5 +46,5 @@ export async function runEvidenceArchive(fetchImpl: typeof fetch = fetch): Promi
 
 /** Saved copies for the addresses a card or investigation cited. */
 export async function savedCopies(by: string): Promise<Array<{ url: string; archiveUrl: string | null }>> {
-  return (await q(`SELECT url, archive_url FROM evidence_archive WHERE $1 = ANY(cited_by) ORDER BY first_cited`, [by]).catch(() => [])).map((r) => ({ url: String(r.url), archiveUrl: (r.archive_url as string) ?? null }));
+  return (await q(`SELECT url, archive_url FROM evidence_archive WHERE $1 = ANY(cited_by) ORDER BY first_cited, url`, [by]).catch(() => [])).map((r) => ({ url: String(r.url), archiveUrl: (r.archive_url as string) ?? null }));
 }
