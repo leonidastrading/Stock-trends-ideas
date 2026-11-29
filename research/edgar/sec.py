@@ -147,6 +147,15 @@ def facts(ticker, concept, taxonomy="us-gaap", all_forms=False):
 
 
 def search(q, forms=None, ciks=None, start=None, end=None):
+    # A form list holding a form and its amendment ("6-K,6-K/A") returns nothing at EDGAR: search each form on its own and merge.
+    fl = [f.strip() for f in str(forms).split(",") if f.strip()] if forms else []
+    if len(fl) > 1 and any(f.endswith("/A") and f[:-2] in fl for f in fl):
+        seen, out = set(), []
+        for f in fl:
+            for r in search(q, f, ciks, start, end):
+                if r[3] not in seen:
+                    seen.add(r[3]); out.append(r)
+        return sorted(out, reverse=True)
     p = {"q": q}
     if forms:
         p["forms"] = forms

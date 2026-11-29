@@ -156,6 +156,84 @@
     "quote": "Common Stock | 02/01/2026 | F | 2,769 (1) | D | $ 131.9 | 91,903 | D ... The reported shares were withheld to cover the Reporting Person's tax liability in connection with the vesting of restricted stock units."
   },
   {
+    "item": "F30",
+    "ticker": "CTAS",
+    "status": "Verified",
+    "finding": "Row 626 stands with one addition. 'UniFirst' with Cintas CIK 0000723254, 27 Oct to 29 Nov 2026: 0 hits. '\"Federal Trade Commission\"' with UniFirst CIK 0000717954: 1 hit, UniFirst's FY2026 10-K filed 28 Oct 2026 (see F33). Without CIK: 'Cintas UniFirst FTC' 149 hits, the only company filing being that 10-K; the rest are fund and adviser reports.",
+    "form": "Full-text search; 10-K",
+    "period": "2026-10-27 to 2026-11-29",
+    "filing_date": "2026-10-28",
+    "accession_number": "0001628280-26-067689",
+    "url": "https://www.sec.gov/Archives/edgar/data/717954/000162828026067689/unf-20260829.htm",
+    "location": "Re-run of row 626: EDGAR full-text search (efts.sec.gov), run through sec.py's fetch, 'UniFirst', 'Federal Trade Commission', 'Cintas UniFirst FTC', with and without CIK",
+    "quote": "Cintas and UniFirst have been working cooperatively with the FTC and will continue to do so."
+  },
+  {
+    "item": "F30",
+    "ticker": "QCOM",
+    "status": "Verified",
+    "finding": "C12 and C14 stand. With CIK 0000804328, 2022-01-01 to 2026-11-29: 'Autotalks' 0 hits (10-K/10-Q/8-K and all forms), 'SAMR' 0, '\"State Administration for Market Regulation\"' 0, 'Arduino' 0 (control: 'Alphawave' gives 16 Qualcomm hits). Without CIK: 'Autotalks Qualcomm' 11 hits (CEVA, Spree Acquisition Corp. 1) and 'Arduino Qualcomm' 18 (Arm Holdings, Globalstar), none filed by Qualcomm.",
+    "form": "Full-text search",
+    "period": "2022-01-01 to 2026-11-29",
+    "filing_date": "",
+    "accession_number": "",
+    "url": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+    "location": "Re-run of C12 and C14: EDGAR full-text search (efts.sec.gov), run through sec.py's fetch, 'Autotalks', 'SAMR', 'Arduino', with and without CIK",
+    "quote": "No Qualcomm filing matched 'Autotalks', 'SAMR', 'State Administration for Market Regulation' or 'Arduino' (search result, no filing text)."
+  },
+  {
+    "item": "F30",
+    "ticker": "TSM",
+    "status": "Verified",
+    "finding": "C25 stands. With the company number (0001046179), 2016-01-01 to 2026-11-29: 'restatement' in 6-K/20-F gives 1 hit, the Exhibit 97 clawback policy in the 2024 20-F; '\"non-reliance\"' gives 0; 6-K/A alone and 20-F/A alone give 0. Without it: 'restatement \"Taiwan Semiconductor Manufacturing\"' (6-K, 20-F) gives 51 hits, the only TSMC one the same Exhibit 97; '\"non-reliance\" \"Taiwan Semiconductor Manufacturing\"' gives 60, none filed by TSMC. Caution: a form list that mixes a base form and its /A (e.g. '6-K,6-K/A') returns 0 even for 'wafer', so the original C25 search could not have found anything.",
+    "form": "20-F (EX-97); full-text search",
+    "period": "2016-01-01 to 2026-11-29",
+    "filing_date": "2024-04-18",
+    "accession_number": "0001193125-24-099840",
+    "url": "https://www.sec.gov/Archives/edgar/data/1046179/000119312524099840/d592628dex97.htm",
+    "location": "Re-run of C25: EDGAR full-text search (efts.sec.gov), run through sec.py's fetch, 'restatement' and 'non-reliance', with and without CIK",
+    "quote": "to provide for the recovery or “clawback” of excess Incentive-Based Compensation earned by current or former Executive Officers of the Company in the event of a required Restatement"
+  },
+  {
+    "item": "F30",
+    "ticker": "TSM",
+    "status": "Verified",
+    "finding": "Row 857 stands. With CIK 0001046179, 2024-01-01 to 2026-11-29: 'Sophgo' 0 hits (0 for all dates too); 'Huawei' in 6-K/20-F 2 hits, the 2024 and 2025 20-Fs, both the September 2020 shipment halt; '\"export control\"' 3 hits, the 2024, 2025 and 2026 20-F risk factors; '\"Bureau of Industry and Security\"' 0; 'penalty' in 6-Ks 0. Without CIK: 'Sophgo' 5 hits (Antalpha, Gryphon Digital Mining), 'Sophgo TSMC' 0, none filed by TSMC.",
+    "form": "20-F; full-text search",
+    "period": "2024-01-01 to 2026-11-29",
+    "filing_date": "2025-04-17; 2026-04-16",
+    "accession_number": "0001193125-25-083423; 0001628280-26-025362",
+    "url": "https://www.sec.gov/Archives/edgar/data/1046179/000119312525083423/d896993d20f.htm",
+    "location": "Re-run of row 857: EDGAR full-text search (efts.sec.gov), run through sec.py's fetch, 'Sophgo', 'Huawei', 'export control', 'Bureau of Industry and Security', 'penalty', with and without CIK",
+    "quote": "the U.S. tightened its export control measures against Huawei ... in 2020. To comply with relevant laws and regulations, we have discontinued shipment of products to Huawei since September 2020."
+  },
+  {
+    "item": "F30",
+    "ticker": "UI",
+    "status": "Verified",
+    "finding": "Row 235 stands. With CIK 0001511737, 2021-01-01 to 2026-11-29: 'Krebs', 'KrebsOnSecurity' and 'defamation' 0 hits each (a control search, 'litigation' in 10-Ks, returns all six 10-Ks FY2021-FY2026, so the filter works). Without CIK: 'Ubiquiti Krebs' 419 hits, all paged, none filed by Ubiquiti (fund vote reports and others); '\"Brian Krebs\"' 1 hit (NICE Ltd).",
+    "form": "Full-text search",
+    "period": "2021-01-01 to 2026-11-29",
+    "filing_date": "",
+    "accession_number": "",
+    "url": "https://www.sec.gov/Archives/edgar/data/1511737/000151173726000056/ubnt-20260630.htm",
+    "location": "Re-run of row 235: EDGAR full-text search (efts.sec.gov), run through sec.py's fetch, 'Krebs', 'KrebsOnSecurity', 'defamation', with and without CIK",
+    "quote": "The Company is not currently aware of any pending or threatened litigation that would have a material adverse effect on the Company’s financial statements."
+  },
+  {
+    "item": "F30",
+    "ticker": "UI",
+    "status": "Verified",
+    "finding": "Row 232 (no 8-K for the 2026 credit agreement) stands, but the re-run finds the agreement: '\"credit agreement\"' with CIK 0001511737 since 2025-07-01 gives 0 hits in 8-Ks and 7 in 10-Ks and 10-Qs, including Exhibit 10.1 to the 10-Q filed 8 May 2026, a $250,000,000 revolving credit facility credit agreement with PNC Bank as administrative agent dated 7 May 2026.",
+    "form": "10-Q (EX-10.1); full-text search",
+    "period": "2025-07-01 to 2026-11-29",
+    "filing_date": "2026-05-08",
+    "accession_number": "0001511737-26-000034",
+    "url": "https://www.sec.gov/Archives/edgar/data/1511737/000151173726000034/ubnt-33126xex101.htm",
+    "location": "Re-run of row 232: EDGAR full-text search (efts.sec.gov), run through sec.py's fetch, 'credit agreement' with CIK (8-K only and all forms) and 'Ubiquiti \"credit agreement\" PNC' without CIK",
+    "quote": "$250,000,000 REVOLVING CREDIT FACILITY CREDIT AGREEMENT by and among UBIQUITI INC. ... and PNC BANK, NATIONAL ASSOCIATION, as Administrative Agent ... Dated as of May 7, 2026"
+  },
+  {
     "item": "F31",
     "ticker": "AMAT",
     "status": "Partly verified",
@@ -180,5 +258,18 @@
     "url": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
     "location": "Item 1A Risk Factors (customer concentration; vertical integration); Item 7 MD&A, outlook bullets",
     "quote": "we expect that Apple will primarily use its own internally developed modem products, rather than our products, in its devices going forward. This will have a significant negative impact on our QCT revenues, results of operations and cash flows"
+  },
+  {
+    "item": "F33",
+    "ticker": "CTAS",
+    "status": "Verified",
+    "finding": "The only filing after 27 Oct 2026 on the deal is UniFirst's FY2026 10-K (28 Oct 2026). It repeats the known status: Second Requests on 11 Jun 2026, substantial compliance certified 2 Oct 2026, and a timing agreement not to close before 11 Dec 2026 unless the FTC closes its investigation. It adds the outside date of 10 Jan 2027 (extendable to 10 May or 10 Sep 2027). No FTC decision, complaint or merger lawsuit is disclosed. Cintas's only later filings are an 8-K Item 5.07 (30 Oct 2026, annual meeting votes, no mention of UniFirst) and Form 4s; UniFirst's are Form 4s and two 13G/As.",
+    "form": "10-K (UniFirst); 8-K (Cintas)",
+    "period": "Filings 2026-10-28 to 2026-11-29",
+    "filing_date": "2026-10-28; 2026-10-30",
+    "accession_number": "0001628280-26-067689; 0000723254-26-000050",
+    "url": "https://www.sec.gov/Archives/edgar/data/717954/000162828026067689/unf-20260829.htm",
+    "location": "UniFirst FY2026 10-K, MD&A and Item 1A merger risk factors; Item 3 Legal Proceedings; EDGAR filing lists for CTAS and UNF since 2026-10-01",
+    "quote": "Cintas and UniFirst agreed ... not to consummate the Mergers prior to December 11, 2026 unless they have received written notice from the FTC prior to such date that the FTC has closed its investigation"
   }
 ]

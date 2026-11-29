@@ -154,5 +154,18 @@
   "url": "https://www.sec.gov/Archives/edgar/data/1648416/000164841626000050/fnv150426prpostagmex.htm",
   "location": "6-K Exhibit 99.1 press release",
   "quote": "The Shareholders approved the 2025 Annual Accounts, expressed a positive advice with respect to the Remuneration Report 2025 and approved a dividend in cash of Euro 3.615 per outstanding common share"
+ },
+ {
+  "item": "F28",
+  "ticker": "GOOGL",
+  "status": "Partly verified",
+  "finding": "Brin, found: his latest Form 4 (7 Aug 2026 gift, filed 11 Aug 2026) shows 359,159,912 Class C held directly plus 172,700 in each of two SMB Pacific 2021 Charitable Remainder Unitrusts (359,505,312 Class C), 37,469 Class A and 358,266,778 Class B (357,921,378 direct plus 345,400 in the trusts); his 2024-2026 Form 4s show only conversions and gifts, no sales or Form 144s. Computed: 717,809,559 shares of 12,294 million outstanding at 21 Oct 2026 (5,888M A + 827M B + 5,579M C, Q3 10-Q cover, in millions) = about 5.84%. Page, not found: he filed no Form 4 in 2024-2026, his last Schedule 13G/A is from Feb 2023 and 13G covers only Class A/B; the Lawrence Page Trust, Trust II and Trust III Form 144s (27 filings, March/July/November each year) give only shares to be sold (e.g. 227,060 + 9,760 + 17,020 of each of Class A and C on 12 Nov 2026), not holdings. The proxy gives Page 389,051,160 Class B and excludes Class C, so his full stake cannot be computed from EDGAR.",
+  "form": "4; 144; SCHEDULE 13G/A; 10-Q; DEF 14A",
+  "period": "2024-01-01 to 2026-11-29; holdings at 2026-08-07; outstanding at 2026-10-21",
+  "filing_date": "2026-08-11; 2026-11-12; 2026-02-17; 2026-10-29",
+  "accession_number": "0001193125-26-345383; 0001968582-26-001137; 0001193125-26-055590; 0001652044-26-000084",
+  "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526345383/xslF345X06/ownership.xml; https://www.sec.gov/Archives/edgar/data/1652044/000196858226001137/xsl144X01/primary_doc.xml",
+  "location": "Brin Form 4 Tables I and II (incl. indirect holdings); Page trust Form 144 securities information; Brin Schedule 13G/A cover (Class A and B only); Q3 2026 10-Q cover",
+  "quote": "Class C Capital Stock | 2026-08-07 | G | 673200 | 0 | D | 359159912 | D; Class C Capital Stock | 172700 | I | SMB Pacific 2021 Charitable Remainder Unitrust I"
  }
 ]
