@@ -134,6 +134,27 @@ def principles(wb):
 
 # ------------------------------------------------------------------ outside data
 
+def competitor_rows(wb, ticker):
+    """The company and its three competitors from the Competitor figures sheet, as the workbook shows them."""
+    if "Competitor figures" not in wb.sheetnames:
+        return []
+    ws = wb["Competitor figures"]
+    head = {str(c.value).strip(): c.column for c in ws[4] if c.value}
+    out = []
+    for r in range(5, ws.max_row + 1):
+        if ws.cell(r, 1).value != ticker or not str(ws.cell(r, 2).value or "").startswith(("Company", "Competitor")):
+            continue
+        g = lambda name: ws.cell(r, head[name]) if name in head else None
+        def shown(name):
+            c = g(name)
+            return fmt(c.value, c.number_format) if c is not None and c.value not in (None, "") else "n/a"
+        out.append({"name": str(g("Name").value or ""), "ticker": str(g("Ticker").value or ""), "listing": str(g("Listing").value or ""),
+                    "overlap": str(g("Where they overlap").value or ""), "growth": shown("Revenue growth"), "margin": shown("Operating margin"),
+                    "roe": shown("Return on equity"),
+                    "pe": f"{g('Forward P/E').value:.1f}x" if isinstance(g("Forward P/E").value, (int, float)) else shown("Forward P/E")})
+    return out
+
+
 def website(ticker):
     """The company's own website, as its latest 10-K or 20-F states it."""
     for form in ("10-K", "20-F"):
@@ -440,7 +461,7 @@ def build(wb, ticker, out_dir):
         story.append(Paragraph(esc(summary), lead))
 
     pe_next = f"{val.get('P/E on next-year consensus, low', '')}-{val.get('P/E on next-year consensus · High', '')}x" if val.get("P/E on next-year consensus, low") else "n/a"
-    glance = [("Weight in the portfolio", alloc.get("Weight in use", "")), ("Role", alloc.get("Role (judgment)", "")), ("Overall score (1-5)", alloc.get("Composite score", "")), ("Red-flag level", alloc.get("Red-flag level", "")),
+    glance = [("Weight in use (amount)", f"{alloc.get('Weight in use', '')}" + (f" · {alloc['Amount ($)']}" if alloc.get("Amount ($)") else "")), ("Role", alloc.get("Role (judgment)", "")), ("Overall score (1-5)", alloc.get("Composite score", "")), ("Red-flag level", alloc.get("Red-flag level", "")),
               ("Price, 27 Nov 2026", f"${val['Close 27 Nov 2026 (US listing, $)']}" if val.get("Close 27 Nov 2026 (US listing, $)") else "n/a"), ("P/E, last 12 months", f"{val.get('Trailing GAAP P/E', 'n/a')}x"),
               (f"P/E on {val.get('Next fiscal year', 'next-year')} estimates", pe_next), ("Free-cash-flow yield", val.get("Free-cash-flow yield", "n/a"))]
     lvl = (alloc.get("Red-flag level") or "").lower()
@@ -487,8 +508,38 @@ def build(wb, ticker, out_dir):
     field("The moat in detail", research.get("2. Why it earns high returns (moat)"))
     field("Will it last 10 years?", research.get("Will it last 10 years?"))
 
-    # ---- 3. What could go wrong
-    story.append(Paragraph("3. What could go wrong", h2))
+    # ---- 3. Competitors (Competitors and Competitor figures sheets, v10 onwards)
+    comp = get_("Competitors")
+    rivals = competitor_rows(wb, ticker)
+    if comp and rivals:
+        story.append(Paragraph("3. Competitors", h2))
+        if comp.get("Who's winning (short)"):
+            story.append(Paragraph(f"<b>Who is winning:</b> {esc(comp["Who's winning (short)"])}.", lead))
+        rows = [[Paragraph(x, cellb) for x in ("Company", "Where it competes", "Revenue growth", "Operating margin", "Return on equity", "Forward P/E")]]
+        for i, rv in enumerate(rivals):
+            who = f"<b>{esc(rv['name'])}</b>" + (f" ({esc(rv['ticker'])})" if rv["ticker"] else "") + f"<br/><font size='7.2' color='#616e7c'>{esc(rv['listing'])}</font>"
+            where = "The company itself" if i == 0 else esc(rv["overlap"])
+            rows.append([Paragraph(who, cell), Paragraph(where, cell)] + [Paragraph(esc(rv[k]), cell) for k in ("growth", "margin", "roe", "pe")])
+        t = table(rows, [1.55 * inch, 2.75 * inch, 0.8 * inch, 0.8 * inch, 0.8 * inch, 0.7 * inch])
+        t.setStyle(TableStyle([("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#f7f9fb"))]))
+        story += [t, Paragraph("Whole-company figures: trailing year for US listings (Morningstar via QuantConnect, 17 Nov 2026); rivals without a US "
+                               "listing on their own latest fiscal year. n/a: the rival publishes no figures, or they are for a different period.", small)]
+        ev = re.split(r"\s*Growth and margin gap \(figures at right", str(comp.get("The evidence") or ""))[0]
+        ev = re.sub(r"\s*Second source \(v11\),\s*([^:]*):", lambda m: "\nA second source " + m.group(1) + ":", ev)
+        ev = re.sub(r"\s*Second source \(v11\):\s*none found\.", "\nNo second source was found.", ev)
+        field("The evidence", ev)
+        segs = str(comp.get("Overlapping segments of the rivals (latest fiscal year)") or "")
+        if segs:
+            story.append(Paragraph("Where only part of a rival competes", h3))
+            names = {str(i): rv["name"] for i, rv in enumerate(rivals)}
+            for line in segs.split("\n"):
+                m = re.match(r"(\d)\.\s*(.*)", line)
+                lead_in = f"<b>{esc(names.get(m.group(1), ''))}:</b> " if m else ""
+                story.append(Paragraph(lead_in + esc(m.group(2) if m else line), bullet, bulletText="•"))
+        field("Does its own annual report name them?", comp.get("Checked against its own annual report"))
+
+    # ---- 4. What could go wrong
+    story.append(Paragraph("4. What could go wrong", h2))
     if research.get("Biggest single risk"):
         box = Table([[[Paragraph("Biggest single risk", h3)] + text_block(research["Biggest single risk"])]], colWidths=[7.4 * inch])
         box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#fff5f5")), ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#f2c4c4")), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8)]))
@@ -510,14 +561,14 @@ def build(wb, ticker, out_dir):
     field("What could break it", research.get("3. What could break it"))
 
     # ---- 4. Management
-    story.append(Paragraph("4. Management", h2))
+    story.append(Paragraph("5. Management", h2))
     field("What management does with the cash", research.get("4. What management does with the cash"))
     field("Is management straight with shareholders?", research.get("5. Is management straight with shareholders?"))
     field("What they said against what happened", research.get("Examples: what they said vs what happened"))
     field("About the CEO", alloc.get("CEO background and source"))
 
     # ---- 5. Ownership and pay
-    story.append(Paragraph("5. Ownership and pay", h2))
+    story.append(Paragraph("6. Ownership and pay", h2))
     field("How much insiders own", research.get("6. Insider ownership"))
     field("Insider buying and selling", research.get("Insider buying/selling"))
     field("CEO pay", research.get("CEO pay"))
@@ -525,7 +576,7 @@ def build(wb, ticker, out_dir):
     field("Shareholders' vote on pay", research.get("Say-on-pay vote"))
 
     # ---- 6. Valuation
-    story.append(Paragraph("6. Valuation", h2))
+    story.append(Paragraph("7. Valuation", h2))
     if val:
         rows = [[Paragraph(x, cellb) for x in ("Measure", "Value")]]
         for k, label_ in [("Close 27 Nov 2026 (US listing, $)", "Price, 27 Nov 2026 ($)"), ("Trailing GAAP P/E", "P/E on the last 12 months' earnings"),
@@ -543,7 +594,7 @@ def build(wb, ticker, out_dir):
     field("Price, P/E and free-cash-flow yield against history", research.get("Valuation (price, P/E, FCF yield vs history)"))
 
     # ---- 7. Scores
-    story.append(Paragraph("7. Scores (1 to 5, 5 is best)", h2))
+    story.append(Paragraph("8. Scores (1 to 5, 5 is best)", h2))
     sc = [("Easy to understand", "Understand-able"), ("Moat over 10 years", "Moat (10 yrs)"), ("Resilience", "Resilience"), ("Capital allocation", "Capital allocation"),
           ("Candor", "Candor"), ("Alignment (ownership and pay)", "Alignment (ownership/pay)"), ("Valuation", "Valuation")]
     rows = []
@@ -561,8 +612,8 @@ def build(wb, ticker, out_dir):
     story += [table(rows, [2.8 * inch, 1.6 * inch, 3.0 * inch], header=False), Spacer(1, 4)]
     field("Why these scores", scores.get("Score notes"))
 
-    # ---- 8. The quality screen
-    story.append(Paragraph("8. The quality screen", h2))
+    # ---- 9. The quality screen
+    story.append(Paragraph("9. The quality screen", h2))
     rows = [[Paragraph(x, cellb) for x in ("Test", "Your dashboard", "Backtest (Morningstar)")]]
     for title, dk, bk in [("Return on equity, last year (20% or more)", "ROE last year", "ROE last year (backtest)"), ("Return on equity, 5-year average (20% or more)", "ROE 5-yr avg", "ROE 5-yr avg (backtest)"),
                           ("Net margin (15% or more)", "Net margin", "Net margin (backtest)"), ("Long-term debt to equity (0 to 0.5)", "LT debt ÷ equity", "LT debt ÷ equity (backtest)"), ("Profit growth over 5 years (above 0)", None, "5-yr profit growth (backtest)")]:
@@ -578,8 +629,8 @@ def build(wb, ticker, out_dir):
     if splits.get("Splits"):
         story.append(Paragraph(f"Stock splits since 2016: {esc(splits['Splits'])}.", small))
 
-    # ---- 9. Verdict
-    story.append(Paragraph("9. Verdict", h2))
+    # ---- 10. Verdict
+    story.append(Paragraph("10. Verdict", h2))
     field("For a 10-year owner", research.get("Verdict for a 10-year owner"))
     field("What would make me sell", research.get("What would make me sell"))
     field("Why this weight in the portfolio", alloc.get("Why this judgment weight"))
@@ -600,7 +651,7 @@ def build(wb, ticker, out_dir):
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(MUTED)
-        canvas.drawString(0.55 * inch, 0.4 * inch, f"{name} ({ticker})  ·  Strict 25 research, 28-29 Nov 2026  ·  Research, not personal financial advice.")
+        canvas.drawString(0.55 * inch, 0.4 * inch, f"{name} ({ticker})  ·  Strict 25 research, 28-30 Nov 2026 (workbook v12)  ·  Research, not personal financial advice.")
         canvas.drawRightString(letter[0] - 0.55 * inch, 0.4 * inch, f"Page {doc.page}")
         canvas.restoreState()
 
