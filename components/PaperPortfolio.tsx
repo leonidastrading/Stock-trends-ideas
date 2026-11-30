@@ -10,7 +10,7 @@ import EquityCurve from "./EquityCurve";
 import { choiceCounts, equityCurve, filterTrades, filtersFromQuery, filtersToQuery, isFiltered, NO_FILTERS, PERIODS, SORTS, type GroupDef, type Marks, type TradeFilters, type TradeRow } from "@/lib/scout/equity";
 
 const OPEN_KEY = "portfolio-filters-open", SCORES_KEY = "portfolio-scores-open";
-const readFlag = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
+const readFlag = (k: string, dflt = false) => { try { const v = localStorage.getItem(k); return v === null ? dflt : v === "1"; } catch { return dflt; } };
 const writeFlag = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* storage unavailable */ } };
 
 const money = (x: number | null) => (x === null ? "" : `${x < 0 ? "-" : ""}$${Math.abs(x).toLocaleString("en-US", { maximumFractionDigits: 0 })}`);
@@ -22,11 +22,11 @@ const reason = (r: string | null) => (r ? r.replace(/_/g, " ") : "");
 export default function PaperPortfolio({ trades, marks, start, today, groups }: { trades: TradeRow[]; marks: Marks; start: number; today: string; groups: GroupDef[] }) {
   const [f, setF] = useState<TradeFilters>(NO_FILTERS);
   const [open, setOpen] = useState(false);
-  const [scoresOpen, setScoresOpen] = useState(false);
+  const [scoresOpen, setScoresOpen] = useState(true);
   useEffect(() => {
     const init = filtersFromQuery(new URLSearchParams(window.location.search), groups);
     setF(init); setOpen(readFlag(OPEN_KEY));
-    setScoresOpen(readFlag(SCORES_KEY) || groups.some((g) => g.scores && init.sel[g.param]?.length));
+    setScoresOpen(readFlag(SCORES_KEY, true) || groups.some((g) => g.scores && init.sel[g.param]?.length));
   }, [groups]);
 
   // Every change applies at once, and the address follows (without a reload) so the view can be shared.

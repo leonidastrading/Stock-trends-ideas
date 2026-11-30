@@ -16,7 +16,7 @@ export interface TradeRow {
   entryPriceToday: number; shares: number; sharesToday: number; dollars: number;
   exitDate: string | null; exitPrice: number | null; exitReason: string | null; dueDate: string | null;
   closed: boolean; ret: number; pnl: number; pnlVsSpy: number | null; note: string | null;
-  /** The card's own filter values (filled by the page): sector, kind, and the Ideas bands (conf, cap, short, nov, mat, evi, early, rank). */
+  /** The card's own filter values (filled by the page): card status, sector, kind, and the Ideas bands (conf, cap, short, nov, mat, evi, early, rank). */
   keys?: Record<string, string>;
 }
 
@@ -69,21 +69,23 @@ export function tradeGroups(rows: TradeRow[], bands: { conf: Array<{ key: string
     ({ param, of, title, options: [...present(of)].sort((a, b) => label(a).localeCompare(label(b))).map((value) => ({ value, label: label(value) })), ...extra });
   const exits = [...present("exit")].filter((v) => v !== "open").sort();
   return [
-    fixed("status", "status", "Status", [["open", "Open"], ["closed", "Closed"]]),
+    // In the Ideas filters' order first (side, card status, confidence, size, short interest, sources), then the trade's own.
     fixed("side", "side", "Side", [["long", "▲ Long"], ["short", "▼ Short"]]),
-    fixed("result", "result", "Result", [["up", "Making money"], ["down", "Losing money"]]),
-    fixed("ret", "ret", "Return", [["dn10", "down 10%+"], ["dn0", "down 0–10%"], ["up0", "up 0–10%"], ["up10", "up 10%+"]]),
-    fixed("held", "held", "Days held", [["lt7", "under 7"], ["7", "7–14"], ["15", "15–30"], ["30", "over 30"]]),
-    fixed("exit", "exit", "Exit", [["open", "still open"], ...exits.map((v) => [v, v.replace(/_/g, " ")] as [string, string])]),
+    fixed("card", "card", "Card status", [["promoted", "Promoted"], ["late", "Late"], ["not_promoted", "Not promoted"], ...[...present("card")].filter((v) => !["promoted", "late", "not_promoted"].includes(v)).map((v) => [v, v.replace(/_/g, " ")] as [string, string])]),
     fixed("conf", "conf", "Confidence", [...bands.conf.map((b) => [b.key, b.label.replace(/^Confidence /, "")] as [string, string]), ["unknown", "unknown"]]),
     fixed("cap", "cap", "Size", [...bands.cap.map((b) => [b.key, b.label] as [string, string]), ["unknown", "unknown"]]),
     fixed("short", "short", "Short interest", bands.short.map((b) => [b.key, b.label.replace(/^Short /, "")] as [string, string])),
-    seen("sector", "sector", "Sector"),
-    seen("kind", "kind", "Kind", (v) => bands.kind[v] ?? v),
     seen("desk", "desk", "Desk", (v) => v.replace(/^Scout · /, "")),
     seen("hdesk", "desk", "Hide desk", (v) => v.replace(/^Scout · /, ""), { exclude: true }),
     seen("channel", "channel", "Channel"),
     seen("hchannel", "channel", "Hide channel", (v) => v, { exclude: true }),
+    seen("sector", "sector", "Sector"),
+    seen("kind", "kind", "Kind", (v) => bands.kind[v] ?? v),
+    fixed("status", "status", "Trade", [["open", "Open"], ["closed", "Closed"]]),
+    fixed("result", "result", "Result", [["up", "Making money"], ["down", "Losing money"]]),
+    fixed("ret", "ret", "Return", [["dn10", "down 10%+"], ["dn0", "down 0–10%"], ["up0", "up 0–10%"], ["up10", "up 10%+"]]),
+    fixed("held", "held", "Days held", [["lt7", "under 7"], ["7", "7–14"], ["15", "15–30"], ["30", "over 30"]]),
+    fixed("exit", "exit", "Exit", [["open", "still open"], ...exits.map((v) => [v, v.replace(/_/g, " ")] as [string, string])]),
     ...bands.scores.map((s) => fixed(s.param, s.param, `${s.label[0].toUpperCase()}${s.label.slice(1)}`, s.bands.map((b) => [b.key, b.label] as [string, string]), { scores: true })),
   ].filter((g) => g.options.length > 0);
 }

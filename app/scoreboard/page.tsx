@@ -407,7 +407,7 @@ async function PaperCurve() {
     if (!c) return t;
     const pr = profiles.get(c.id);
     return { ...t, keys: {
-      sector: c.sector || "unknown", kind: c.kind, conf: band(CONF_BANDS, typeof c.card.confidence === "number" ? c.card.confidence : null),
+      card: c.status, sector: c.sector || "unknown", kind: c.kind, conf: band(CONF_BANDS, typeof c.card.confidence === "number" ? c.card.confidence : null),
       cap: sizeKey(pr?.marketCap) ?? "unknown", short: band(SHORT_BANDS.filter((b) => b.key !== "unknown"), shortPct(pr)),
       ...Object.fromEntries(SCORE_FILTERS.map((f) => [f.param, band(SCORE_BANDS(f.param), f.get(c))])),
     } };

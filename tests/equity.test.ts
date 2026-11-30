@@ -8,7 +8,7 @@ const row = (o: Partial<TradeRow> & Pick<TradeRow, "cardId" | "symbol" | "entryD
 const trades = [
   row({ cardId: 1, symbol: "AAA", entryDate: "2026-11-16", exitDate: "2026-11-18", closed: true, pnl: 100, ret: 0.1, desk: "Inbox", source: "Insider buy" }),
   row({ cardId: 2, symbol: "BBB", entryDate: "2026-11-17", direction: "short", pnl: -50 }),
-  row({ cardId: 3, symbol: "CCC", entryDate: "2026-11-27", pnl: 20, keys: { mat: "70" } }),
+  row({ cardId: 3, symbol: "CCC", entryDate: "2026-11-27", pnl: 20, keys: { mat: "70", card: "late", conf: "lt50" } }),
 ];
 const marks: Marks = { sessions: ["2026-11-16", "2026-11-17", "2026-11-18"], closes: { AAA: [10.5, 11, 11], BBB: [null, 10, 10.5] }, spy: [500, 505, 510] };
 
@@ -21,6 +21,11 @@ describe("paper portfolio", () => {
 
   it("offers only the choices that occur, with hide groups for desk and channel", () => {
     expect(groups.find((g) => g.param === "status")!.options.map((o) => o.value)).toEqual(["open", "closed"]);
+    // Card status and confidence come first, in the Ideas filters' order.
+    expect(groups.slice(0, 3).map((g) => g.param)).toEqual(["side", "card", "conf"]);
+    expect(groups.find((g) => g.param === "card")!.options).toContainEqual({ value: "late", label: "Late" });
+    expect(f({ card: ["late"] })).toEqual([3]);
+    expect(f({ conf: ["lt50"] })).toEqual([3]);
     expect(groups.find((g) => g.param === "hchannel")).toMatchObject({ of: "channel", exclude: true });
     expect(groups.find((g) => g.param === "mat")).toMatchObject({ scores: true, options: [{ value: "70", label: "70%+" }] });
   });
