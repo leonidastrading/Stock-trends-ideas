@@ -200,6 +200,128 @@ AMBER = "#b7791f"
 LEVEL_COLOUR = {"high": NEG, "medium": AMBER, "low": POS, "none": POS}
 
 
+# ------------------------------------------------------------------ news
+
+# How each company is searched for when its workbook name would miss most coverage.
+NEWS_NAME = {"GOOGL": "Alphabet OR Google", "TSM": "TSMC", "RACE": "Ferrari", "IBKR": "Interactive Brokers", "UI": "Ubiquiti",
+             "PG": "Procter & Gamble", "MLI": "Mueller Industries", "CF": "CF Industries", "TPL": "Texas Pacific Land",
+             "MANH": "Manhattan Associates", "MEDP": "Medpace", "MPWR": "Monolithic Power", "LRCX": "Lam Research",
+             "AMAT": "Applied Materials", "DECK": "Deckers", "QLYS": "Qualys", "FAST": "Fastenal", "ANET": "Arista Networks",
+             "IDXX": "IDEXX", "CTAS": "Cintas", "QCOM": "Qualcomm", "MSFT": "Microsoft", "NVDA": "Nvidia", "ASML": "ASML", "FTNT": "Fortinet"}
+# Price pages, token listings, quote pages and auto-written daily movers: not news.
+NEWS_JUNK = re.compile(r"coingecko|cryptorank|tradingkey|chartmill|marketbeat|stock forecasts?|live price|price chart|stock quote|"
+                       r"tokenized|xstock|robinhood token|stock price today|closed (up|down) by|should you buy|top \d+ stocks|stocks? to buy|"
+                       r"is it time to|zacks rank|dividend stocks|motley fool|buy now|or wait|\bvs\.? |versus|poised|what's in store|"
+                       r"set to report|what to expect|preview|things to know|analyst estimates|estimates for|before q\d|ahead of (q\d|earnings)|"
+                       r"\?$|undervalued|overvalued|valuation check|stock (rallies|falls|rises|drops) .{0,20}(today|this week)|"
+                       r"here's why|here is why|reasons to|key takeaways|options (traders|activity)|unusual options|short interest|"
+                       r"hedge fund|stake in|position in|what you need to know|outperforms broader market|lags broader market|"
+                       r"\$1,?000 investment|could be a top performer|assessing .{0,40}valuation|stock performance compared|"
+                       r"earnings call transcript|form 144|form 4 |technical readings|since last earnings report|investment narrative|"
+                       r"valuation back in focus|call highlights|stock sees|shares: volume|price target|quick look at|all you need to know|"
+                       r"today's ratings|declares (quarterly|regular)|confirms dates|to (announce|report|release) .{0,40}results|conference call|"
+                       r"to present at|will present|to participate in|fireside chat|call summary|shares (sold|bought|acquired) by|sells? \d[\d,]* shares|buys? \d[\d,]* shares", re.I)
+# Business events weigh more than a product blog post.
+NEWS_EVENT = re.compile(r"earnings|results|quarter|revenue|guidance|outlook|forecast|acqui|to buy|buys|merger|deal|ceo|cfo|chief executive|"
+                        r"resign|steps down|appoint|lawsuit|sued|settle|probe|investigat|sec |doj|antitrust|fine|recall|buyback|repurchase|"
+                        r"dividend|split|downgrade|upgrade|plunge|soar|surge|tumble|slump|jump|shares (fall|rise|drop)|record|ban|tariff|"
+                        r"export|breach|hack|zero-day|exploit|strike|layoff|cuts? jobs", re.I)
+NEWS_JUNK_SRC = re.compile(r"coingecko|cryptorank|tradingkey|chartmill|marketbeat|kalkine|quantisnow|stocktitan|stock titan|"
+                           r"defense world|etf daily news|ticker report|zacks|gurufocus|insidermonkey|insider monkey|simply wall st|"
+                           r"finviz|stocksplit|dividend\.com|macroaxis|benzinga pro|moomoo|yespress|tokenpost|smartkarma", re.I)
+NEWS_EARN = re.compile(r"earnings|\bq[1-4]\b|quarter|results|guidance|billings|beats?\b|miss(es)?\b", re.I)
+# Different wordings of the same event, so "Third Quarter 2026 Results" and "Q3 Earnings Beat" group together.
+NEWS_SYNONYMS = [(r"\bfirst[- ]quarter\b", "q1"), (r"\bsecond[- ]quarter\b", "q2"), (r"\bthird[- ]quarter\b", "q3"), (r"\bfourth[- ]quarter\b", "q4"),
+                 (r"\bfiscal (20\d\d )?(q\d)\b", r"\2"), (r"\b(results|reports|profit|eps)\b", "earnings"),
+                 (r"\b(acquires|acquisition|acquire|to buy|buys|buyout|takeover)\b", "acquire"), (r"\b(sales|revenues)\b", "revenue"),
+                 (r"[’']s\b", "")]
+NEWS_STOP = set("a an and the of to in on for with at by from as is are was be its it this that after over into about amid new says said "
+                "how why what will can could may than more most up down vs inc corp company stock shares".split())
+
+
+until_news = dt.date(2026, 11, 29)
+
+
+def headlines(ticker, name, until=until_news, days=365):
+    """The company's major news of the past year: Google News headlines grouped into stories, each story ranked by how
+    many different outlets carried it (plus a bump for business events), the top 10 returned newest first."""
+    import xml.etree.ElementTree as ET
+    from email.utils import parsedate_to_datetime
+    import urllib.parse as up
+    term = NEWS_NAME.get(ticker) or re.sub(r",?\s+(Inc|Corp|Corporation|Co|Company|Ltd|Limited|N\.V\.|NV|S\.p\.A\.|plc|Holdings?|Group)\.?\s*$", "", name, flags=re.I).strip(" .,")
+    q = f'"{term}"' if " OR " not in term else f"({term})"
+    queries = [f"{q} when:1y", f"{q} stock when:1y", f"{q} (earnings OR guidance OR revenue) when:1y", f"{q} (acquisition OR acquires OR CEO OR lawsuit OR deal) when:1y"]
+    since = until - dt.timedelta(days=days)
+    seen, items = set(), []
+    words_of_name = set(re.findall(r"[a-z0-9]+", term.lower()))
+    for qq in queries:
+        try:
+            xml = get("https://news.google.com/rss/search?" + up.urlencode({"q": qq, "hl": "en-US", "gl": "US", "ceid": "US:en"}), accept="application/rss+xml")
+        except Exception:
+            continue
+        for it in ET.fromstring(xml).iter("item"):
+            title, src, link = (it.findtext("title") or "").strip(), (it.findtext("source") or "").strip(), it.findtext("link") or ""
+            try:
+                day = parsedate_to_datetime(it.findtext("pubDate")).date()
+            except Exception:
+                continue
+            if src and title.endswith(" - " + src):
+                title = title[: -len(src) - 3].strip()
+            key = (title.lower(), src.lower())
+            if key in seen or not (since <= day <= until) or NEWS_JUNK.search(title) or NEWS_JUNK_SRC.search(src):
+                continue
+            if not any(w in title.lower() for w in words_of_name if len(w) > 2) and ticker.lower() not in title.lower():
+                continue  # about something else that merely mentions the company
+            seen.add(key)
+            norm = title.lower()
+            for pat, rep in NEWS_SYNONYMS:
+                norm = re.sub(pat, rep, norm)
+            toks = {w for w in re.findall(r"[a-z0-9][a-z0-9\-]+", norm) if w not in NEWS_STOP and w not in words_of_name}
+            items.append({"day": day, "title": title, "source": src, "link": link, "toks": toks})
+    # Group into stories: a headline joins a story when it is within 7 days of the story's first headline and shares
+    # enough distinctive words with one of its headlines (no chaining: a story cannot drift across months).
+    # Words are weighted by how rare they are across all the company's headlines, so "FortiBleed" or "Virtue" tie
+    # stories together and "flaws" or "earnings" alone do not.
+    import math
+    df = {}
+    for it in items:
+        for w in it["toks"]:
+            df[w] = df.get(w, 0) + 1
+    idf = {w: math.log(max(2, len(items)) / c) for w, c in df.items()}
+
+    def same(a, b):
+        shared = a & b
+        return sum(idf[w] for w in shared) >= 4.2 or (len(shared) >= 3 and len(shared) / max(1, min(len(a), len(b))) >= 0.34)
+    stories = []
+    for it in sorted(items, key=lambda x: x["day"]):
+        best = next((s for s in stories if 0 <= (it["day"] - s["start"]).days <= 7 and any(same(it["toks"], j["toks"]) for j in s["items"])), None)
+        if best:
+            best["items"].append(it)
+        else:
+            stories.append({"items": [it], "start": it["day"]})
+    # One story per earnings report: coverage of the same quarter within 2 days is merged however it is worded.
+    merged = []
+    for s in stories:
+        earn = any(NEWS_EARN.search(i["title"]) for i in s["items"])
+        host = next((m for m in merged if earn and m["earn"] and 0 <= (s["start"] - m["start"]).days <= 2), None)
+        if host:
+            host["items"] += s["items"]
+        else:
+            merged.append({**s, "earn": earn})
+    stories = merged
+    for s in stories:
+        outlets = {i["source"].lower() for i in s["items"]}
+        s["outlets"] = len(outlets)
+        s["score"] = len(outlets) + (3 if any(NEWS_EVENT.search(i["title"]) for i in s["items"]) else 0)
+        # The headline shown: the earliest from the most-covered phrasing, preferring well-known outlets.
+        big = re.compile(r"reuters|bloomberg|wall street journal|wsj|financial times|cnbc|barron|associated press|ap news|business wire|globenewswire|pr newswire|techcrunch|the register|bleepingcomputer|yahoo finance|investor's business daily|forbes|nikkei", re.I)
+        about = lambda i: any(w in i["title"].lower()[:35] for w in words_of_name if len(w) > 2) or ticker.lower() in i["title"].lower()[:35]
+        s["lead"] = sorted(s["items"], key=lambda i: (not about(i), not big.search(i["source"]), i["day"]))[0]
+        s["first"] = min(i["day"] for i in s["items"])
+    top = sorted(stories, key=lambda s: (-s["score"], -s["first"].toordinal()))[:10]
+    return sorted(top, key=lambda s: s["first"], reverse=True)
+
+
 def esc(s):
     return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -335,9 +457,26 @@ def build(wb, ticker, out_dir):
     story += [Image(chart_png(ticker, bars, first, last), width=7.4 * inch, height=3.9 * inch),
               Paragraph(f"Five years of weekly bars from Nasdaq's daily prices, adjusted for splits ({len(bars)} weeks to {last:%d %b %Y}). Green: the week closed higher; red: lower.", small)]
 
+    # ---- Latest major news
+    news = headlines(ticker, name)
+    story += [PageBreak(), Paragraph("Latest major news", h2)]
+    if news:
+        rows = [[Paragraph("Date", cellb), Paragraph("Headline", cellb), Paragraph("Covered by", cellb)]]
+        for s in news:
+            ld = s["lead"]
+            rows.append([Paragraph(f"{s['first']:%d %b %Y}", cell),
+                         Paragraph(f'<link href="{esc(ld["link"])}" color="#1f2933">{esc(ld["title"])}</link><br/><font color="#616e7c" size="7.4">{esc(ld["source"])}</font>', cell),
+                         Paragraph(f"{s['outlets']} outlet{'s' if s['outlets'] != 1 else ''}", cell)])
+        story.append(table(rows, [0.85 * inch, 5.65 * inch, 0.9 * inch]))
+        story.append(Paragraph(f"The ten biggest stories of the 12 months to {until_news:%d %b %Y} from Google News, ranked by how many outlets carried each story "
+                               "(earnings, deals, management, legal and security events count extra), newest first. Click a headline to open it.", small))
+    else:
+        story.append(Paragraph("No news headlines could be fetched for this company.", body))
+
     # ---- 1. The business
-    story += [PageBreak(), Paragraph("1. The business", h2)]
-    field("How it makes money", research.get("1. How it makes money (plain terms)"))
+    story.append(Paragraph("1. The business", h2))
+    # The "Two sentences: '...'" ending is page 1's summary, so it is not repeated here.
+    field("How it makes money", re.sub(r"\s*Two sentences:.*$", "", str(research.get("1. How it makes money (plain terms)") or ""), flags=re.S))
     field("Revenue mix", research.get("Revenue mix"))
     field("Who the customers are", research.get("Customer concentration"))
 
