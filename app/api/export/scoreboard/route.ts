@@ -27,7 +27,8 @@ export async function GET(request: Request) {
   const [ledger, versions] = await Promise.all([loadLedger(), store.listVersions()]);
   const latest = versions.at(-1) ?? null;
   const view = asked === "latest" ? "latest" : asked === "frozen" && ledger.frozen ? "frozen" : "all";
-  const inView = (v: number | undefined) => view === "all" || (view === "frozen" ? v === ledger.frozen!.versionId : v === latest?.id);
+  const cards = new Map((await store.allCards()).map((c) => [c.id, c.createdAt]));
+  const inView = (v: number | undefined, cardId: number) => view === "all" || (view === "frozen" ? v === ledger.frozen!.versionId && (cards.get(cardId) ?? "") >= ledger.frozen!.frozenAt : v === latest?.id);
   const stamp = new Date().toISOString().slice(0, 10);
   const send = (header: string[], rows: unknown[][], name: string) =>
     new NextResponse([header.join(","), ...rows.map((r) => r.map(csvCell).join(","))].join("\n"), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}-${view}-${stamp}.csv"` } });
@@ -38,11 +39,11 @@ export async function GET(request: Request) {
       ["entry_date", (r) => r.entryDate ?? ""], ["entry_price", (r) => r.entryPrice], ["exit_date", (r) => r.exitDate ?? ""], ["exit_reason", (r) => r.exitReason ?? ""], ["closed", (r) => r.closed],
     ];
     const cols = [...base, ...LEDGER_COLUMNS];
-    const rows = [...ledger.rows.values()].filter((r) => inView(r.versionId)).sort((a, b) => a.cardId - b.cardId).map((r) => cols.map(([, f]) => f(r)));
+    const rows = [...ledger.rows.values()].filter((r) => inView(r.versionId, r.cardId)).sort((a, b) => a.cardId - b.cardId).map((r) => cols.map(([, f]) => f(r)));
     return send(cols.map(([h]) => h), rows, "trend-scout-scoreboard-calls");
   }
 
-  const rounds = ledger.rounds.filter((r) => inView(r.versionId));
+  const rounds = ledger.rounds.filter((r) => inView(r.versionId, r.cardId));
   const line = (l: Line, board: string) => [board, PLAYER_LABEL[l.player], l.side, l.stories, l.calls - l.stories, l.open, l.closed, l.wins, r4(l.hitRate), l.median, l.trimmed, l.closed ? l.banked : null, l.closed ? l.bankedSpy : null, l.open ? l.inPlay : null, r4(l.luck),
     l.best ? `${l.best.symbol} ${l.best.direction}` : "", l.best ? score(l.best) : null, l.worst ? `${l.worst.symbol} ${l.worst.direction}` : "", l.worst ? score(l.worst) : null];
   const header = ["board", "player", "side", "scored_calls", "repeats_not_scored", "open", "closed", "wins", "hit_rate", "median_points", "mean_without_best_and_worst", "banked_points_vs_sector", "banked_points_vs_spy", "in_play_points", "luck_p_value", "best", "best_points", "worst", "worst_points"];

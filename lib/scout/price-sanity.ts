@@ -100,10 +100,18 @@ export async function adjustBookForSplits(data: MarketData, book: { table: "drif
 
 export type Borrow = "easy" | "hard" | "not shortable";
 
-/** Pure: the borrow reading from the broker's asset record (null when it does not say). */
-export function borrowOf(a: { shortable?: boolean; easyToBorrow?: boolean } | null | undefined): Borrow | null {
+/**
+ * Pure: the borrow reading from the broker's asset record (Alpaca GET /v2/assets/{symbol}: "shortable", and
+ * "borrow_status" easy_to_borrow | hard_to_borrow, or the older "easy_to_borrow" flag Alpaca is retiring). Null when
+ * the record does not say. A shortable stock with neither field is not guessed to be hard to borrow.
+ */
+export function borrowOf(a: { shortable?: boolean; easyToBorrow?: boolean; borrowStatus?: string } | null | undefined): Borrow | null {
   if (!a || typeof a.shortable !== "boolean") return null;
-  return !a.shortable ? "not shortable" : a.easyToBorrow ? "easy" : "hard";
+  if (!a.shortable) return "not shortable";
+  if (a.borrowStatus === "easy_to_borrow") return "easy";
+  if (a.borrowStatus === "hard_to_borrow") return "hard";
+  if (typeof a.easyToBorrow === "boolean") return a.easyToBorrow ? "easy" : "hard";
+  return null;
 }
 
 /**

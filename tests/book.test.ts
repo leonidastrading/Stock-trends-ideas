@@ -53,3 +53,46 @@ describe("paper book", () => {
     expect(b.shortGross).toBe(800);
   });
 });
+
+import { bookDays, callMeasures } from "../lib/scout/book";
+import { bookSettings, settingsQuery } from "../lib/scout/book-settings";
+
+describe("shorts that cannot be borrowed", () => {
+  it("are not opened from 1 Dec 2026; one opened before stays open, marked", () => {
+    const b = buildBook([
+      call({ cardId: 486, symbol: "EWQ", entryDate: "2026-11-24", direction: "short", borrow: "not shortable" }),
+      call({ cardId: 600, symbol: "XYZ", entryDate: "2026-12-01", direction: "short", borrow: "not shortable" }),
+      call({ cardId: 601, symbol: "ABC", entryDate: "2026-12-01", direction: "short", borrow: "hard" }),
+    ], { ...rules, notShortableSince: "2026-12-01" });
+    expect(b.positions.map((p) => [p.cardId, p.note])).toEqual([[486, "opened before the not-shortable rule"], [601, null]]);
+    expect(b.skips).toEqual([expect.objectContaining({ cardId: 600, reason: "not shortable" })]);
+  });
+});
+
+describe("the book day by day", () => {
+  it("counts positions, marks them at each close and gives gross and net as multiples of the account", () => {
+    const b = buildBook([
+      call({ cardId: 1, symbol: "L", entryDate: "2026-11-02", entryPrice: 100, exitDate: "2026-11-04", closed: true, ret: 0.1 }),
+      call({ cardId: 2, symbol: "S", entryDate: "2026-11-03", entryPrice: 50, direction: "short", ret: 0 }),
+    ], { ...rules, startValue: 1000, positionPct: 1 });
+    const closes = new Map([["L", new Map([["2026-11-02", 105], ["2026-11-03", 108]])], ["S", new Map([["2026-11-03", 45], ["2026-11-04", 40]])]]);
+    const days = bookDays(b, ["2026-11-02", "2026-11-03", "2026-11-04"], closes);
+    expect(days[0]).toMatchObject({ open: 1, opened: 1, long: 1050, short: 0, value: 1050, grossMultiple: 1, netMultiple: 1 });
+    // Day 2: long 10 x 108, short 21 x 45 (opened at 50 on an account of 1,000 + 0 closed P&L).
+    expect(days[1]).toMatchObject({ open: 2, opened: 1, long: 1080 });
+    expect(days[2]).toMatchObject({ open: 1, closed: 1, long: 0 });
+    expect(days[2].value).toBeCloseTo(1000 + 100 + b.positions[1].sharesToday * 10, 2);
+  });
+});
+
+describe("per-call measures and book settings", () => {
+  it("averages gain, share right and the market-adjusted gains", () => {
+    expect(callMeasures([{ ret: 0.1, closed: true, excessSpy: 0.05, excessSector: 0.02 }, { ret: -0.04, closed: false, excessSpy: -0.01, excessSector: null }]))
+      .toEqual({ calls: 2, closed: 1, right: 1, shareRight: 0.5, avgGain: 0.03, avgVsSpy: 0.02, avgVsSector: 0.02 });
+  });
+  it("reads re-sizing settings from an address and ignores nonsense", () => {
+    const m = new Map([["pct", "0.02"], ["cap", "none"], ["start", "5"]]);
+    expect(bookSettings((k) => m.get(k))).toEqual({ positionPct: 0.02, grossCap: null });
+    expect(settingsQuery({ positionPct: 0.02, grossCap: 1.5 })).toBe("pct=0.02&cap=1.5");
+  });
+});

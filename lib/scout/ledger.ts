@@ -12,7 +12,7 @@
  */
 import { BOOK } from "@/config/book";
 import { toEt } from "@/lib/time";
-import { buildBook, type Book, type BookCall } from "./book";
+import { buildBook, type Book, type BookCall, type BookRules } from "./book";
 import { repeatCards } from "./dedupe";
 import { checkExit, type ExitCheck } from "./exit-checks";
 import { frozenVersion } from "./freeze";
@@ -32,7 +32,7 @@ export interface LedgerRow {
   versionId: number; rules: string;
 }
 
-export interface Ledger { rows: Map<number, LedgerRow>; rounds: Round[]; book: Book; checks: ExitCheck[]; frozen: { versionId: number; frozenAt: string } | null }
+export interface Ledger { rows: Map<number, LedgerRow>; rounds: Round[]; book: Book; calls: BookCall[]; rules: BookRules; checks: ExitCheck[]; frozen: { versionId: number; frozenAt: string } | null }
 
 const r4 = (x: number | null | undefined) => (x === null || x === undefined ? null : Math.round(x * 10000) / 10000);
 
@@ -43,7 +43,8 @@ export function storyFirstOf(rounds: Round[]): Map<number, number> {
   return out;
 }
 
-export async function loadLedger(): Promise<Ledger> {
+/** `settings`: the book's size and cap to use instead of config/book.ts (re-sizing over the same calls; never a rule). */
+export async function loadLedger(settings: Partial<Pick<BookRules, "positionPct" | "grossCap" | "startValue">> = {}): Promise<Ledger> {
   const today = toEt(new Date()).date;
   const [cards, tracks, candidates, calibrated, entries, frozen] = await Promise.all([
     store.allCards(), store.allTracks(), store.candidatesSince(3650), store.calibratedVersionIds(), store.callEntries().catch(() => [] as store.CallEntry[]), frozenVersion(),
@@ -64,9 +65,10 @@ export async function loadLedger(): Promise<Ledger> {
   const calls: BookCall[] = rounds.filter((r) => status.get(r.cardId)?.scored).map((r) => {
     const t = trackOf.get(r.cardId) as store.Track & { entryPriceRaw?: number | null };
     return { cardId: r.cardId, player: PLAYER_LABEL[r.player], symbol: r.symbol, direction: r.direction, entryDate: r.entryDate, entryPrice: t?.entryPriceRaw ?? t?.entryPrice ?? 0, splitFactor: t?.splitFactor ?? 1,
-      exitDate: r.exitDate, closed: r.closed, ret: r.ret, excessSpy: r.excess, excessSector: r.excessSector };
+      exitDate: r.exitDate, closed: r.closed, ret: r.ret, excessSpy: r.excess, excessSector: r.excessSector, borrow: t?.borrow ?? null };
   });
-  const book = buildBook(calls, BOOK);
+  const rules: BookRules = { ...BOOK, ...settings };
+  const book = buildBook(calls, rules);
   const position = new Map(book.positions.map((p) => [p.cardId, p]));
   const skip = new Map(book.skips.map((s) => [s.cardId, s]));
 
@@ -85,8 +87,10 @@ export async function loadLedger(): Promise<Ledger> {
     const st = r ? status.get(c.id)! : null;
     const why = st ? st.reason : (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: repeats.get(c.id) ?? null }) ?? "no result yet (no price since entry)");
     const p = position.get(c.id), s = skip.get(c.id), x = checkOf.get(c.id);
-    const bookStatus = p ? (p.closed ? "position, closed" : "position, open") : s ? `not traded: ${s.reason}` : st?.scored ? "not traded" : "not offered to the book (not scored)";
-    const rules = frozen ? (c.versionId === frozen.versionId ? `frozen version v${frozen.versionId}` : c.createdAt >= frozen.frozenAt ? "trial (a version after the freeze)" : "before the freeze (another version)") : "no freeze recorded yet";
+    const bookStatus = p ? `${p.closed ? "position, closed" : "position, open"}${p.note ? ` (${p.note})` : ""}` : s ? `not traded: ${s.reason}` : st?.scored ? "not traded" : "not offered to the book (not scored)";
+    // Frozen: the frozen version's cards written from the moment of the freeze (the same version's earlier cards ran
+    // under the rules' start dates, not the freeze, and are kept apart).
+    const rules = frozen ? (c.versionId === frozen.versionId ? (c.createdAt >= frozen.frozenAt ? `frozen version v${frozen.versionId}` : `frozen version v${frozen.versionId}, written before the freeze`) : c.createdAt >= frozen.frozenAt ? "trial (a version after the freeze)" : "before the freeze (another version)") : "no freeze recorded yet";
     rows.set(c.id, {
       cardId: c.id, player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], board: r?.study ? `study only: ${r.study}` : r ? "leaderboard" : "not scored", mode: "paper",
       symbol: t?.symbol ?? e?.symbol ?? c.primaryTicker, direction: t?.direction ?? e?.direction ?? c.direction, cardDate: t?.cardDate ?? null,
@@ -100,7 +104,7 @@ export async function loadLedger(): Promise<Ledger> {
       versionId: c.versionId, rules,
     });
   }
-  return { rows, rounds, book, checks, frozen };
+  return { rows, rounds, book, calls, rules, checks, frozen };
 }
 
 /** The ledger's columns, in order, for the CSV exports. */

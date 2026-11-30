@@ -7,6 +7,7 @@
  * from the tracks every time, so it is never out of step with them. Pure; nothing here talks to a broker.
  */
 import { BOOK } from "@/config/book";
+import { NOT_SHORTABLE_SINCE } from "./version";
 
 export interface BookCall {
   cardId: number;
@@ -21,9 +22,10 @@ export interface BookCall {
   ret: number;                  // signed return to the exit, or to the latest close when open (splits do not change it)
   excessSpy?: number | null;    // signed return less SPY's over the same days
   excessSector?: number | null; // signed return less the sector fund's
+  borrow?: string | null;       // a short's borrow reading at entry: easy | hard | not shortable (null: not read)
 }
 
-export type SkipReason = "under minimum price" | "already held the same way" | "conflict: opposite an open position" | "no room under the gross cap";
+export type SkipReason = "under minimum price" | "not shortable" | "already held the same way" | "conflict: opposite an open position" | "no room under the gross cap";
 
 export interface Position {
   cardId: number; player: string; symbol: string; direction: "long" | "short"; entryDate: string;
@@ -32,6 +34,8 @@ export interface Position {
   exitDate: string | null; closed: boolean; ret: number;
   pnl: number; pnlVsSpy: number | null; pnlVsSector: number | null;
   joined: number[]; conflicts: number[];
+  /** Set when the position stands outside a later rule (a not-shortable short opened before NOT_SHORTABLE_SINCE). */
+  note: string | null;
 }
 
 export interface Skip { cardId: number; player: string; symbol: string; direction: "long" | "short"; entryDate: string; reason: SkipReason; heldBy: number | null }
@@ -44,7 +48,7 @@ export interface Book {
   positions: Position[]; skips: Skip[];
 }
 
-export interface BookRules { startValue: number; positionPct: number; grossCap: number | null; minPrice: number }
+export interface BookRules { startValue: number; positionPct: number; grossCap: number | null; minPrice: number; notShortableSince?: string | null }
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -62,6 +66,10 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
     const value = rules.startValue + realized;
     const skip = (reason: SkipReason, heldBy: number | null = null) => skips.push({ cardId: c.cardId, player: c.player, symbol: c.symbol, direction: c.direction, entryDate: c.entryDate, reason, heldBy });
     if (!(c.entryPrice >= rules.minPrice)) { skip("under minimum price"); continue; }
+    // A short the broker would not lend: not opened from the rule's date (still scored on the Scoreboard as an idea).
+    const since = rules.notShortableSince === undefined ? NOT_SHORTABLE_SINCE : rules.notShortableSince;
+    const unborrowable = c.direction === "short" && c.borrow === "not shortable";
+    if (unborrowable && since && c.entryDate >= since) { skip("not shortable"); continue; }
     const held = open.get(c.symbol);
     if (held) {
       if (held.direction === c.direction) { held.joined.push(c.cardId); skip("already held the same way", held.cardId); }
@@ -81,7 +89,7 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
       accountValueAtEntry: r2(value), targetDollars: target, shares, sharesToday: Math.round((shares / f) * 1000) / 1000, dollars,
       exitDate: c.exitDate, closed: c.closed, ret: c.ret,
       pnl: r2(dollars * c.ret), pnlVsSpy: c.excessSpy === null || c.excessSpy === undefined ? null : r2(dollars * c.excessSpy), pnlVsSector: c.excessSector === null || c.excessSector === undefined ? null : r2(dollars * c.excessSector),
-      joined: [], conflicts: [],
+      joined: [], conflicts: [], note: unborrowable ? "opened before the not-shortable rule" : null,
     };
     positions.push(p);
     open.set(c.symbol, p);
@@ -98,5 +106,53 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
     start: rules.startValue, realized: r2(realized), unrealized: r2(unrealized), value: r2(rules.startValue + realized + unrealized),
     pnlVsSpy: sum("pnlVsSpy"), pnlVsSector: sum("pnlVsSector"),
     longGross: r2(longGross), shortGross: r2(shortGross), net: r2(longGross - shortGross), maxGrossPct: Math.round(maxGrossPct * 10000) / 10000, positions, skips,
+  };
+}
+
+export interface BookDay {
+  date: string; open: number; opened: number; closed: number;
+  long: number; short: number; value: number; grossMultiple: number; netMultiple: number;
+}
+
+/**
+ * Pure: the book day by day, at each trading day's close: positions open, positions opened and closed that day,
+ * long and short dollars at market, the account's value (start plus closed P&L plus open P&L at that close), and
+ * gross and net exposure as multiples of it. `closes` holds split-adjusted closes (symbol -> date -> close); a day a
+ * stock did not trade carries its last close. A position is open from its entry day through the day before its exit
+ * (it is sold at that open).
+ */
+export function bookDays(book: Pick<Book, "start" | "positions">, days: string[], closes: Map<string, Map<string, number>>): BookDay[] {
+  const out: BookDay[] = [];
+  const last = new Map<string, number>();
+  for (const d of days) {
+    for (const p of book.positions) { const c = closes.get(p.symbol)?.get(d); if (c !== undefined) last.set(p.symbol, c); }
+    let long = 0, short = 0, unrealized = 0, open = 0, realized = 0;
+    for (const p of book.positions) {
+      if (p.closed && p.exitDate !== null && p.exitDate <= d) { realized += p.pnl; continue; }
+      if (p.entryDate > d) continue;
+      open++;
+      const px = last.get(p.symbol) ?? p.entryPriceToday;
+      const mv = p.sharesToday * px;
+      if (p.direction === "long") { long += mv; unrealized += p.sharesToday * (px - p.entryPriceToday); }
+      else { short += mv; unrealized += p.sharesToday * (p.entryPriceToday - px); }
+    }
+    const value = book.start + realized + unrealized;
+    out.push({
+      date: d, open, opened: book.positions.filter((p) => p.entryDate === d).length, closed: book.positions.filter((p) => p.closed && p.exitDate === d).length,
+      long: r2(long), short: r2(short), value: r2(value), grossMultiple: Math.round(((long + short) / value) * 1000) / 1000, netMultiple: Math.round(((long - short) / value) * 1000) / 1000,
+    });
+  }
+  return out;
+}
+
+export interface CallMeasures { calls: number; closed: number; right: number; shareRight: number | null; avgGain: number | null; avgVsSpy: number | null; avgVsSector: number | null }
+
+/** Pure: the per-call measures, which lead the results (the account's return depends on size and leverage; these do not). */
+export function callMeasures(calls: Array<Pick<BookCall, "ret" | "closed" | "excessSpy" | "excessSector">>): CallMeasures {
+  const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10000) / 10000 : null);
+  const right = calls.filter((c) => c.ret > 0).length;
+  return {
+    calls: calls.length, closed: calls.filter((c) => c.closed).length, right, shareRight: calls.length ? Math.round((right / calls.length) * 1000) / 1000 : null,
+    avgGain: avg(calls.map((c) => c.ret)), avgVsSpy: avg(calls.flatMap((c) => (c.excessSpy === null || c.excessSpy === undefined ? [] : [c.excessSpy]))), avgVsSector: avg(calls.flatMap((c) => (c.excessSector === null || c.excessSector === undefined ? [] : [c.excessSector]))),
   };
 }

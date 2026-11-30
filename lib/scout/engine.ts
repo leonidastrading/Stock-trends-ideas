@@ -187,6 +187,8 @@ export async function runTrack(now = new Date()) {
       async (x) => { await import("./health").then(({ reportHealth }) => reportHealth("market_prices", true, `${x.barsWritten} daily bars written`)).catch(() => undefined); return x; },
       async (e) => { await import("./health").then(({ reportHealth }) => reportHealth("market_prices", false, e instanceof Error ? e.message : String(e))).catch(() => undefined); throw e; },
     );
+    // Every exit in the log too (card, symbol, date, price, reason), so a close can be checked without the database.
+    console.log(`track: ${r.entered.length} entered, ${r.exits.length} exited${r.exits.length ? `: ${r.exits.map((x) => `#${x.cardId} ${x.symbol} ${x.date} @ ${x.price} (${x.reason})`).join("; ")}` : ""}; ${r.open} open`);
     // The day after a catalyst: read what happened and push the verdict.
     const reviews = await runReviews({ data, callModel: callResearchModel, now }).catch((err) => [{ cardId: 0, error: err instanceof Error ? err.message : String(err) }]);
     const pushed = await pushReviews(reviews as Array<{ cardId: number; verdict?: string }>).catch((err) => `push failed: ${err instanceof Error ? err.message : String(err)}`);

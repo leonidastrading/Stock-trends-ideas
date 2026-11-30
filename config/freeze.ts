@@ -7,11 +7,13 @@
  * cannot drift by accident. To change them on purpose: update codeHash and `from` together (a new freeze starts and
  * the old one ends there), and say why in the commit.
  *
- * History: frozen 30 Nov 2026 (v1342); re-frozen from 1 Dec 2026 for the time limit counted from the entry. Changing the model or effort in Settings also makes a new
+ * History: frozen 30 Nov 2026 (v1342); re-frozen from 1 Dec 2026 for the time limit counted from the entry and the
+ * not-shortable book rule. From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
+ * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
   from: "2026-12-01",
-  codeHash: "5a67706abdac7a6e85af825621008f286956635fe7751916ea6bbbfcbffd61bb",
-  note: "Frozen again 1 Dec 2026: the time limit now counts from the entry, not the card date (EXIT_RULE time_limit_from_entry). The 30 Nov freeze (v1342) ended with no result yet on any of its calls.",
+  codeHash: "e4d98381bf97bcd6699185098229a60c8cbca49f4fa3298ad484d8c4a8c8dfd1",
+  note: "Frozen again 1 Dec 2026: the time limit counts from the entry (EXIT_RULE time_limit_from_entry), and the book does not open a short the broker marks not shortable at entry (NOT_SHORTABLE_SINCE). The 30 Nov freeze (v1342) ended with no result yet on any of its calls. No rule changes after this without asking first.",
 } as const;

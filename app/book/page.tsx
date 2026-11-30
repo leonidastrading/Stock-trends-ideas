@@ -4,6 +4,7 @@ import { FREEZE } from "@/config/freeze";
 import { hasDatabase } from "@/lib/db";
 import { loadBook } from "@/lib/scout/book-load";
 import type { Position } from "@/lib/scout/book";
+import { bookSettings, settingsQuery } from "@/lib/scout/book-settings";
 import { AccountForm, FillForm } from "./BookForms";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ function PositionsTable({ rows, due }: { rows: Position[]; due: Map<number, stri
             <td className="num">${p.entryPrice.toFixed(2)}{p.splitFactor !== 1 ? <div className="small muted">${p.entryPriceToday.toFixed(2)} after splits</div> : null}</td><td className="num">{usd(p.accountValueAtEntry)}</td><td className="num">{usd(p.dollars)}</td><td className="num">{p.shares}{p.splitFactor !== 1 ? <div className="small muted">{p.sharesToday} after splits</div> : null}</td>
             <td className={`num ${cls(p.pnl)}`}>{usd(p.pnl, true)}<div className={`small ${cls(p.pnlVsSpy)}`}>{p.pnlVsSpy === null ? "" : `${usd(p.pnlVsSpy, true)} vs SPY`}</div></td><td className={`num ${cls(p.ret)}`}>{pct(p.ret, true)}</td>
             <td className="small">{p.closed ? p.exitDate : due.get(p.cardId) ?? "—"}</td>
-            <td className="small">{p.joined.length ? `joined by ${p.joined.map((x) => `#${x}`).join(", ")}` : ""}{p.joined.length && p.conflicts.length ? "; " : ""}{p.conflicts.length ? <span className="neg">opposed by {p.conflicts.map((x) => `#${x}`).join(", ")}</span> : ""}</td>
+            <td className="small">{p.joined.length ? `joined by ${p.joined.map((x) => `#${x}`).join(", ")}` : ""}{p.joined.length && p.conflicts.length ? "; " : ""}{p.conflicts.length ? <span className="neg">opposed by {p.conflicts.map((x) => `#${x}`).join(", ")}</span> : ""}{p.note ? <div className="warn">{p.note}</div> : null}</td>
           </tr>
         ))}
         {rows.length === 0 && <tr><td colSpan={13} className="muted small">None.</td></tr>}
@@ -34,9 +35,12 @@ function PositionsTable({ rows, due }: { rows: Position[]; due: Map<number, stri
   );
 }
 
-export default async function BookPage() {
+export default async function BookPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   if (!hasDatabase()) return <SetupNotice />;
-  const { book, checks, summary, today, accounts, fills, live } = await loadBook();
+  const sp = await searchParams;
+  const settings = bookSettings((k) => sp[k]);
+  const { book, rules, resized, measures, days, checks, summary, today, accounts, fills, live } = await loadBook(settings);
+  const q = settingsQuery(settings);
   const open = book.positions.filter((p) => !p.closed), closed = book.positions.filter((p) => p.closed).sort((a, b) => (b.exitDate ?? "").localeCompare(a.exitDate ?? ""));
   const due = new Map(checks.filter((c) => !c.exitDate).map((c) => [c.cardId, c.deadlineDate]));
   const skipBy = new Map<string, number>();
@@ -45,26 +49,50 @@ export default async function BookPage() {
   const problems = checks.filter((c) => c.problems.length);
   const dueSoon = checks.filter((c) => !c.exitDate && c.daysLeft !== null && c.daysLeft <= 7).sort((a, b) => a.deadlineDate.localeCompare(b.deadlineDate));
   const gross = book.longGross + book.shortGross;
+  const grossX = gross / book.value, maxX = Math.max(book.maxGrossPct, ...days.map((d) => d.grossMultiple));
+  const leveraged = grossX > 1 || maxX > 1;
   const acct = new Map(accounts.map((a) => [a.id, a.name]));
   return (
     <>
       <h1>Book</h1>
       <section className="card notice small">
-        <b>Ideas and positions are kept apart.</b> Every scored call stays an idea on the <a href="/scoreboard">Scoreboard</a>. The book is what one account could actually hold: the same calls offered in entry order to a <b>paper</b> account of {usd(BOOK.startValue)} (from {BOOK.startDate}), one net position per symbol. Each new position aims at {pct(BOOK.positionPct)} of the account&apos;s value at entry (start plus closed P&amp;L), in whole shares (the nearest, at least one); P&amp;L is on the shares held. {BOOK.grossCap === null ? <>No limit on exposure: this is a test, so every scored call is taken, and the gross figure shows how much margin a real account would need.</> : <>No new position past {pct(BOOK.grossCap)} gross exposure.</>} Nothing entered under ${BOOK.minPrice} a share. <b>One position per symbol, the first call holds:</b> a later call the same way joins it with no new money, and a call the other way is logged as a conflict and not traded. A position ends with its own call. Rules: <code>config/book.ts</code>. <a href="/api/export/book">The book as CSV</a>. Real money is only in the <a href="#live">live</a> section, from fills you enter; the two never mix.
+        <b>Ideas and positions are kept apart.</b> Every scored call stays an idea on the <a href="/scoreboard">Scoreboard</a>. The book is what one account could actually hold: the same calls offered in entry order to a <b>paper</b> account of {usd(BOOK.startValue)} (from {BOOK.startDate}), one net position per symbol. Each new position aims at {pct(rules.positionPct)} of the account&apos;s value at entry (start plus closed P&amp;L), in whole shares (the nearest, at least one); P&amp;L is on the shares held. {rules.grossCap === null ? <>No limit on exposure: this is a test, so every scored call is taken, and the gross figure shows how much margin a real account would need.</> : <>No new position past {pct(rules.grossCap)} gross exposure.</>} From 1 Dec 2026 a short the broker marks not shortable at entry is not opened (the call is still scored). Nothing entered under ${BOOK.minPrice} a share. <b>One position per symbol, the first call holds:</b> a later call the same way joins it with no new money, and a call the other way is logged as a conflict and not traded. A position ends with its own call. Size and cap are settings of the book (<code>config/book.ts</code>), not scout rules: changing them re-sizes the same calls and starts no freeze. <a href={`/api/export/book${q ? `?${q}` : ""}`}>The book as CSV</a> · <a href={`/api/export/book?table=daily${q ? `&${q}` : ""}`}>day by day (CSV)</a>. Real money is only in the <a href="#live">live</a> section, from fills you enter; the two never mix.
       </section>
 
       <section className="card">
-        <h2>Paper book · {BOOK.account}</h2>
+        <h2>Per call: what the scout&apos;s calls did</h2>
+        <p className="small secondary">These lead because they do not depend on size or leverage. Every scored call (the Scoreboard&apos;s one per story), open calls at the latest close.</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Calls</th><th className="num">Count</th><th className="num">Right (made money)</th><th className="num">Average gain per call</th><th className="num">Average vs SPY</th><th className="num">Average vs sector fund</th></tr></thead>
+          <tbody>{([["All scored", measures.all], ["Closed only", measures.closed]] as const).map(([k, m]) => <tr key={k}><td>{k}</td><td className="num">{m.calls}</td><td className="num">{m.shareRight === null ? "—" : `${pct(m.shareRight)} (${m.right})`}</td><td className={`num ${cls(m.avgGain)}`}>{pct(m.avgGain, true)}</td><td className={`num ${cls(m.avgVsSpy)}`}>{pct(m.avgVsSpy, true)}</td><td className={`num ${cls(m.avgVsSector)}`}>{pct(m.avgVsSector, true)}</td></tr>)}</tbody>
+        </table></div>
+      </section>
+
+      <section className="card">
+        <h2>Paper book · {BOOK.account}{resized ? " (re-sized view)" : ""}</h2>
+        <form className="inline small" method="get" style={{ marginBottom: 6 }}>
+          Re-size the same calls: position <input name="pct" defaultValue={sp.pct ?? ""} placeholder={String(BOOK.positionPct)} style={{ width: 70 }} /> of the account, gross cap <input name="cap" defaultValue={sp.cap ?? ""} placeholder={BOOK.grossCap === null ? "none" : String(BOOK.grossCap)} style={{ width: 60 }} /> (a multiple, or none), start <input name="start" defaultValue={sp.start ?? ""} placeholder={String(BOOK.startValue)} style={{ width: 90 }} /> <button type="submit">Show</button>{resized ? <> <a href="/book">back to the settings in use</a></> : null}
+        </form>
         <div className="table-wrap"><table>
           <thead><tr><th className="num">Start</th><th className="num">Value now</th><th className="num">Return</th><th className="num">Closed P&amp;L</th><th className="num">Open P&amp;L</th><th className="num">vs SPY</th><th className="num">vs sector funds</th><th className="num">Long</th><th className="num">Short</th><th className="num">Net</th><th className="num">Gross now</th><th className="num">Highest gross</th></tr></thead>
           <tbody><tr>
-            <td className="num">{usd(book.start)}</td><td className="num"><b>{usd(book.value)}</b></td><td className={`num ${cls(book.value - book.start)}`}>{pct(book.value / book.start - 1, true)}</td>
+            <td className="num">{usd(book.start)}</td><td className="num"><b>{usd(book.value)}</b></td><td className={`num ${cls(book.value - book.start)}`}>{pct(book.value / book.start - 1, true)}{leveraged ? <div className="small warn">leveraged: gross {grossX.toFixed(2)}× now, {maxX.toFixed(2)}× at most</div> : null}</td>
             <td className={`num ${cls(book.realized)}`}>{usd(book.realized, true)}</td><td className={`num ${cls(book.unrealized)}`}>{usd(book.unrealized, true)}</td><td className={`num ${cls(book.pnlVsSpy)}`}>{usd(book.pnlVsSpy, true)}</td><td className={`num ${cls(book.pnlVsSector)}`}>{usd(book.pnlVsSector, true)}</td>
             <td className="num">{usd(book.longGross)}</td><td className="num">{usd(book.shortGross)}</td><td className="num">{usd(book.net, true)}</td>
-            <td className={`num ${gross / book.value > 1 ? "warn" : ""}`}>{pct(gross / book.value)}</td><td className={`num ${book.maxGrossPct > 1 ? "warn" : ""}`}>{pct(book.maxGrossPct)}</td>
+            <td className={`num ${grossX > 1 ? "warn" : ""}`}>{grossX.toFixed(2)}×</td><td className={`num ${maxX > 1 ? "warn" : ""}`}>{maxX.toFixed(2)}×</td>
           </tr></tbody>
         </table></div>
-        <p className="small secondary">{book.positions.length} positions from {book.positions.length + book.skips.length} scored calls: {open.length} open, {closed.length} closed. Not traded: {[...skipBy.entries()].map(([k, v]) => `${v} ${k}`).join(", ") || "none"}. Long and short at market value; gross at market as a share of the account now, highest gross at cost when each position opened (over 100% is margin a real account would need). vs SPY and vs sector funds: the same positions&apos; P&amp;L less what SPY, or each stock&apos;s sector fund, did over the same days, in dollars (the market-adjusted result).</p>
+        <p className="small secondary">{book.positions.length} positions from {book.positions.length + book.skips.length} scored calls: {open.length} open, {closed.length} closed. Not traded: {[...skipBy.entries()].map(([k, v]) => `${v} ${k}`).join(", ") || "none"}. Long and short at market value; gross as a multiple of the account now and at its highest (above 1× the account&apos;s return is leveraged: a real account would need margin for it, so read the per-call measures above first). vs SPY and vs sector funds: the same positions&apos; P&amp;L less what SPY, or each stock&apos;s sector fund, did over the same days, in dollars (the market-adjusted result).</p>
+      </section>
+
+      <section className="card">
+        <h2>Day by day</h2>
+        <p className="small secondary">At each session&apos;s close: positions open, opened and closed that day, long and short at market, and gross and net exposure as multiples of the account&apos;s value that day. Newest first; the full table is in the <a href={`/api/export/book?table=daily${q ? `&${q}` : ""}`}>daily CSV</a>.</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Day</th><th className="num">Open</th><th className="num">Opened</th><th className="num">Closed</th><th className="num">Long</th><th className="num">Short</th><th className="num">Account</th><th className="num">Gross</th><th className="num">Net</th></tr></thead>
+          <tbody>{days.slice().reverse().slice(0, 30).map((d) => <tr key={d.date}><td className="small">{d.date}</td><td className="num">{d.open}</td><td className="num">{d.opened}</td><td className="num">{d.closed}</td><td className="num">{usd(d.long)}</td><td className="num">{usd(d.short)}</td><td className="num">{usd(d.value)}</td><td className={`num ${d.grossMultiple > 1 ? "warn" : ""}`}>{d.grossMultiple.toFixed(2)}×</td><td className="num">{d.netMultiple >= 0 ? "+" : "−"}{Math.abs(d.netMultiple).toFixed(2)}×</td></tr>)}
+            {days.length === 0 && <tr><td colSpan={9} className="muted small">No positions yet.</td></tr>}</tbody>
+        </table></div>
       </section>
 
       <section className="card">

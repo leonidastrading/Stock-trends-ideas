@@ -168,11 +168,11 @@ export function symbolsNeeded(tracks: Track[], sectorsUsed: string[]): string[] 
   return [...s];
 }
 
-export interface TrackReport { barsWritten: number; entered: number[]; exited: number[]; open: number; notes: string[] }
+export interface TrackReport { barsWritten: number; entered: number[]; exited: number[]; exits: Array<{ cardId: number; symbol: string; date: string; price: number; reason: string }>; open: number; notes: string[] }
 
 /** Ingest daily bars and move every track forward. Idempotent. */
 export async function updateTracks(data: MarketData, now: Date): Promise<TrackReport> {
-  const report: TrackReport = { barsWritten: 0, entered: [], exited: [], open: 0, notes: [] };
+  const report: TrackReport = { barsWritten: 0, entered: [], exited: [], exits: [], open: 0, notes: [] };
   const et = toEt(now);
   const [tracks, cards] = await Promise.all([store.allTracks(), store.allCards()]);
   const cardById = new Map(cards.map((c) => [c.id, c]));
@@ -238,6 +238,7 @@ export async function updateTracks(data: MarketData, now: Date): Promise<TrackRe
     if (exit) {
       await store.setExit(t.cardId, { exitDate: exit.date, exitPrice: exit.price, spyExit: barOn(bars.get("SPY"), exit.date)?.o ?? null, sectorExit: barOn(bars.get(t.sectorEtf), exit.date)?.o ?? null, reason: exit.reason, maxDrawdownPct: dd });
       report.exited.push(t.cardId);
+      report.exits.push({ cardId: t.cardId, symbol: t.symbol, date: exit.date, price: exit.price, reason: exit.reason });
     } else {
       await store.setDrawdown(t.cardId, dd);
       report.open++;

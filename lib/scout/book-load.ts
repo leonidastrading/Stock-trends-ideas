@@ -1,20 +1,21 @@
 /** Loads everything the Book page shows: the paper book, the exit checks and the live accounts. Server only. */
 import { toEt } from "@/lib/time";
-import type { Book } from "./book";
+import { bookDays, callMeasures, type Book, type BookDay, type BookRules, type CallMeasures } from "./book";
 import { summarize, type ExitCheck, type ExitSummary } from "./exit-checks";
 import { netPositions, slippageBps, type NetPosition } from "./fills";
 import { loadLedger } from "./ledger";
 import * as store from "./store";
 
 export interface BookPage {
-  book: Book; checks: ExitCheck[]; summary: ExitSummary; today: string;
+  book: Book; rules: BookRules; resized: boolean; measures: { all: CallMeasures; closed: CallMeasures }; days: BookDay[]; checks: ExitCheck[]; summary: ExitSummary; today: string;
   accounts: store.LiveAccount[]; fills: Array<store.Fill & { slippageBps: number | null; paperEntry: number | null }>; live: NetPosition[];
 }
 
-export async function loadBook(): Promise<BookPage> {
+/** `settings`: re-size the book over the same calls (size, cap, start value); config/book.ts when empty. */
+export async function loadBook(settings: Partial<Pick<BookRules, "positionPct" | "grossCap" | "startValue">> = {}): Promise<BookPage> {
   const today = toEt(new Date()).date;
   // The book and the exit checks come from the call ledger, the same one the exports and the Scoreboard read.
-  const [{ book, checks }, accounts, fills, tracks] = await Promise.all([loadLedger(), store.liveAccounts().catch(() => []), store.allFills().catch(() => []), store.allTracks()]);
+  const [{ book, calls, rules, checks }, accounts, fills, tracks] = await Promise.all([loadLedger(settings), store.liveAccounts().catch(() => []), store.allFills().catch(() => []), store.allTracks()]);
   const trackById = new Map(tracks.map((t) => [t.cardId, t]));
 
   // Live: real fills only, marked at the latest stored close; slippage against the paper entry of the card a fill follows.
@@ -29,5 +30,17 @@ export async function loadBook(): Promise<BookPage> {
     const paper = t?.entryPrice ?? null;
     return { ...f, paperEntry: paper, slippageBps: paper && (f.side === "buy" || f.side === "short") ? slippageBps(f.side, f.price, paper) : null };
   });
-  return { book, checks, summary: summarize(checks), today, accounts, fills: withSlip, live: netPositions(fills, lastClose) };
+  // The book day by day, at each session's close (SPY's sessions), from the first entry.
+  const first = book.positions.map((p) => p.entryDate).sort()[0];
+  let days: BookDay[] = [];
+  if (first) {
+    const syms = [...new Set(book.positions.map((p) => p.symbol))];
+    const bars = await store.loadBars([...syms, "SPY"], first, today);
+    const closes = new Map<string, Map<string, number>>();
+    for (const b of bars) { if (!closes.has(b.symbol)) closes.set(b.symbol, new Map()); closes.get(b.symbol)!.set(b.date, b.c); }
+    const sessions = [...(closes.get("SPY")?.keys() ?? [])].sort();
+    days = bookDays(book, sessions, closes);
+  }
+  const resized = settings.positionPct !== undefined || settings.grossCap !== undefined || settings.startValue !== undefined;
+  return { book, rules, resized, measures: { all: callMeasures(calls), closed: callMeasures(calls.filter((c) => c.closed)) }, days, checks, summary: summarize(checks), today, accounts, fills: withSlip, live: netPositions(fills, lastClose) };
 }

@@ -112,7 +112,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   });
   // One version at a time, or all of them. Nothing is frozen yet, so "all versions" is the default view.
   const latest = versions.at(-1) ?? null;
-  const rounds = view === "frozen" && frozen ? everyRound.filter((r) => r.versionId === frozen.versionId) : view === "latest" && latest ? everyRound.filter((r) => r.versionId === latest.id) : everyRound;
+  const rounds = view === "frozen" && frozen ? everyRound.filter((r) => r.versionId === frozen.versionId && (cardById.get(r.cardId)?.createdAt ?? "") >= frozen.frozenAt) : view === "latest" && latest ? everyRound.filter((r) => r.versionId === latest.id) : everyRound;
   const trials = frozen ? everyRound.filter((r) => r.versionId !== frozen.versionId && cardById.get(r.cardId) && cardById.get(r.cardId)!.createdAt >= frozen.frozenAt).length : 0;
   const board = rounds.filter((r) => !r.study), study = rounds.filter((r) => r.study);
   const lines = boardLines(board), studyLines = boardLines(study);
@@ -192,7 +192,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <h2>Leaderboard</h2>
         <p className="small secondary">{stories.length} scored calls{view === "latest" ? " in the latest version" : view === "frozen" ? " under the frozen rules" : ""}, one per story{(() => { const priced = board.filter((r) => score(r) !== null).length, rep = priced - stories.length, noPrice = board.length - priced; return [rep ? `; ${rep} ${rep === 1 ? "repeat" : "repeats"} of a story not scored` : "", noPrice ? `; ${noPrice} with no result yet` : "", study.length ? `; ${study.length} study-only (below)` : ""].join(""); })()}. The calls file (CSV below) lists every one with the reason. Players are ordered by their closed points, longs and shorts together.</p>
         <LinesTable lines={lines} empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
-        <p className="small"><a href={`/api/export/scoreboard?v=${view}`}>Download this leaderboard (CSV)</a> · <a href={`/api/export/scoreboard?rows=calls&v=${view}`}>every call behind it (CSV)</a> · <a href="/api/export">every card and track (CSV)</a> · <a href="/api/export/book">the book: positions and fills (CSV)</a></p>
+        <p className="small">Downloads (CSV): leaderboard <a href="/api/export/scoreboard?v=all">all versions</a> · <a href="/api/export/scoreboard?v=frozen">frozen rules</a>{view === "latest" ? <> · <a href="/api/export/scoreboard?v=latest">latest version</a></> : null}; every call behind it <a href="/api/export/scoreboard?rows=calls&v=all">all versions</a> · <a href="/api/export/scoreboard?rows=calls&v=frozen">frozen rules</a>; <a href="/api/export">every card and track</a>; <a href="/api/export/book">the book</a> · <a href="/api/export/book?table=daily">day by day</a>. The frozen files stay empty until the frozen version has results; the all-versions files are the history.</p>
         <p className="small secondary">Points are against each call&apos;s sector fund (against SPY for the few cards with no sector fund price); the small figure under Banked is the same stories against SPY. Hit rate = closed stories that beat their sector fund. The luck check asks how often a coin flipped once per story would win at least as many; under 5% starts to look like skill, and it needs at least 10 closed stories to say anything.</p>
       </section>
 

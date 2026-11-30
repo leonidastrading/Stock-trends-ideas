@@ -87,6 +87,11 @@ describe("borrow at entry", () => {
     expect(borrowOf({})).toBeNull();
     expect(borrowOf(null)).toBeNull();
   });
+  it("prefers Alpaca's borrow_status, and does not guess hard to borrow when neither field is there", () => {
+    expect(borrowOf({ shortable: true, borrowStatus: "easy_to_borrow" })).toBe("easy");
+    expect(borrowOf({ shortable: true, borrowStatus: "hard_to_borrow", easyToBorrow: true })).toBe("hard");
+    expect(borrowOf({ shortable: true })).toBeNull();
+  });
 });
 
 describe("insiders, filings & Congress split for hiding", () => {
