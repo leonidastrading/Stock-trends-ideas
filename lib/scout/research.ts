@@ -313,8 +313,11 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     const deadline = addDays(et.date, tradeDays(et.date, gated.card.time_limit_days));
     const sectorEtf = SECTORS[stored.sector as Sector];
     await store.insertTrack({ cardId: stored.id, symbol: stored.primaryTicker, sectorEtf, direction: stored.direction, cardDate: et.date, deadlineDate: deadline });
-    const live = await import("./live-entry").then(({ liveEntry }) => liveEntry(deps.data, [stored.primaryTicker, "SPY", sectorEtf], deps.now)).catch(() => null);
-    if (live) await store.setEntry(stored.id, { entryDate: et.date, entryPrice: live[stored.primaryTicker], spyEntry: live.SPY ?? null, sectorEntry: live[sectorEtf] ?? null });
+    // The entry moment is when the card is written (now), not when this run began.
+    const { liveEntryDetail, logLiveMiss, liveEntryFields } = await import("./live-entry");
+    const live = await liveEntryDetail(deps.data, [stored.primaryTicker, "SPY", sectorEtf], new Date());
+    if (live.ok) await store.setEntry(stored.id, { entryDate: toEt(new Date(live.at)).date, entryPrice: live.prices[stored.primaryTicker], spyEntry: live.prices.SPY ?? null, sectorEntry: live.prices[sectorEtf] ?? null, ...liveEntryFields(live) });
+    else logLiveMiss(stored.id, stored.primaryTicker, live);
   }
 
   // A card's title is not a watch-list term (no one searches for a headline): nothing is added to the list here.

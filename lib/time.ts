@@ -119,3 +119,14 @@ export function etLabelAgo(iso: string | Date, clockOnly = false, now = new Date
   const d = typeof iso === "string" ? new Date(iso) : iso;
   return Number.isNaN(d.getTime()) ? "" : `${etLabel(d, clockOnly)} · ${ago(d, now)}`;
 }
+
+/** The UTC moment of an ET wall-clock time on a date ("2026-11-24", "09:30" → "2026-11-24T14:30:00.000Z"); DST from the tz database. */
+export function etToIso(date: string, hhmm: string): string {
+  for (const off of [5, 4]) {
+    const d = new Date(`${date}T${hhmm}:00Z`);
+    d.setUTCHours(d.getUTCHours() + off);
+    const e = toEt(d);
+    if (e.date === date && e.hhmm === hhmm) return d.toISOString();
+  }
+  return new Date(`${date}T${hhmm}:00-05:00`).toISOString();
+}

@@ -414,6 +414,11 @@ export interface Track {
   corrections?: string | null;
   /** Set when the prices disagree for a reason that is not a split: left out of the points until checked. */
   priceCheck?: string | null;
+  /** When the entry was taken (live: that minute; next open: the session's open), and how: "live: last trade",
+   *  "live: last 1-minute bar" or "open". Null on entries from before these were recorded (see entryTimeOf). */
+  entryAt?: string | null; entryBasis?: string | null;
+  /** A live entry's bid and ask at that minute, and the age of the last trade used, in seconds. */
+  entryBid?: number | null; entryAsk?: number | null; entryTradeAgeS?: number | null;
 }
 
 const toTrack = (r: Row): Track => ({
@@ -426,6 +431,7 @@ const toTrack = (r: Row): Track => ({
   invalidatedAt: iso(r.invalidated_at) ?? null, invalidatedNote: r.invalidated_detail ?? null,
   cardAt: iso(r.card_at) ?? null,
   corrections: r.corrections ?? null, borrow: r.borrow ?? null,
+  entryAt: iso(r.entry_at) ?? null, entryBasis: r.entry_basis ?? null, entryBid: num(r.entry_bid), entryAsk: num(r.entry_ask), entryTradeAgeS: num(r.entry_trade_age_s),
 });
 
 const TRACK_SELECT = `SELECT t.*, (SELECT e.detail FROM track_events e WHERE e.card_id = t.card_id AND e.kind = 'excluded' ORDER BY e.id LIMIT 1) AS excluded,
@@ -447,8 +453,9 @@ export async function getTrack(cardId: number): Promise<Track | null> {
   return rows[0] ? toTrack(rows[0]) : null;
 }
 
-export async function setEntry(cardId: number, e: { entryDate: string; entryPrice: number; spyEntry: number | null; sectorEntry: number | null; deadlineDate?: string }): Promise<void> {
-  await q(`UPDATE tracks SET entry_date = $2, entry_price = $3, spy_entry = $4, sector_entry = $5, deadline_date = coalesce($6::date, deadline_date) WHERE card_id = $1 AND entry_date IS NULL`, [cardId, e.entryDate, e.entryPrice, e.spyEntry, e.sectorEntry, e.deadlineDate ?? null]);
+export async function setEntry(cardId: number, e: { entryDate: string; entryPrice: number; spyEntry: number | null; sectorEntry: number | null; deadlineDate?: string; entryAt?: string | null; entryBasis?: string | null; entryBid?: number | null; entryAsk?: number | null; entryTradeAgeS?: number | null }): Promise<void> {
+  await q(`UPDATE tracks SET entry_date = $2, entry_price = $3, spy_entry = $4, sector_entry = $5, deadline_date = coalesce($6::date, deadline_date), entry_at = $7, entry_basis = $8, entry_bid = $9, entry_ask = $10, entry_trade_age_s = $11 WHERE card_id = $1 AND entry_date IS NULL`,
+    [cardId, e.entryDate, e.entryPrice, e.spyEntry, e.sectorEntry, e.deadlineDate ?? null, e.entryAt ?? null, e.entryBasis ?? null, e.entryBid ?? null, e.entryAsk ?? null, e.entryTradeAgeS ?? null]);
 }
 
 export async function setExit(cardId: number, x: { exitDate: string; exitPrice: number; spyExit: number | null; sectorExit: number | null; reason: string; maxDrawdownPct: number | null }): Promise<void> {

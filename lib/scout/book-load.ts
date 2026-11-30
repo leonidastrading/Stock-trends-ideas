@@ -54,7 +54,7 @@ export async function loadBook(settings: BookSettings = {}): Promise<BookPage> {
     const r = rows.get(p.cardId), e = r ? toEt(new Date(r.cardAt)) : null;
     return {
       cardId: p.cardId, title: r?.title ?? "", cardAt: r?.cardAt ?? "", cardAtEt: e ? `${e.date} ${e.hhmm} ET` : "", desk: p.player, source: r?.source ?? "", symbol: p.symbol, direction: p.direction,
-      entryDate: p.entryDate, entryPrice: p.entryPrice, entryPriceToday: p.entryPriceToday, shares: p.shares, sharesToday: p.sharesToday, dollars: p.dollars,
+      entryDate: p.entryDate, entryPrice: p.entryPrice, entryTimeEt: r?.entryTimeEt ?? undefined, entryBasis: r?.entryBasis ?? undefined, entryPriceToday: p.entryPriceToday, shares: p.shares, sharesToday: p.sharesToday, dollars: p.dollars,
       exitDate: p.exitDate, exitPrice: r?.exitPrice ?? null, exitReason: r?.exitReason ?? null, dueDate: r?.dueDate ?? null, closed: p.closed, ret: p.ret, pnl: p.pnl, pnlVsSpy: p.pnlVsSpy, note: p.note,
     };
   });

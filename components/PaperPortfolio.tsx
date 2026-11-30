@@ -131,7 +131,7 @@ export default function PaperPortfolio({ trades, marks, start, today, groups }: 
                 <td title={t.title}>{t.desk}{t.source ? <span className="muted"> · {t.source}</span> : null}</td>
                 <td><a href={`/chart?symbol=${t.symbol}`}>{t.symbol}</a></td>
                 <td>{t.direction === "long" ? "Long" : "Short"}</td>
-                <td>{t.entryDate} 9:30 ET</td>
+                <td title={t.entryBasis}>{t.entryTimeEt ?? `${t.entryDate} 09:30 ET`}{t.entryBasis?.startsWith("live") ? <span className="muted"> live</span> : null}</td>
                 <td className="num">{price(t.entryPrice)}{t.entryPriceToday !== t.entryPrice ? <span className="muted" title="after splits"> ({price(t.entryPriceToday)})</span> : null}</td>
                 <td className="num">{t.shares}{t.sharesToday !== t.shares ? <span className="muted" title="after splits"> ({t.sharesToday})</span> : null}</td>
                 <td className="num">{money(t.dollars)}</td>
@@ -147,7 +147,7 @@ export default function PaperPortfolio({ trades, marks, start, today, groups }: 
           </tbody>
         </table>
       </div>
-      <p className="small muted" style={{ margin: "6px 0 0" }}>Paper fills at the open (9:30 AM ET) of the entry and exit sessions. Open trades are marked at the latest close; their P&amp;L and return move until they close. Prices in brackets are after splits.</p>
+      <p className="small muted" style={{ margin: "6px 0 0" }}>Entry: a card written while the market is open enters that minute at the live price (marked live); one written outside the session enters at the next open (09:30 ET). Exits are at the open. Open trades are marked at the latest close; their P&amp;L and return move until they close. Prices in brackets are after splits.</p>
     </div>
   );
 }

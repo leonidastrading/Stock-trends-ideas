@@ -777,6 +777,12 @@ CREATE TABLE IF NOT EXISTS long_term_lists (
 );
 -- Whether a paper short could have been borrowed when it was entered: easy | hard | not shortable (null: not recorded).
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS borrow text;
+-- The entry's moment and, for a live entry, the quote beside the price used (ENTRY_RULE live_when_open).
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_at timestamptz;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_basis text;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_bid numeric;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_ask numeric;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_trade_age_s integer;
 ALTER TABLE drift_list ADD COLUMN IF NOT EXISTS borrow text;
 ALTER TABLE drift_list ADD COLUMN IF NOT EXISTS split_factor double precision NOT NULL DEFAULT 1;
 ALTER TABLE upgrade_list ADD COLUMN IF NOT EXISTS split_factor double precision NOT NULL DEFAULT 1;

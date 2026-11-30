@@ -19,6 +19,7 @@ import { frozenVersion } from "./freeze";
 import { loadIdeas } from "./ideas-load";
 import { PLAYER_LABEL, playerOf, storiesOf, toRound, type Round } from "./scoreboard";
 import { botOf } from "./card-files";
+import { entryTimeOf } from "./live-entry";
 import { originLink } from "./origin-tag";
 import { notScoredBecause, roundStatus } from "./scored";
 import * as store from "./store";
@@ -27,6 +28,8 @@ export interface LedgerRow {
   cardId: number; player: string; board: string; mode: "paper"; symbol: string; direction: "long" | "short"; cardDate: string | null;
   /** When the card was first published (ISO), its title, and the channel it came from (the origin tag, e.g. "Insider buy"). */
   cardAt: string; title: string; source: string; exitPrice: number | null;
+  /** When and how it entered (lib/scout/live-entry.ts entryTimeOf), and a live entry's bid, ask and trade age. */
+  entryTime: string | null; entryTimeEt: string | null; entryBasis: string | null; entryBid: number | null; entryAsk: number | null; entryTradeAgeS: number | null;
   entryDate: string | null; entryPrice: number | null; exitDate: string | null; exitReason: string | null; closed: boolean;
   scored: boolean; notScoredBecause: string | null; storyOf: number | null;
   ret: number | null; sectorRet: number | null; spyRet: number | null; excessVsSector: number | null; excessVsSpy: number | null; pointsVsSector: number | null; pointsVsSpy: number | null;
@@ -114,6 +117,8 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
     const rules = frozen ? (c.versionId === frozen.versionId ? (c.createdAt >= frozen.frozenAt ? `frozen version v${frozen.versionId}` : `frozen version v${frozen.versionId}, written before the freeze`) : c.createdAt >= frozen.frozenAt ? "trial (a version after the freeze)" : "before the freeze (another version)") : "no freeze recorded yet";
     rows.set(c.id, {
       cardId: c.id, player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], cardAt: c.createdAt, title: c.title, exitPrice: t?.exitPrice ?? null,
+      ...(() => { const w = entryTimeOf({ entryDate: t?.entryDate ?? e?.entryDate ?? null, entryAt: t?.entryAt, entryBasis: t?.entryBasis, cardAt: c.createdAt });
+        return { entryTime: w?.at ?? null, entryTimeEt: w?.label ?? null, entryBasis: w ? (t ? w.basis : `${w.basis} (untracked card: ${e?.basis ?? "shadow entry"})`) : null, entryBid: t?.entryBid ?? null, entryAsk: t?.entryAsk ?? null, entryTradeAgeS: t?.entryTradeAgeS ?? null }; })(),
       source: (() => { const k = candOf.get(c.id); return originLink(c.origin, k?.term, k?.observation, k ? { label: k.sourceLabel ?? null, url: k.sourceUrl ?? null } : null).tag; })(), board: r?.study ? `study only: ${r.study}` : r ? "leaderboard" : "not scored", mode: "paper",
       symbol: t?.symbol ?? e?.symbol ?? c.primaryTicker, direction: t?.direction ?? e?.direction ?? c.direction, cardDate: t?.cardDate ?? null,
       entryDate: t?.entryDate ?? e?.entryDate ?? null, entryPrice: t?.entryPrice ?? e?.entryPrice ?? null, exitDate: t?.exitDate ?? null, exitReason: t?.exitReason ?? null, closed: !!t?.exitDate,
@@ -131,6 +136,7 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
 
 /** The ledger's columns, in order, for the CSV exports. */
 export const LEDGER_COLUMNS: Array<[string, (r: LedgerRow) => unknown]> = [
+  ["entry_time", (r) => r.entryTimeEt ?? ""], ["entry_time_utc", (r) => r.entryTime ?? ""], ["entry_basis", (r) => r.entryBasis ?? ""], ["entry_bid", (r) => r.entryBid], ["entry_ask", (r) => r.entryAsk], ["entry_trade_age_s", (r) => r.entryTradeAgeS],
   ["scored", (r) => r.scored], ["not_scored_because", (r) => r.notScoredBecause ?? ""], ["story_of_card", (r) => r.storyOf ?? ""],
   ["mode", (r) => r.mode], ["account", (r) => r.account], ["account_value_at_entry", (r) => r.accountValueAtEntry], ["position_dollars", (r) => r.positionDollars], ["shares", (r) => r.shares], ["shares_after_splits", (r) => r.sharesToday], ["entry_price_after_splits", (r) => r.entryPriceToday], ["position_pnl", (r) => r.positionPnl], ["position_pnl_vs_spy", (r) => r.positionPnlVsSpy], ["position_pnl_vs_sector", (r) => r.positionPnlVsSector], ["borrow_at_entry", (r) => r.borrow ?? ""],
   ["book_status", (r) => r.bookStatus], ["held_by_card", (r) => r.heldBy ?? ""],

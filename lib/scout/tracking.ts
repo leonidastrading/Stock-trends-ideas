@@ -8,7 +8,7 @@
 import { SECTOR_KEYS, SECTORS } from "@/config/scout";
 import { UNIVERSE } from "@/config/universe";
 import type { MarketData } from "../alpaca";
-import { addDays, toEt } from "../time";
+import { addDays, etToIso, toEt } from "../time";
 import { DEADLINE_FROM_ENTRY_SINCE } from "./version";
 import { tradeDays } from "./time-limit";
 import { agree, entryVerdict, jumped, sanityBars, splitFactorSince, splitWords } from "./price-sanity";
@@ -224,7 +224,7 @@ export async function updateTracks(data: MarketData, now: Date): Promise<TrackRe
     if (!track.entryDate) {
       const bar = entryBar(bars.get(t.symbol), t.cardDate, t.cardAt);
       if (!bar) continue;
-      const e = { entryDate: bar.date, entryPrice: bar.o, spyEntry: barOn(bars.get("SPY"), bar.date)?.o ?? null, sectorEntry: barOn(bars.get(t.sectorEtf), bar.date)?.o ?? null };
+      const e = { entryDate: bar.date, entryPrice: bar.o, spyEntry: barOn(bars.get("SPY"), bar.date)?.o ?? null, sectorEntry: barOn(bars.get(t.sectorEtf), bar.date)?.o ?? null, entryAt: etToIso(bar.date, "09:30"), entryBasis: "open" };
       // EXIT_RULE "time_limit_from_entry": the time limit counts from the entry, not the day the card was written (a
       // weekend card would otherwise lose up to three days).
       const limit = cardById.get(t.cardId)?.timeLimitDays;

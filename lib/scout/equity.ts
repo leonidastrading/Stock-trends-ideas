@@ -10,8 +10,8 @@ export interface TradeRow {
   /** When the card was first published, in ET ("2026-11-24 08:12 ET"), and its ISO time for sorting. */
   cardAtEt: string; cardAt: string;
   desk: string; source: string; symbol: string; direction: "long" | "short";
-  /** The paper entry: the open (9:30 AM ET) of this session, at this price as recorded. */
-  entryDate: string; entryPrice: number;
+  /** The paper entry: its session, price as recorded, and its true moment ("2026-11-24 10:41 ET": live at the card's minute, or 09:30 at an open) and how. */
+  entryDate: string; entryPrice: number; entryTimeEt?: string; entryBasis?: string;
   /** On today's split-adjusted prices (what the curve marks against). */
   entryPriceToday: number; shares: number; sharesToday: number; dollars: number;
   exitDate: string | null; exitPrice: number | null; exitReason: string | null; dueDate: string | null;

@@ -51,7 +51,7 @@ export function assertReadOnlyEndpoint(host: string, path: string): void {
  * price: the latest trade (IEX); dailyClose: the last price of the daily bar (today's close once the session is over);
  * prevClose: the session before the daily bar's; mid: the IEX quote midpoint, when the quote is sane.
  */
-export interface Snapshot { price: number; at: string | null; prevClose: number | null; sessionDate: string | null; volume?: number | null; dailyClose?: number | null; mid?: number | null; /** priced from the whole market's 15-minute-delayed bars (no recent IEX trade) */ delayed?: boolean }
+export interface Snapshot { price: number; at: string | null; prevClose: number | null; sessionDate: string | null; volume?: number | null; dailyClose?: number | null; mid?: number | null; /** The latest IEX quote (null when none). */ bid?: number | null; ask?: number | null; /** priced from the whole market's 15-minute-delayed bars (no recent IEX trade) */ delayed?: boolean }
 /**
  * Pure: symbols whose latest IEX trade is more than 20 minutes old during the regular session (9:46 AM to 4:15 PM ET,
  * weekdays), so their price is better taken from the whole market's delayed bars.
@@ -285,7 +285,7 @@ export class AlpacaClient {
         if (!s || price === null) continue;
         const ap = s.latestQuote?.ap ?? 0, bp = s.latestQuote?.bp ?? 0;
         const mid = ap > 0 && bp > 0 && ap >= bp && ap / bp <= 1.03 ? (ap + bp) / 2 : null;
-        out[sym] = { price, at: s.latestTrade?.t ?? s.dailyBar?.t ?? null, prevClose: s.prevDailyBar?.c ?? null, sessionDate: s.dailyBar?.t ? s.dailyBar.t.slice(0, 10) : null, volume: s.dailyBar?.v ?? null, dailyClose: s.dailyBar?.c ?? null, mid };
+        out[sym] = { price, at: s.latestTrade?.t ?? s.dailyBar?.t ?? null, prevClose: s.prevDailyBar?.c ?? null, sessionDate: s.dailyBar?.t ? s.dailyBar.t.slice(0, 10) : null, volume: s.dailyBar?.v ?? null, dailyClose: s.dailyBar?.c ?? null, mid, bid: bp > 0 ? bp : null, ask: ap > 0 ? ap : null };
       }
     }
     // A thinly traded stock can go hours without an IEX trade: its "latest" price is then hours (or days) old. During

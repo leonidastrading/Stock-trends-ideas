@@ -73,8 +73,10 @@ export async function runListingWatch(data: MarketData | null, now: Date): Promi
     const sectorEtf = SECTORS[c.sector as Sector] ?? "SPY";
     await store.insertTrack({ cardId: c.id, symbol: sym, sectorEtf, direction: c.direction, cardDate: today, deadlineDate: deadline });
     // Market open now: enter at the live price, like a new card; otherwise at the next open.
-    const live = await import("./live-entry").then(({ liveEntry }) => liveEntry(data, [sym, "SPY", sectorEtf], now)).catch(() => null);
-    if (live) await store.setEntry(c.id, { entryDate: today, entryPrice: live[sym], spyEntry: live.SPY ?? null, sectorEntry: live[sectorEtf] ?? null });
+    const { liveEntryDetail, logLiveMiss, liveEntryFields } = await import("./live-entry");
+    const live = await liveEntryDetail(data, [sym, "SPY", sectorEtf], new Date());
+    if (live.ok) await store.setEntry(c.id, { entryDate: toEt(new Date(live.at)).date, entryPrice: live.prices[sym], spyEntry: live.prices.SPY ?? null, sectorEntry: live.prices[sectorEtf] ?? null, ...liveEntryFields(live) });
+    else logLiveMiss(c.id, sym, live);
     await store.addTrackEvent(c.id, "tracked_from_listing", `${sym} first traded ${bars[0].date}; seen listed ${today}. Paper track enters at the next open after that, not at a past price; deadline stays ${deadline}.`);
     out.push(`#${c.id} ${sym}: now tracked (listed ${bars[0].date})`);
   }
