@@ -1,0 +1,202 @@
+{
+ "FTNT": {
+  "form": "10-K",
+  "filed": "2026-02-25",
+  "period": "2025-12-31",
+  "acc": "0001262039-26-000007",
+  "url": "https://www.sec.gov/Archives/edgar/data/1262039/000126203926000007/ftnt-20251231.htm",
+  "hits": 1
+ },
+ "IDXX": {
+  "form": "10-K",
+  "filed": "2026-02-20",
+  "period": "2025-12-31",
+  "acc": "0000874716-26-000038",
+  "url": "https://www.sec.gov/Archives/edgar/data/874716/000087471626000038/idxx-20251231.htm",
+  "hits": 6
+ },
+ "IBKR": {
+  "form": "10-K",
+  "filed": "2026-02-27",
+  "period": "2025-12-31",
+  "acc": "0001381197-26-000062",
+  "url": "https://www.sec.gov/Archives/edgar/data/1381197/000138119726000062/ibkr-20251231.htm",
+  "hits": 1
+ },
+ "NVDA": {
+  "form": "10-K",
+  "filed": "2026-02-25",
+  "period": "2026-01-25",
+  "acc": "0001045810-26-000021",
+  "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+  "hits": 1
+ },
+ "UI": {
+  "form": "10-K",
+  "filed": "2026-08-21",
+  "period": "2026-06-30",
+  "acc": "0001511737-26-000056",
+  "url": "https://www.sec.gov/Archives/edgar/data/1511737/000151173726000056/ubnt-20260630.htm",
+  "hits": 1
+ },
+ "MANH": {
+  "form": "10-K",
+  "filed": "2026-02-04",
+  "period": "2025-12-31",
+  "acc": "0001193125-26-037138",
+  "url": "https://www.sec.gov/Archives/edgar/data/1056696/000119312526037138/manh-20251231.htm",
+  "hits": 1
+ },
+ "MEDP": {
+  "form": "10-K",
+  "filed": "2026-02-10",
+  "period": "2025-12-31",
+  "acc": "0001668397-26-000006",
+  "url": "https://www.sec.gov/Archives/edgar/data/1668397/000166839726000006/medp-20251231.htm",
+  "hits": 1
+ },
+ "LRCX": {
+  "form": "10-K",
+  "filed": "2026-08-07",
+  "period": "2026-06-28",
+  "acc": "0000707549-26-000037",
+  "url": "https://www.sec.gov/Archives/edgar/data/707549/000070754926000037/lrcx-20260628.htm",
+  "hits": 1
+ },
+ "ASML": {
+  "form": "20-F",
+  "filed": "2026-02-25",
+  "period": "2025-12-31",
+  "acc": "0001628280-26-011378",
+  "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026011378/asml-20251231.htm",
+  "hits": 3
+ },
+ "QCOM": {
+  "form": "10-K",
+  "filed": "2026-11-04",
+  "period": "2026-09-27",
+  "acc": "0000804328-26-000128",
+  "url": "https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm",
+  "hits": 6
+ },
+ "CF": {
+  "form": "10-K",
+  "filed": "2026-02-25",
+  "period": "2025-12-31",
+  "acc": "0001324404-26-000007",
+  "url": "https://www.sec.gov/Archives/edgar/data/1324404/000132440426000007/cf-20251231.htm",
+  "hits": 1
+ },
+ "TPL": {
+  "form": "10-K",
+  "filed": "2026-02-18",
+  "period": "2025-12-31",
+  "acc": "0001811074-26-000018",
+  "url": "https://www.sec.gov/Archives/edgar/data/1811074/000181107426000018/tpl-20251231.htm",
+  "hits": 2
+ },
+ "AMAT": {
+  "form": "10-K",
+  "filed": "2025-12-12",
+  "period": "2025-10-26",
+  "acc": "0001628280-25-056742",
+  "url": "https://www.sec.gov/Archives/edgar/data/6951/000162828025056742/amat-20251026.htm",
+  "hits": 1
+ },
+ "RACE": {
+  "form": "20-F",
+  "filed": "2026-02-19",
+  "period": "2025-12-31",
+  "acc": "0001648416-26-000024",
+  "url": "https://www.sec.gov/Archives/edgar/data/1648416/000164841626000024/race-20251231.htm",
+  "hits": 1
+ },
+ "CTAS": {
+  "form": "10-K",
+  "filed": "2026-07-29",
+  "period": "2026-05-31",
+  "acc": "0000723254-26-000028",
+  "url": "https://www.sec.gov/Archives/edgar/data/723254/000072325426000028/ctas-20260531.htm",
+  "hits": 1
+ },
+ "MSFT": {
+  "form": "10-K",
+  "filed": "2026-07-29",
+  "period": "2026-06-30",
+  "acc": "0001193125-26-323660",
+  "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+  "hits": 3
+ },
+ "DECK": {
+  "form": "10-K",
+  "filed": "2026-05-22",
+  "period": "2026-03-31",
+  "acc": "0001628280-26-037664",
+  "url": "https://www.sec.gov/Archives/edgar/data/910521/000162828026037664/deck-20260331.htm",
+  "hits": 1
+ },
+ "QLYS": {
+  "form": "10-K",
+  "filed": "2026-02-20",
+  "period": "2025-12-31",
+  "acc": "0001107843-26-000008",
+  "url": "https://www.sec.gov/Archives/edgar/data/1107843/000110784326000008/qlys-20251231.htm",
+  "hits": 1
+ },
+ "FAST": {
+  "form": "10-K",
+  "filed": "2026-02-05",
+  "period": "2025-12-31",
+  "acc": "0000815556-26-000009",
+  "url": "https://www.sec.gov/Archives/edgar/data/815556/000081555626000009/fast-20251231.htm",
+  "hits": 1
+ },
+ "MLI": {
+  "form": "10-K",
+  "filed": "2026-02-25",
+  "period": "2025-12-27",
+  "acc": "0000089439-26-000008",
+  "url": "https://www.sec.gov/Archives/edgar/data/89439/000008943926000008/mli-20251227.htm",
+  "hits": 6
+ },
+ "TSM": {
+  "form": "20-F",
+  "filed": "2026-04-16",
+  "period": "2025-12-31",
+  "acc": "0001628280-26-025362",
+  "url": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
+  "hits": 1
+ },
+ "GOOGL": {
+  "form": "10-K",
+  "filed": "2026-02-05",
+  "period": "2025-12-31",
+  "acc": "0001652044-26-000018",
+  "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm",
+  "hits": 1
+ },
+ "ANET": {
+  "form": "10-K",
+  "filed": "2026-02-17",
+  "period": "2025-12-31",
+  "acc": "0001596532-26-000013",
+  "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+  "hits": 1
+ },
+ "MPWR": {
+  "form": "10-K",
+  "filed": "2026-02-27",
+  "period": "2025-12-31",
+  "acc": "0001437749-26-006113",
+  "url": "https://www.sec.gov/Archives/edgar/data/1280452/000143774926006113/mpwr20251231_10k.htm",
+  "hits": 1
+ },
+ "PG": {
+  "form": "10-K",
+  "filed": "2026-08-04",
+  "period": "2026-06-30",
+  "acc": "0000080424-26-000103",
+  "url": "https://www.sec.gov/Archives/edgar/data/80424/000008042426000103/pg-20260630.htm",
+  "hits": 3
+ }
+}

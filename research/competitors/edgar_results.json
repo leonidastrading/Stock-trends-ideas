@@ -366,24 +366,30 @@
    "m": 0.3864
   },
   "QCOM|AVGO": {
-   "text": "Broadcom does not report its wireless or RF chips separately; no segment figure.",
+   "text": "Broadcom reports two segments only, so its wireless and RF chips sit inside semiconductor solutions: revenue $36.86B in the year to 2 Nov 2025, up 22.5%, operating income $21.23B, a 57.6% margin, driven mostly by custom AI chips and networking. No wireless figure (10-K filed 18 Dec 2025).",
    "g": null,
    "m": null
   },
   "MANH|ORCL": {
-   "text": "Oracle does not report supply-chain software separately; no segment figure.",
+   "text": "Oracle reports revenue as cloud services and license support, cloud and on-premise licenses, hardware and services; supply-chain software is not reported separately, so there is no segment figure (10-K for the year to 31 May 2026, filed 22 Jun 2026).",
    "g": null,
    "m": null
   },
   "MSFT|CRM": {
-   "text": "Salesforce is the whole company; it is the Dynamics 365 business of Microsoft that is the small part.",
+   "text": "Salesforce is compared as a whole company; it is Microsoft's Dynamics 365 business that is the small part of its company.",
+   "g": null,
+   "m": null,
+   "no_source": true
+  },
+  "QLYS|CRWD": {
+   "text": "CrowdStrike reports revenue only as subscription ($4.56B in the year to 31 Jan 2026, up 21.4%) and professional services; its exposure-management module is not reported separately, so there is no segment figure (10-K filed 5 Mar 2026).",
    "g": null,
    "m": null
   },
-  "QLYS|CRWD": {
-   "text": "CrowdStrike does not report its exposure-management module separately; no segment figure.",
-   "g": null,
-   "m": null
+  "NVDA|AVGO": {
+   "text": "Semiconductor solutions segment (custom AI accelerators, networking, wireless, storage): revenue $36.86B in the year to 2 Nov 2025, up 22.5%; operating income $21.23B, a 57.6% margin. Custom AI chips are not reported separately (10-K filed 18 Dec 2025).",
+   "g": 0.22468102073365226,
+   "m": 0.5760486190243638
   }
  },
  "ctas_unf": "Cintas agreed on 10 Mar 2026 to buy UniFirst ($155.00 cash plus 0.7720 Cintas shares per UniFirst share). UniFirst announced on 12 Jun 2026 that its shareholders had approved the deal. The FTC issued a second request on 11 Jun 2026; both companies certified substantial compliance on 2 Oct 2026 and agreed with the FTC not to close before 11 Dec 2026 unless it ends its review sooner. Canada's Competition Bureau also sent a supplementary request. Cintas still expected to close before the end of 2026 (8-K, 6 Oct 2026).",
