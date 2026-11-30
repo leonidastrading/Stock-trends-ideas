@@ -15,3 +15,4 @@ next-env.d.ts
 research/edgar/cache/
 research/edgar/__pycache__/
 research/company_pdfs/cache/
+research/company_pdfs/__pycache__/
