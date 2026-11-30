@@ -1177,3 +1177,45 @@ export async function latestCardIds(symbols: string[]): Promise<Map<string, numb
   const rows = await q(`SELECT DISTINCT ON (primary_ticker) primary_ticker, id FROM cards WHERE primary_ticker = ANY($1) ORDER BY primary_ticker, created_at DESC`, [symbols]);
   return new Map(rows.map((r) => [String(r.primary_ticker), Number(r.id)]));
 }
+
+// ------------------------------------------------------------ live accounts and real fills (never paper)
+
+export interface LiveAccount { id: number; name: string; broker: string | null; createdAt: string }
+export interface Fill {
+  id: number; accountId: number; cardId: number | null; symbol: string; side: "buy" | "sell" | "short" | "cover"; qty: number; price: number; fees: number;
+  orderAt: string; filledAt: string; borrow: "easy" | "hard" | "not_shortable" | null; accountValue: number | null; note: string | null; recordedAt: string;
+}
+
+export async function liveAccounts(): Promise<LiveAccount[]> {
+  return (await q(`SELECT id, name, broker, created_at FROM live_accounts ORDER BY id`)).map((r) => ({ id: Number(r.id), name: r.name, broker: r.broker ?? null, createdAt: iso(r.created_at)! }));
+}
+
+export async function addLiveAccount(name: string, broker: string | null): Promise<number> {
+  const r = await q(`INSERT INTO live_accounts (name, broker) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET name = excluded.name RETURNING id`, [name, broker]);
+  return Number(r[0].id);
+}
+
+export async function allFills(): Promise<Fill[]> {
+  return (await q(`SELECT * FROM fills ORDER BY filled_at, id`)).map((r) => ({
+    id: Number(r.id), accountId: Number(r.account_id), cardId: r.card_id === null ? null : Number(r.card_id), symbol: r.symbol, side: r.side, qty: Number(r.qty), price: Number(r.price), fees: Number(r.fees),
+    orderAt: iso(r.order_at)!, filledAt: iso(r.filled_at)!, borrow: r.borrow ?? null, accountValue: r.account_value === null ? null : Number(r.account_value), note: r.note ?? null, recordedAt: iso(r.recorded_at)!,
+  }));
+}
+
+export async function addFill(f: Omit<Fill, "id" | "recordedAt">): Promise<number> {
+  const r = await q(`INSERT INTO fills (account_id, card_id, symbol, side, qty, price, fees, order_at, filled_at, borrow, account_value, note) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
+    [f.accountId, f.cardId, f.symbol, f.side, f.qty, f.price, f.fees, f.orderAt, f.filledAt, f.borrow, f.accountValue, f.note]);
+  return Number(r[0].id);
+}
+
+// ------------------------------------------------------------ frozen rules
+
+export interface Freeze { id: number; versionId: number; frozenAt: string; note: string }
+
+export async function freezes(): Promise<Freeze[]> {
+  return (await q(`SELECT id, version_id, frozen_at, note FROM version_freezes ORDER BY id`)).map((r) => ({ id: Number(r.id), versionId: Number(r.version_id), frozenAt: iso(r.frozen_at)!, note: r.note }));
+}
+
+export async function addFreeze(versionId: number, note: string): Promise<void> {
+  await q(`INSERT INTO version_freezes (version_id, note) VALUES ($1, $2)`, [versionId, note]);
+}

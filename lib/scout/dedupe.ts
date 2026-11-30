@@ -5,11 +5,12 @@
  * only building, or read again), it may not repeat the same side of the same stock within a few days.
  */
 import { normalizeTicker } from "./tickers";
-import { playerOf, type Player } from "./scoreboard";
+import { playerOf, STORY_DAYS, type Player } from "./scoreboard";
 import type { Candidate, StoredCard, Track } from "./store";
 import type { ImportItem } from "./importer";
 
-export const DUPLICATE_DAYS = 14;
+/** The same window as the Scoreboard's stories (one rule for what counts once). */
+export const DUPLICATE_DAYS = STORY_DAYS;
 const EXEMPT: Player[] = ["scout_story", "scout_options"];
 /** Short of a new stage, the story desk may not card the same side of the same stock again within these days (NTNX: #423 in the evening, #448 the next morning, nothing new between them). */
 export const STORY_REPEAT_DAYS = 5;

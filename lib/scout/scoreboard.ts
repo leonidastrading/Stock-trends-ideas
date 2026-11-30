@@ -85,7 +85,8 @@ export function studyReason(player: Player, term?: string): string | null {
 export const score = (r: Round): number | null => r.sectorPoints ?? r.points;
 
 /** Calls by one player on the same stock, the same way, entered within this many days of the first are one story. */
-export const STORY_DAYS = 10;
+/** One window for repeats everywhere: the Scoreboard's stories and the loader's repeat check (dedupe.ts) both use it. */
+export const STORY_DAYS = 14;
 
 export interface Story { player: Player; symbol: string; direction: "long" | "short"; first: Round; calls: number; cardIds: number[] }
 

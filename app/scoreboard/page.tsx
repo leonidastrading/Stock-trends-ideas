@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { FREEZE } from "@/config/freeze";
 import SetupNotice from "@/components/SetupNotice";
 import { KIND_LABEL, SCOUT, type Kind } from "@/config/scout";
 import { hasDatabase } from "@/lib/db";
@@ -10,6 +11,8 @@ import { SIZE_GROUPS, sizeGroup } from "@/lib/scout/card";
 import type { RuleLine } from "@/lib/scout/rule-lines";
 import { crowdingFor, STAGE_LABEL, timing } from "@/lib/scout/crowding";
 import * as store from "@/lib/scout/store";
+
+const FREEZE_FROM = FREEZE.from;
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -95,7 +98,10 @@ function RulesTable({ rows }: { rows: RuleLine[] }) {
 
 export default async function ScoreboardPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
   if (!hasDatabase()) return <SetupNotice />;
-  const view = (await searchParams).v === "latest" ? "latest" : "all";
+  const asked = (await searchParams).v;
+  // The frozen rules (config/freeze.ts) are the default view once a freeze is recorded: one set of rules per result.
+  const frozen = await import("@/lib/scout/freeze").then(({ frozenVersion }) => frozenVersion()).catch(() => null);
+  const view: "frozen" | "latest" | "all" = asked === "latest" ? "latest" : asked === "all" ? "all" : asked === "frozen" || frozen ? (frozen ? "frozen" : "all") : "all";
   const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles, excursions, callEntries] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[]), store.callExcursions().catch(() => new Map<number, store.CallExcursion>()), store.callEntries().catch(() => [] as store.CallEntry[])]);
   const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
@@ -106,7 +112,8 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   });
   // One version at a time, or all of them. Nothing is frozen yet, so "all versions" is the default view.
   const latest = versions.at(-1) ?? null;
-  const rounds = view === "latest" && latest ? everyRound.filter((r) => r.versionId === latest.id) : everyRound;
+  const rounds = view === "frozen" && frozen ? everyRound.filter((r) => r.versionId === frozen.versionId) : view === "latest" && latest ? everyRound.filter((r) => r.versionId === latest.id) : everyRound;
+  const trials = frozen ? everyRound.filter((r) => r.versionId !== frozen.versionId && cardById.get(r.cardId) && cardById.get(r.cardId)!.createdAt >= frozen.frozenAt).length : 0;
   const board = rounds.filter((r) => !r.study), study = rounds.filter((r) => r.study);
   const lines = boardLines(board), studyLines = boardLines(study);
   const stories = storiesOf(board.filter((r) => score(r) !== null));
@@ -167,8 +174,8 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
       <section className="card notice small">
         The headline number is <b>points against the sector fund</b>: paper dollars beaten on a ${STAKE.toLocaleString("en-US")} stake against the fund of the call&apos;s own sector, so a chip stock is judged against chips, not the whole market (a call that does 3.2% better scores +32). <b>One result per story:</b> a player who calls the same stock the same way again within {STORY_DAYS} days is repeating one idea, and it counts once, at its first call. <b>Longs and shorts are on separate lines</b>, so a falling market cannot be read as skill. Read the median and the mean without the best and worst before the totals: one big winner can carry a total. Paper only.
         <div style={{ marginTop: 6 }}>
-          View: <span className="filter-links"><a className={`chip ${view === "all" ? "active" : ""}`} href="/scoreboard">All versions</a> <a className={`chip ${view === "latest" ? "active" : ""}`} href="/scoreboard?v=latest">Latest version only{latest ? ` (v${latest.id}, since ${latest.createdAt.slice(0, 10)})` : ""}</a></span>
-          <span className="muted"> · {versions.length} versions so far and none is frozen yet, so all versions is the default; the formal pass/fail per version is on <a href="/scoring">Scoring</a>.</span>
+          View: <span className="filter-links">{frozen && <a className={`chip ${view === "frozen" ? "active" : ""}`} href="/scoreboard?v=frozen">Frozen rules (v{frozen.versionId}, frozen {frozen.frozenAt.slice(0, 10)})</a>} <a className={`chip ${view === "all" ? "active" : ""}`} href="/scoreboard?v=all">All versions</a> <a className={`chip ${view === "latest" ? "active" : ""}`} href="/scoreboard?v=latest">Latest version only{latest ? ` (v${latest.id}, since ${latest.createdAt.slice(0, 10)})` : ""}</a></span>
+          <span className="muted"> · {versions.length} versions so far. {frozen ? <>The rules are frozen: results on the default view all come from v{frozen.versionId}{trials ? `; ${trials} call(s) since the freeze came from another version (a trial) and are left off it` : ""}.</> : <>The rules freeze from {FREEZE_FROM} (the version in use then is recorded); until then all versions is the default.</>} The formal pass/fail per version is on <a href="/scoring">Scoring</a>. Positions, sizes and exposure are on the <a href="/book">Book</a>.</span>
         </div>
       </section>
 
@@ -183,9 +190,9 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card">
         <h2>Leaderboard</h2>
-        <p className="small secondary">{stories.length} stories from {board.length} calls{view === "latest" ? " in the latest version" : ""}. Players are ordered by their closed points, longs and shorts together.</p>
+        <p className="small secondary">{stories.length} stories from {board.length} calls{view === "latest" ? " in the latest version" : view === "frozen" ? " under the frozen rules" : ""}. Players are ordered by their closed points, longs and shorts together.</p>
         <LinesTable lines={lines} empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
-        <p className="small"><a href={`/api/export/scoreboard${view === "latest" ? "?v=latest" : ""}`}>Download this leaderboard (CSV)</a> · <a href={`/api/export/scoreboard?rows=calls${view === "latest" ? "&v=latest" : ""}`}>every call behind it (CSV)</a> · <a href="/api/export">every card and track (CSV)</a></p>
+        <p className="small"><a href={`/api/export/scoreboard?v=${view}`}>Download this leaderboard (CSV)</a> · <a href={`/api/export/scoreboard?rows=calls&v=${view}`}>every call behind it (CSV)</a> · <a href="/api/export">every card and track (CSV)</a></p>
         <p className="small secondary">Points are against each call&apos;s sector fund (against SPY for the few cards with no sector fund price); the small figure under Banked is the same stories against SPY. Hit rate = closed stories that beat their sector fund. The luck check asks how often a coin flipped once per story would win at least as many; under 5% starts to look like skill, and it needs at least 10 closed stories to say anything.</p>
       </section>
 

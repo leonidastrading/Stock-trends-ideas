@@ -1267,6 +1267,50 @@ CREATE TABLE IF NOT EXISTS emails_sent (
   sent_at timestamptz NOT NULL DEFAULT now(),
   provider_id text
 );
+
+-- Real money, kept apart from paper: live accounts only (the paper book is computed from the tracks, config/book.ts).
+-- Nothing here talks to a broker; fills are entered by hand (or pasted from a broker statement).
+CREATE TABLE IF NOT EXISTS live_accounts (
+  id bigserial PRIMARY KEY,
+  name text NOT NULL UNIQUE,
+  broker text,
+  mode text NOT NULL DEFAULT 'live' CHECK (mode = 'live'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Every real fill, append-only: order and fill times, price, fees, the account's value when ordered, and for a
+-- short whether the shares could be borrowed. A correction is a new row (note says what it corrects).
+CREATE TABLE IF NOT EXISTS fills (
+  id bigserial PRIMARY KEY,
+  account_id bigint NOT NULL REFERENCES live_accounts(id),
+  card_id bigint REFERENCES cards(id),
+  symbol text NOT NULL,
+  side text NOT NULL CHECK (side IN ('buy', 'sell', 'short', 'cover')),
+  qty double precision NOT NULL CHECK (qty > 0),
+  price double precision NOT NULL CHECK (price > 0),
+  fees double precision NOT NULL DEFAULT 0 CHECK (fees >= 0),
+  order_at timestamptz NOT NULL,
+  filled_at timestamptz NOT NULL,
+  borrow text CHECK (borrow IN ('easy', 'hard', 'not_shortable')),
+  account_value double precision CHECK (account_value > 0),
+  note text,
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (filled_at >= order_at),
+  CHECK (side NOT IN ('short') OR borrow IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS fills_account_idx ON fills (account_id, filled_at);
+CREATE OR REPLACE TRIGGER fills_ro BEFORE UPDATE OR DELETE ON fills FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE OR REPLACE TRIGGER fills_rot BEFORE TRUNCATE ON fills FOR EACH STATEMENT EXECUTE FUNCTION forbid_change();
+
+-- Frozen rules: the scout version whose calls are scored as one set of rules. Append-only; a later row starts a new
+-- freeze (the earlier one ends there). Calls from any other version are trials, kept off the frozen board.
+CREATE TABLE IF NOT EXISTS version_freezes (
+  id bigserial PRIMARY KEY,
+  version_id int NOT NULL REFERENCES scout_versions(id),
+  frozen_at timestamptz NOT NULL DEFAULT now(),
+  note text NOT NULL
+);
+CREATE OR REPLACE TRIGGER version_freezes_ro BEFORE UPDATE OR DELETE ON version_freezes FOR EACH ROW EXECUTE FUNCTION forbid_change();
 `;
 
 /** Split into statements the Neon HTTP driver can run one at a time ($fn$ bodies kept whole). */

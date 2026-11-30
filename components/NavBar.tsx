@@ -10,7 +10,7 @@ const LINKS: Array<{ href: string; label: string; badge?: string; also?: string[
   { href: "/drift", label: "Drift", badge: "drift", also: ["earnings"] }, { href: "/longterm", label: "Long term" }, { href: "/rumors", label: "Rumors", badge: "rumors" }, { href: "/themes", label: "Themes", badge: "themes" }, { href: "/bubbles", label: "Bubbles", badge: "bubbles" }, { href: "/daytrade", label: "Daytrade" }, { href: "/stocktwits", label: "Stocktwits", badge: "stocktwits" }, { href: "/dots", label: "Dots" }, { href: "/pharma", label: "Pharma" }, { href: "/court", label: "Court" }, { href: "/positioning", label: "Positioning" }, { href: "/chart", label: "Chart" }, { href: "/investigate", label: "Investigate", badge: "investigate" },
   { href: "/map", label: "Map" }, { href: "/chat", label: "Chat" }, { href: "/notice", label: "I noticed something" }, { href: "/inbox", label: "Inbox", badge: "inbox" },
   { href: "/filings", label: "Filings", badge: "filings" }, { href: "/congress", label: "Congress", badge: "congress" }, { href: "/watchlist", label: "Watch-list", badge: "watchlist" },
-  { href: "/scoreboard", label: "Scoreboard" }, { href: "/scoring", label: "Scoring" }, { href: "/chatter", label: "Chatter test" }, { href: "/settings", label: "Settings" },
+  { href: "/scoreboard", label: "Scoreboard" }, { href: "/book", label: "Book" }, { href: "/scoring", label: "Scoring" }, { href: "/chatter", label: "Chatter test" }, { href: "/settings", label: "Settings" },
 ];
 /**
  * Pages that sit under another tab, with their own "new" count: the Drift tab's second page is the earnings view.

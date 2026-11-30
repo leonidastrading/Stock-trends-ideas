@@ -74,7 +74,10 @@ export type ResearchOutcome =
 
 export async function currentVersion(settings: store.ScoutSettings): Promise<store.Version> {
   const spec = versionSpec(settings.model, settings.effort);
-  return store.ensureVersion(versionHash(spec), settings.model, settings.effort, spec);
+  const v = await store.ensureVersion(versionHash(spec), settings.model, settings.effort, spec);
+  // The freeze (config/freeze.ts): the version in use when it starts is recorded once; later versions are trials.
+  await import("./freeze").then(({ ensureFreeze }) => ensureFreeze(v, toEt(new Date()).date)).catch(() => undefined);
+  return v;
 }
 
 const playerIsStory = (input: { origin: string; term: string }) => input.origin === "scout" && input.term.startsWith("story: ");
