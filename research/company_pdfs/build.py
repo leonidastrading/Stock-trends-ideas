@@ -168,13 +168,31 @@ def website(ticker):
         if hits:
             best = max(set(hits), key=hits.count)
             return best, f"{fm} filed {date}"
+        # Some reports give the site without "www" (deckers.com) or on a less common ending (abc.xyz): take the
+        # address the report calls its website.
+        ctx = re.findall(r"(?:our|its) (?:corporate |investor relations )?(?:website|web site|internet address)[^.]{0,120}?\b((?:https?://)?(?:[a-z0-9-]+\.)+(?:com|xyz|net|io|ai|co|nl|it|tw|org))\b", text, re.I)
+        # An investor-relations subdomain (ir.deckers.com) stands for the company's main site.
+        ctx = [re.sub(r"^(?:https?://)?(?:ir|investors?|corporate)\.", "", re.sub(r"^https?://", "", h.lower())) for h in ctx if "sec.gov" not in h.lower()]
+        if ctx:
+            return max(set(ctx), key=ctx.count), f"{fm} filed {date}"
     return None, None
 
 
 def weekly_bars(ticker, years=5, end=dt.date(2026, 11, 28)):
     start = dt.date(end.year - years, end.month, end.day)
-    url = f"https://api.nasdaq.com/api/quote/{ticker}/historical?assetclass=stocks&fromdate={start}&todate={end}&limit=9999"
-    rows = json.loads(get(url, accept="application/json"))["data"]["tradesTable"]["rows"]
+    data = None
+    # Nasdaq answers some date ranges with "Error while calling vendor" (UI from 28 Nov 2021, for one): such a reply is
+    # dropped from the cache and the start moved a day later, up to three times.
+    for shift in range(4):
+        url = f"https://api.nasdaq.com/api/quote/{ticker}/historical?assetclass=stocks&fromdate={start + dt.timedelta(days=shift)}&todate={end}&limit=9999"
+        data = json.loads(get(url, accept="application/json")).get("data")
+        if data:
+            break
+        os.remove(os.path.join(CACHE, re.sub(r"[^A-Za-z0-9]+", "_", url)[-180:]))
+        time.sleep(1)
+    if not data:
+        raise RuntimeError(f"Nasdaq returned no price history for {ticker}")
+    rows = data["tradesTable"]["rows"]
     num = lambda s: float(str(s).replace("$", "").replace(",", ""))
     daily = sorted((dt.datetime.strptime(r["date"], "%m/%d/%Y").date(), num(r["open"]), num(r["high"]), num(r["low"]), num(r["close"]), num(r["volume"])) for r in rows)
     weeks = OrderedDict()
@@ -418,7 +436,8 @@ def build(wb, ticker, out_dir):
     val = next((dict(v) for k, v in secs.items() if k.startswith("Checks (v7): 1.")), {})
     roe = next((dict(v) for k, v in secs.items() if k.startswith("Checks (v7): 3.")), {})
     splits = next((dict(v) for k, v in secs.items() if k.startswith("Checks (v7): 5.")), {})
-    name = alloc.get("Company", ticker)
+    # A long note in brackets is for the workbook ("Alphabet Inc. (Class A GOOGL / Class C GOOG counted once)"); a short tag stays ("(TSMC)").
+    name = re.sub(r"\s*\([^)]*\s[^)]*\)\s*$", "", str(alloc.get("Company", ticker))).strip()
     site, site_src = website(ticker)
     bars, first, last = weekly_bars(ticker)
     logo = get(f"https://financialmodelingprep.com/image-stock/{ticker}.png", binary=True)
