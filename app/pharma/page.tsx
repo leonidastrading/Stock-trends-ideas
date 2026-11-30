@@ -3,7 +3,7 @@ import Ticker from "@/components/Ticker";
 import { hasDatabase } from "@/lib/db";
 import { panel } from "@/lib/market/panels";
 import { secTickerList } from "@/lib/sources/edgar";
-import { fetchFdaCalendar, fetchTrialReadouts, type FdaEvent, type TrialReadout } from "@/lib/sources/pharma";
+import { arrangeFdaEvents, outcomeKind, fetchFdaCalendar, fetchTrialReadouts, FINISHED_LOOKBACK_DAYS, type FdaEvent, type TrialReadout } from "@/lib/sources/pharma";
 import * as store from "@/lib/scout/store";
 import { daysBetween, fmtEtAgo, toEt } from "@/lib/time";
 import ResearchButton from "@/components/ResearchButton";
@@ -51,7 +51,8 @@ function PanelChip({ n }: { n: PanelNote | undefined }) {
   );
 }
 
-const decided = (e: FdaEvent) => !/^pending$/i.test(e.outcome.trim());
+/** Decided for good (approved, rejected, withdrawn); a moved date is still a pending decision, its note shown beside it. */
+const decided = (e: FdaEvent) => outcomeKind(e.outcome) === "decided";
 
 
 /** Biopharma catalysts: FDA decision dates and Phase 3 readouts, with the scout's cards on each stock. */
@@ -95,20 +96,22 @@ export default async function PharmaPage() {
   const panelOn = (sym: string | null) => (sym ? watch.notes[sym] : undefined);
   const cardsOn = (sym: string | null) => (sym ? briefs.filter((c) => c.primaryTicker === sym || c.tickers.includes(sym)) : []);
 
-  // Upcoming: an exact date from today on, or a month-only date from this month on; decided ones from the last week too.
-  const month = today.slice(0, 7);
-  const upcoming = (fda.data ?? [])
-    .filter((e) => (e.date ? e.date >= today || (decided(e) && daysBetween(e.date, today) <= 7) : (e.month ?? "") >= month))
-    .sort((a, b) => (a.date ?? `${a.month}-31`).localeCompare(b.date ?? `${b.month}-31`));
+  // Upcoming: still pending, from today on (or this month on, for a month or quarter); a moved date at its new date.
+  // Rows already decided or moved but still on the calendar are listed apart, so the upcoming count is real.
+  const { upcoming, settled } = arrangeFdaEvents(fda.data ?? [], today);
   const byMonth = new Map<string, FdaEvent[]>();
   for (const e of upcoming) { const m = (e.date ?? `${e.month}-01`).slice(0, 7); byMonth.set(m, [...(byMonth.get(m) ?? []), e]); }
   const withCards = upcoming.filter((e) => cardsOn(e.symbol).length).length;
-  const readouts = trials.data ?? [];
+  const allTrials = trials.data ?? [];
+  // Finishing in the next six months, and finished in the past nine with no results posted: results usually come
+  // weeks to months after primary completion, and that is when the stock moves (SLGL, 30 Nov 2026).
+  const readouts = allTrials.filter((t) => t.completion >= today);
+  const resultsDue = allTrials.filter((t) => t.completion < today && !t.hasResults).sort((a, b) => b.completion.localeCompare(a.completion));
 
   return (
     <>
       <h1>Pharma</h1>
-      <p className="small secondary">Upcoming biopharma catalysts: FDA decision dates (PDUFA goal dates, advisory committees, label expansions) and company Phase 3 trials finishing in the next six months, with the scout&apos;s cards on each stock. FDA decisions are binary events: big moves either way, and much of the outcome is often priced in by the date. &quot;Research it&quot; checks a catalyst into a card, tracked on paper like any other.</p>
+      <p className="small secondary">Upcoming biopharma catalysts: FDA decision dates (PDUFA goal dates, advisory committees, label expansions) and company Phase 3 trials finishing in the next six months or finished with results still due, with the scout&apos;s cards on each stock. FDA decisions are binary events: big moves either way, and much of the outcome is often priced in by the date. &quot;Research it&quot; checks a catalyst into a card, tracked on paper like any other.</p>
 
       <Petitions cardsOn={cardsOn} />
 
@@ -128,7 +131,7 @@ export default async function PharmaPage() {
                   <tr key={`${e.company}-${e.drug}-${i}`} className={cards.length ? "pharma-has-card" : ""}>
                     <td className="small" style={{ whiteSpace: "nowrap" }}>{e.date ? <><b>{fmtDay(e.date)}</b><div className="muted">{days === 0 ? "today" : days! > 0 ? `in ${days} days` : `${-days!} days ago`}</div></> : <><b>{e.when}</b><div className="muted">date not exact</div></>}</td>
                     <td>{e.symbol ? <Ticker symbol={e.symbol} /> : null} <span className="small">{e.company}</span>{e.otherSymbols.length ? <div className="small muted">{e.otherSymbols.join(", ")}</div> : null}</td>
-                    <td className="small"><b>{e.drug}</b> · {e.event}{e.status ? <> <span className="tag">{e.status}</span></> : null}{decided(e) ? <div className={/declin|reject|complete response|\bCRL\b|not approv/i.test(e.outcome) ? "neg" : /approv/i.test(e.outcome) ? "pos" : "warn"}>{e.outcome}</div> : null}{e.note ? <details><summary className="muted">review history</summary>{e.note}</details> : null}{e.detailUrl ? <> <a href={e.detailUrl} target="_blank" rel="noreferrer">details</a></> : null}{decided(e) ? null : <PanelChip n={panelOn(e.symbol)} />}</td>
+                    <td className="small"><b>{e.drug}</b> · {e.event}{e.status ? <> <span className="tag">{e.status}</span></> : null}{outcomeKind(e.outcome) !== "pending" ? <div className={/declin|reject|complete response|\bCRL\b|not approv/i.test(e.outcome) ? "neg" : /approv/i.test(e.outcome) ? "pos" : "warn"}>{e.outcome}</div> : null}{e.note ? <details><summary className="muted">review history</summary>{e.note}</details> : null}{e.detailUrl ? <> <a href={e.detailUrl} target="_blank" rel="noreferrer">details</a></> : null}{decided(e) ? null : <PanelChip n={panelOn(e.symbol)} />}</td>
                     <td className="small">{cards.length ? <CardChips cards={cards} /> : e.symbol && !decided(e) ? <ResearchButton from={{ label: "Pharma", url: e.detailUrl ?? "/pharma" }} symbol={e.symbol} term={`${e.symbol} FDA ${e.when}: ${e.drug}`.slice(0, 80)} observation={`Upcoming FDA catalyst: ${e.company} (${e.symbol}), ${e.drug}. ${e.event}. Expected ${e.when}${e.status ? `; ${e.status.trim()}` : ""}. Research whether there is a trade into or around this decision: what the market already prices (the stock's move, options-implied move), the approval odds from the data and the FDA's history in this indication, the size of the drug for this company, and what happens on approval versus a rejection or delay. ${(() => { const n = panelOn(e.symbol); const t = n ? panelNoteText(n) : null; return t ? `${t} ` : ""; })()}${BRIEF_RULES}`} /> : <span className="muted">—</span>}</td>
                   </tr>
                 );
@@ -137,6 +140,11 @@ export default async function PharmaPage() {
           </div>
         ))}
         {upcoming.length === 0 && <p className="small muted">No upcoming FDA dates on file{fda.error ? "" : " yet"}.</p>}
+        {settled.length > 0 && (
+          <details className="small"><summary>Already decided or moved, still on the calendar ({settled.length}): not counted as upcoming</summary>
+            <ul>{settled.map((e, i) => <li key={`${e.symbol}${e.drug}${i}`}><b>{e.symbol ?? e.company}</b> {e.drug} (was {e.when}): <span className={/declin|reject|complete response|\bCRL\b|not approv/i.test(e.outcome) ? "neg" : /approv/i.test(e.outcome) ? "pos" : "warn"}>{e.outcome}</span></li>)}</ul>
+          </details>
+        )}
       </section>
 
       <FdaLetters watch={letters} cardsOn={cardsOn} />
@@ -144,10 +152,27 @@ export default async function PharmaPage() {
       <PanelStudy state={study} />
 
       <section className="card section">
-        <details open={readouts.length <= 40}>
-          <summary><h2 style={{ display: "inline" }}>Phase 3 trials finishing soon</h2> <span className="small muted">{readouts.length} on US-listed companies</span></summary>
+        <details open={readouts.length + resultsDue.length <= 40}>
+          <summary><h2 style={{ display: "inline" }}>Phase 3 trials: results due and finishing soon</h2> <span className="small muted">{resultsDue.length} finished with no results posted, {readouts.length} finishing in six months, on US-listed companies</span></summary>
           <div className="history-note small"><b>What history says:</b> {HISTORY_TRIALS}</div>
           <p className="small muted">Company-sponsored Phase 3 trials whose primary completion (the last main measurement) falls in the next six months, from ClinicalTrials.gov, matched to US tickers by company name. Results usually come weeks to months after this date, and the date itself often slips.{trials.updatedAt ? ` Read ${fmtEtAgo(trials.updatedAt)}.` : ""}{trials.error && !trials.data ? <span className="warn"> {trials.error}</span> : null}</p>
+          <h3>Finished, results not posted yet ({resultsDue.length})</h3>
+          <p className="small muted">Primary completion in the past {Math.round(FINISHED_LOOKBACK_DAYS / 30)} months and no results on ClinicalTrials.gov. The company may already have announced top-line results in a press release (the registry is often months behind), so check the news before reading anything into it; these are the readouts most likely to land next. Newest first.</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>Primary completion</th><th>Company</th><th>Trial</th><th>Scout</th></tr></thead>
+            <tbody>{resultsDue.slice(0, 300).map((t) => {
+              const cards = cardsOn(t.symbol);
+              return (
+                <tr key={t.nct} className={cards.length ? "pharma-has-card" : ""}>
+                  <td className="small" style={{ whiteSpace: "nowrap" }}>{t.completion}<div className="muted">{daysBetween(t.completion, today)} days ago</div></td>
+                  <td><Ticker symbol={t.symbol} /> <span className="small">{t.sponsor}</span></td>
+                  <td className="small">{t.drugs.length ? <b>{t.drugs.join(", ")}</b> : null} {t.conditions.slice(0, 2).join(", ")} <span className="muted">· {t.phase}</span> · <a href={`https://clinicaltrials.gov/study/${t.nct}`} target="_blank" rel="noreferrer">{t.nct}</a></td>
+                  <td className="small">{cards.length ? <CardChips cards={cards} /> : <span className="muted">—</span>}</td>
+                </tr>
+              );
+            })}{resultsDue.length === 0 && <tr><td colSpan={4} className="small muted">None on file (the list fills on the next daily read).</td></tr>}</tbody>
+          </table></div>
+          <h3>Finishing in the next six months ({readouts.length})</h3>
           <div className="table-wrap"><table>
             <thead><tr><th>Primary completion</th><th>Company</th><th>Trial</th><th>Scout</th></tr></thead>
             <tbody>{readouts.slice(0, 300).map((t) => {

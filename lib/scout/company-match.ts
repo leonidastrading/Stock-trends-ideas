@@ -18,7 +18,7 @@
 const LEGAL = new Set(["inc", "incorporated", "corp", "corporation", "co", "company", "companies", "ltd", "limited", "plc", "llc", "lp", "llp", "sa", "nv", "ag", "se", "ab", "asa", "spa", "oyj", "as", "bv", "kk", "holdings", "holding", "group", "trust", "the", "and", "&", "of"]);
 
 /** Words that are company names and ordinary prose both: alone they prove nothing. */
-const GENERIC = new Set(`american america united national general first global international universal standard central western eastern northern southern pacific atlantic continental
+const GENERIC = new Set(`american america united states state kingdom republic federal department county city national general first global international universal standard central western eastern northern southern pacific atlantic continental
 resources energy capital financial partners industries technologies technology systems solutions services enterprises products brands sciences science networks network communications
 bank bancorp savings insurance realty properties property royalty minerals mining gold silver oil gas power electric water steel paper foods food beverage health healthcare medical
 pharma pharmaceuticals therapeutics biosciences biotech bio labs laboratories diagnostics devices
