@@ -1,0 +1,407 @@
+{
+ "tenk": {
+  "FTNT": {
+   "doc": "10-K for 2025, filed 25 Feb 2026",
+   "named": "Check Point, Cisco, CrowdStrike, F5, Hewlett Packard Enterprise, Huawei, Microsoft, Netskope, Palo Alto Networks, SonicWall, Sophos and Zscaler",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "IDXX": {
+   "doc": "10-K for 2025, filed 20 Feb 2026",
+   "named": "in North America Mars brands Antech Diagnostics and Heska; internationally Zoetis; also Fujifilm, Arkray, BioNote, Neogen, Thermo Fisher and others by product line",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "IBKR": {
+   "doc": "10-K for 2025, filed 27 Feb 2026",
+   "named": "no company by name (\"other companies that provide brokerage, prime brokerage, and financial advisor and introducing broker products and services\")",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "NVDA": {
+   "doc": "10-K for the year to 25 Jan 2026, filed 25 Feb 2026",
+   "named": "AMD, Huawei, Intel; cloud companies with in-house chips (Alibaba, Alphabet, Amazon, Baidu, Huawei, Microsoft); SoC makers incl. Ambarella, AMD, Broadcom, Intel, Qualcomm, Renesas, Samsung; networking incl. AMD, Arista, Broadcom, Cisco, HPE, Huawei, Lumentum, Marvell",
+   "verdict": "All three named (Broadcom as an SoC and networking rival).",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "UI": {
+   "doc": "10-K for the year to 30 Jun 2026, filed 21 Aug 2026",
+   "named": "enterprise WLAN and switching: Cisco, Fortinet, HPE (Aruba and Juniper), Ruckus (Belden); CPE and ISP: Cambium, MikroTik, Tarana, TP-Link; backhaul: Cambium, Ceragon, MikroTik, Trango; video: Axis, Hikvision, Hanwha Vision, Verkada",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "MANH": {
+   "doc": "10-K for 2025, filed 4 Feb 2026",
+   "named": "ERP vendors Oracle, SAP and Infor; supply-chain vendors Blue Yonder/Panasonic, E2Open, Infios (formerly Korber), SAS, IBM Sterling Commerce, Relex; POS vendors Aptos, Oracle, Jumpmind, Salesforce",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "MEDP": {
+   "doc": "10-K for 2025, filed 10 Feb 2026",
+   "named": "IQVIA, ICON, PPD (now Thermo Fisher) and Fortrea, plus specialty and regional CROs",
+   "verdict": "All three named; PPD (Thermo Fisher) is a fourth named rival.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "LRCX": {
+   "doc": "10-K for the year to 28 Jun 2026, filed 7 Aug 2026",
+   "named": "deposition: Applied Materials, plus ASM International and Wonik IPS in ALD/PECVD; etch: Applied Materials, Hitachi, Tokyo Electron; wet clean: Screen, Semes, Tokyo Electron",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "ASML": {
+   "doc": "20-F for 2025, filed 25 Feb 2026",
+   "named": "Canon and Nikon in DUV systems; \"new competitors with substantial financial resources\" not named",
+   "verdict": "Nikon and Canon named; SMEE not named.",
+   "hits": [
+    true,
+    true,
+    false
+   ]
+  },
+  "QCOM": {
+   "doc": "10-K for the year to 27 Sep 2026, filed 4 Nov 2026",
+   "named": "no company by name as a competitor (Samsung appears as a customer and foundry supplier)",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "CF": {
+   "doc": "10-K for 2025, filed 25 Feb 2026",
+   "named": "Nutrien, Koch Fertilizer, LSB Industries, CVR Partners and Yara (North America), plus imports from the Middle East, Trinidad, Africa and Russia",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "TPL": {
+   "doc": "10-K for 2025, filed 18 Feb 2026",
+   "named": "no company by name as a competitor (LandBridge appears only in a director's biography)",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "AMAT": {
+   "doc": "10-K for the year to 26 Oct 2025, filed 12 Dec 2025",
+   "named": "no company by name (\"small companies that compete in a single region ... to global, diversified companies\")",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "RACE": {
+   "doc": "20-F for 2025, filed 19 Feb 2026",
+   "named": "Lamborghini, McLaren, Aston Martin, Rolls-Royce and Bentley; Porsche, Mercedes-Benz and Land Rover in some segments",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "CTAS": {
+   "doc": "10-K for the year to 31 May 2026, filed 29 Jul 2026",
+   "named": "no rival by name in its competition text; UniFirst appears as the company Cintas agreed on 10 Mar 2026 to buy",
+   "verdict": "Names no competitors; UniFirst is named only as the merger partner.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "MSFT": {
+   "doc": "10-K for the year to 30 Jun 2026, filed 29 Jul 2026",
+   "named": "no company by name (\"AI products from hyperscalers\", \"endpoint security solution providers\" etc.)",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "DECK": {
+   "doc": "10-K for the year to 31 Mar 2026, filed 22 May 2026",
+   "named": "no company by name (\"fashion, casual, lifestyle, and athletic footwear companies\")",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "QLYS": {
+   "doc": "10-K for 2025, filed 20 Feb 2026",
+   "named": "CrowdStrike, Palo Alto Networks, Rapid7 and Tenable; private Invicti, Tanium and Wiz (being bought by Google)",
+   "verdict": "All three named; Palo Alto Networks is a fourth named rival.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "FAST": {
+   "doc": "10-K for 2025, filed 5 Feb 2026",
+   "named": "no company by name (\"large national distributors ... and smaller regional or local distributors\")",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "MLI": {
+   "doc": "10-K for 2025, filed 25 Feb 2026",
+   "named": "copper tube: Cerro Flow Products, Cambridge-Lee (IUSA), Wieland; fittings: NIBCO and others",
+   "verdict": "All three named (checked in v5 and again now).",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "TSM": {
+   "doc": "20-F for 2025, filed 16 Apr 2026",
+   "named": "no company by name (\"other foundry service providers, as well as a number of integrated device manufacturers\")",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "GOOGL": {
+   "doc": "10-K for 2025, filed 5 Feb 2026",
+   "named": "no company by name (general purpose search engines, e-commerce providers, online advertising platforms, cloud providers, etc.)",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  },
+  "ANET": {
+   "doc": "10-K for 2025, filed 17 Feb 2026",
+   "named": "Cisco (\"historically dominated\" the market), Dell/EMC, Extreme Networks, Hewlett Packard Enterprise, Huawei, Juniper, Nvidia and white-box vendors",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "MPWR": {
+   "doc": "10-K for 2025, filed 27 Feb 2026",
+   "named": "Analog Devices, Infineon, NXP, onsemi, Power Integrations, Renesas, ROHM, Semtech, STMicroelectronics and Texas Instruments",
+   "verdict": "All three named.",
+   "hits": [
+    true,
+    true,
+    true
+   ]
+  },
+  "PG": {
+   "doc": "10-K for the year to 30 Jun 2026, filed 4 Aug 2026",
+   "named": "no company by name (\"well-known global competitors\" and retailers' private labels)",
+   "verdict": "Names no competitors; the three here stay my selection.",
+   "hits": [
+    false,
+    false,
+    false
+   ]
+  }
+ },
+ "missing_us": {
+  "IQV": {
+   "growth": 0.0885,
+   "margin": 0.1282,
+   "roe": 0.2175,
+   "fpe": 20.38,
+   "basis": "SEC XBRL, trailing four quarters to 30 Sep 2026 (FY2025 + 9 months 2026 - 9 months 2025): revenue $17.31B vs $15.90B; operating income $2.22B; net income $1.39B over average equity of $6.66B and $6.16B. Forward P/E: $257.60 close on 17 Nov 2026 (Nasdaq) over FY2027 consensus EPS $12.64 (8 estimates, Nasdaq/Zacks, read 30 Nov 2026; adjusted EPS)."
+  },
+  "UL": {
+   "growth": -0.0377,
+   "margin": 0.1789,
+   "roe": 0.32,
+   "fpe": 17.65,
+   "basis": "SEC XBRL from the 20-F for 2025 (IFRS, euros): turnover EUR 50.50B vs EUR 52.48B restated for the ice-cream demerger; operating profit EUR 9.04B; profit from continuing operations to shareholders EUR 5.68B over average equity of EUR 15.53B and EUR 19.99B (equity fell with the demerger, which flatters this figure). Fiscal-year basis, not trailing. Forward P/E: $65.31 ADR close on 17 Nov 2026 (Nasdaq) over FY2027 consensus EPS $3.70 per ADR (7 estimates, Nasdaq/Zacks, read 30 Nov 2026)."
+  },
+  "VNOM": {
+   "growth": 0.9209,
+   "margin": 0.3616,
+   "roe": 0.0567,
+   "fpe": 16.94,
+   "basis": "SEC XBRL, trailing four quarters to 30 Sep 2026: revenue $2.28B vs $1.19B (the Sitio Royalties acquisition roughly doubled it); operating income $0.83B; net income to Viper $0.28B over average equity of $5.12B and $4.62B. Forward P/E: $40.99 close on 17 Nov 2026 (Nasdaq) over FY2027 consensus EPS $2.42 (10 estimates, Nasdaq/Zacks, read 30 Nov 2026)."
+  }
+ },
+ "segments": {
+  "FTNT|CSCO": {
+   "text": "Security products: revenue $8.23B in the year to 25 Jul 2026, up 1.7%; Cisco does not report a security profit (10-K filed 2 Sep 2026).",
+   "g": 0.0171,
+   "m": null
+  },
+  "IDXX|ZTS": {
+   "text": "Animal health diagnostics: revenue $0.43B in 2025, up 12.4%, 4.6% of Zoetis's $9.47B; no profit reported for it (10-K filed 12 Feb 2026).",
+   "g": 0.1244,
+   "m": null
+  },
+  "NVDA|INTC": {
+   "text": "Data Center and AI (DCAI) segment: revenue $16.92B in 2025, up 4.9%; operating income $3.42B, a 20.2% margin (10-K filed 23 Jan 2026).",
+   "g": 0.0492,
+   "m": 0.2023
+  },
+  "UI|CSCO": {
+   "text": "Networking products (switching, routing, wireless, servers): revenue $34.67B in the year to 25 Jul 2026, up 22.5%; Meraki and small-business lines are not reported separately (10-K filed 2 Sep 2026).",
+   "g": 0.2248,
+   "m": null
+  },
+  "UI|HPE": {
+   "text": "Networking segment (Aruba and, from July 2025, Juniper): revenue $6.85B in the year to 31 Oct 2025, up 51.1% mostly from Juniper; operating earnings $1.60B, a 23.3% margin (10-K filed 18 Dec 2025).",
+   "g": 0.511,
+   "m": 0.233
+  },
+  "MEDP|IQV": {
+   "text": "Research & Development Solutions (clinical trials): revenue $8.90B in 2025, up 4.3%; segment profit $1.87B, a 21.1% margin (10-K filed 17 Feb 2026).",
+   "g": 0.0433,
+   "m": 0.2105
+  },
+  "LRCX|AMAT": {
+   "text": "Semiconductor Systems (chip-making tools): revenue $20.80B in the year to 26 Oct 2025, up 4.5%; operating income $7.38B, a 35.5% margin (10-K filed 12 Dec 2025).",
+   "g": 0.0446,
+   "m": 0.355
+  },
+  "CF|NTR": {
+   "text": "Nitrogen segment: total sales $4.74B in 2025, up 14.6%; earnings before finance costs and taxes $1.53B, 32.3% of sales; adjusted EBITDA $2.15B (40-F filed 27 Feb 2026).",
+   "g": 0.1463,
+   "m": 0.3231
+  },
+  "TSM|INTC": {
+   "text": "Intel Foundry segment: revenue $17.83B in 2025, up 2.9%, almost all from Intel's own products ($17.68B of inter-segment sales eliminated); operating loss $10.32B (10-K filed 23 Jan 2026).",
+   "g": 0.0294,
+   "m": -0.5788
+  },
+  "MSFT|AMZN": {
+   "text": "AWS: revenue $128.7B in 2025, up 19.7%; operating income $45.6B, a 35.4% margin (10-K filed 6 Feb 2026).",
+   "g": 0.1968,
+   "m": 0.3543
+  },
+  "MSFT|GOOGL": {
+   "text": "Google Cloud: revenue $58.7B in 2025, up 35.8%; operating income $13.9B, a 23.7% margin (10-K filed 5 Feb 2026).",
+   "g": 0.358,
+   "m": 0.2369
+  },
+  "GOOGL|META": {
+   "text": "Advertising: revenue $196.2B in 2025, up 22.1% (about 98% of Meta's revenue), so the company figures are close to like for like (10-K filed 29 Jan 2026).",
+   "g": 0.2213,
+   "m": null
+  },
+  "GOOGL|MSFT": {
+   "text": "Intelligent Cloud segment (Azure and server products): revenue $137.8B in the year to 30 Jun 2026, up 29.7%; operating income $57.0B, a 41.3% margin (10-K filed 29 Jul 2026).",
+   "g": 0.2967,
+   "m": 0.4135
+  },
+  "GOOGL|AMZN": {
+   "text": "AWS: revenue $128.7B in 2025, up 19.7%; operating income $45.6B, a 35.4% margin. Amazon's advertising revenue is not split out in this table (10-K filed 6 Feb 2026).",
+   "g": 0.1968,
+   "m": 0.3543
+  },
+  "ANET|CSCO": {
+   "text": "Networking products (switching, routing, wireless, servers): revenue $34.67B in the year to 25 Jul 2026, up 22.5%, driven by AI infrastructure; no profit by product category (10-K filed 2 Sep 2026).",
+   "g": 0.2248,
+   "m": null
+  },
+  "ANET|NVDA": {
+   "text": "Networking revenue: $31.38B in the year to 25 Jan 2026, up 141.5% (NVLink, Ethernet and InfiniBand); no separate profit (10-K filed 25 Feb 2026).",
+   "g": 1.4154,
+   "m": null
+  },
+  "ANET|HPE": {
+   "text": "Networking segment (Aruba and, from July 2025, Juniper): revenue $6.85B in the year to 31 Oct 2025, up 51.1% mostly from Juniper; operating earnings $1.60B, a 23.3% margin (10-K filed 18 Dec 2025).",
+   "g": 0.511,
+   "m": 0.233
+  },
+  "MPWR|TXN": {
+   "text": "Analog segment (power and signal chain): revenue $14.01B in 2025, up 15.2%; operating profit $5.41B, a 38.6% margin (10-K filed 6 Feb 2026).",
+   "g": 0.1517,
+   "m": 0.3864
+  },
+  "QCOM|AVGO": {
+   "text": "Broadcom does not report its wireless or RF chips separately; no segment figure.",
+   "g": null,
+   "m": null
+  },
+  "MANH|ORCL": {
+   "text": "Oracle does not report supply-chain software separately; no segment figure.",
+   "g": null,
+   "m": null
+  },
+  "MSFT|CRM": {
+   "text": "Salesforce is the whole company; it is the Dynamics 365 business of Microsoft that is the small part.",
+   "g": null,
+   "m": null
+  },
+  "QLYS|CRWD": {
+   "text": "CrowdStrike does not report its exposure-management module separately; no segment figure.",
+   "g": null,
+   "m": null
+  }
+ },
+ "ctas_unf": "Cintas agreed on 10 Mar 2026 to buy UniFirst ($155.00 cash plus 0.7720 Cintas shares per UniFirst share). UniFirst announced on 12 Jun 2026 that its shareholders had approved the deal. The FTC issued a second request on 11 Jun 2026; both companies certified substantial compliance on 2 Oct 2026 and agreed with the FTC not to close before 11 Dec 2026 unless it ends its review sooner. Canada's Competition Bureau also sent a supplementary request. Cintas still expected to close before the end of 2026 (8-K, 6 Oct 2026).",
+ "segments_by_name": {
+  "MPWR|infineon": {
+   "text": "Power & Sensor Systems segment: revenue EUR 5.67B in the year to 30 Sep 2026, up 32.1%; segment result EUR 1.37B, a 24.2% margin (Infineon FY2026 results). Under its new structure the comparable Power Systems segment had revenue of EUR 5.43B and a result of EUR 1.28B.",
+   "g": 0.3213703099510603,
+   "m": 0.24232804232804234
+  },
+  "TSM|samsung": {
+   "text": "Samsung does not report foundry revenue or profit separately; its whole chip (DS) division had revenue of KRW 147.1 trillion and operating profit of KRW 106.5 trillion in Q3 2026 (earnings deck, before external review), mostly memory. No foundry figure.",
+   "g": null,
+   "m": null
+  },
+  "QCOM|samsung": {
+   "text": "Samsung does not report its System LSI (Exynos) business separately; no segment figure. Whole chip (DS) division: Q3 2026 revenue KRW 147.1 trillion, operating profit KRW 106.5 trillion, mostly memory.",
+   "g": null,
+   "m": null
+  }
+ }
+}

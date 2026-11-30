@@ -1,0 +1,188 @@
+[
+  {
+    "ticker": "IDXX",
+    "finding_type": "share figure",
+    "finding": "Kalorama Information (The World Market for Veterinary Diagnostics, 7th Edition) describes IDEXX as the clear-cut leader in global veterinary diagnostics with 'almost half the market share', ahead of Mars Petcare (Antech/Heska/Synlab Vet) and Zoetis. No exact percentage is given, and no figures are given for the competitors.",
+    "period": "Global veterinary diagnostics market, 2023 (report published around early 2024)",
+    "sources": [
+      {
+        "url": "https://www.scienceandmedicinegroup.com/resource/veterinary-diagnostics-leaders/",
+        "publisher": "Science and Medicine Group (parent of Kalorama Information)",
+        "research_firm": "Kalorama Information",
+        "published": "2024-02-01",
+        "quote": "As mentioned, the clear-cut leader in veterinary diagnostics is IDEXX Laboratories, which accounts for almost half the market share."
+      }
+    ],
+    "notes": "This is a 'nearly half' statement, not a precise number. The page also says IDEXX 'has distanced itself from its nearest competitors, mainly Mars Petcare and Zoetis, surging forward in the all-important in-clinic analyzer market'. Fujifilm is not mentioned. Other figures found (45-50% global, 60-65% North American in-clinic, about 35% of the reference lab market) came only from blogs and aggregators with no named primary source, so they were not used. The publisher is Kalorama's parent company, so this is the research firm's own summary."
+  },
+  {
+    "ticker": "MANH",
+    "finding_type": "ranking",
+    "finding": "Manhattan's FY2025 10-K says it is 'a market leader' in supply chain management and omnichannel software as defined by ARC Advisory Group and Gartner. No IDC, ARC or Gartner revenue-share number for WMS was found. Separately, CEO Eddie Capel said at the 2024 Baird conference that Manhattan has about 20% of the WMS market and 2% of supply chain management overall. That is management's own figure with no named research firm behind it.",
+    "period": "Ranking as of FY2025 (10-K filed Feb 2026); CEO share claim made in 2024",
+    "sources": [
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/1056696/000119312526037138/manh-20251231.htm",
+        "publisher": "Manhattan Associates Form 10-K FY2025 (SEC EDGAR)",
+        "research_firm": "ARC Advisory Group and Gartner (cited by company; no numbers)",
+        "published": "2026-02-04",
+        "quote": "We are a market leader in the supply chain management and omnichannel software solutions market as defined by industry analysts such as ARC Advisory Group and Gartner."
+      },
+      {
+        "url": "https://www.techinvestments.io/p/manhattan-associates-problems-and",
+        "publisher": "Tech Fund (Substack), quoting the CEO at the 2024 Baird conference",
+        "research_firm": "None (company management statement)",
+        "published": "2025-02-25",
+        "quote": "We have a 20% market share in warehouse management systems and a 2% market share in supply chain management overall, so there is plenty of runway in front of us."
+      }
+    ],
+    "notes": "The 20% figure fails the named-third-party test: it is the CEO's claim, reported second-hand. The ARC pages on arcweb.com returned HTTP 403, and Gartner's 'Market Share Analysis: Supply Chain Management Software, Worldwide, 2024' (published 30 June 2025) is paywalled. A search snippet credited Apps Run The World with about 7.2% of total SCM software for Manhattan in 2024 (SAP 11.1%, Blue Yonder 8.2%), but the page returned 403 and could not be opened, so that figure was not used. MarketsandMarkets and 6sense/Datanyze estimates were skipped as non-credible or web-traffic based. A Gartner Magic Quadrant 'Leader' placement is not a share."
+  },
+  {
+    "ticker": "CF",
+    "finding_type": "share figure",
+    "finding": "A University of Illinois farmdoc daily analysis, citing USGS data, says CF Industries controls 39% of US ammonia production capacity, followed by Nutrien at 16%. The top four producers hold about 70%. CF's own FY2025 10-K puts its 8 plants at about 40% of North American ammonia capacity, 41% of granular urea, 44% of UAN and 19% of AN.",
+    "period": "US ammonia capacity, 2023 (farmdoc); North American capacity as of 31 Dec 2025 (CF 10-K)",
+    "sources": [
+      {
+        "url": "https://farmdocdaily.illinois.edu/2026/05/consolidation-trends-in-the-us-nitrogen-fertilizer-industry.html",
+        "publisher": "farmdoc daily, Department of Agricultural and Consumer Economics, University of Illinois (Monaco, Paulson, Schnitkey, Zulauf)",
+        "research_firm": "University of Illinois farmdoc (citing USGS)",
+        "published": "2026-05-26",
+        "quote": "CF Industries Inc. is the clear leader, controlling 39% of current US domestic production capacity. They were followed by Nutrien Ltd., which owned 16% (see Figure 2)."
+      },
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/1324404/000132440426000007/cf-20251231.htm",
+        "publisher": "CF Industries Form 10-K FY2025 (SEC EDGAR)",
+        "research_firm": "None named (company disclosure)",
+        "published": "2026-02-25",
+        "quote": "As of December 31, 2025, the combined production capacity of these eight facilities represented approximately 40%, 41%, 44% and 19% of North American ammonia, granular urea, UAN and AN production capacity, respectively."
+      }
+    ],
+    "notes": "Both figures measure capacity, not sales or volume. farmdoc also says the top-4 share rose from 50% to 70% between 2000 and 2023, and gives an HHI of 0.201. Koch's share appears only in farmdoc's Figure 2, an image I could not read, so no Koch figure is given. Yara has little US capacity and is not quantified. No global share figure was found."
+  },
+  {
+    "ticker": "CTAS",
+    "finding_type": "share figure",
+    "finding": "MarketBeat puts Cintas at an estimated 27% to 43% of the uniform rental market and UniFirst at 12% to 14%, so a combination would control 'nearly half'. No source or method is given for these numbers. No FTC complaint with share figures was found. As of 28 Oct 2026, reports said FTC staff had raised concerns about the combined share but the Commission had not voted, and the parties had agreed not to close before 11 Dec 2026.",
+    "period": "Undated estimate in an article dated 11 Mar 2026",
+    "sources": [
+      {
+        "url": "https://finance.yahoo.com/news/building-juggernaut-cintas-unifirst-merger-111400032.html",
+        "publisher": "MarketBeat (Jeffrey Neal Johnson), syndicated on Yahoo Finance",
+        "research_firm": "MarketBeat estimate (no underlying source cited)",
+        "published": "2026-03-11 (as dated on Yahoo; the text refers to the earlier $275/share bid, so it may be a republished Jan 2025 piece)",
+        "quote": "Cintas currently holds an estimated market share of between 27% and 43%, while UniFirst commands a solid 12% to 14%. A combined entity would control nearly half of the entire market."
+      },
+      {
+        "url": "https://members.asicentral.com/news/industry-news/october-2026/ftc-sources-say-regulator-will-sue-to-block-cintas-unifirst-deal/",
+        "publisher": "ASI Central (Counselor)",
+        "research_firm": "None (reports Semafor on the FTC)",
+        "published": "2026-10-28",
+        "quote": "The Federal Trade Commission has not yet voted on the matter, but staff have privately expressed concerns about the combined company's market share."
+      }
+    ],
+    "notes": "The figure is weak: a wide, unsourced range from a financial-news site. ftc.gov returned HTTP 403 to direct fetches. A site-restricted web search of ftc.gov found only old early-termination notices and no Cintas-UniFirst complaint. The Cintas/UniFirst merger proxy (424B3 on EDGAR) was searched and has no market-share figures. A UniFirst investor deck cites Baird estimates (Cintas 39% of garment rental; Aramark/Vestis 14%; UniFirst 12%), but they date from Sept 2021 and the PDF returned 403, so they were not used. A blog (469franklin) cites Matt Stoller's BIG newsletter, which quotes one industry consultant estimating post-merger Cintas at 45-55% and Vestis at 15-20%. That was not used because the original could not be found. No Alsco figure was found."
+  },
+  {
+    "ticker": "DECK",
+    "finding_type": "share figure",
+    "finding": "Circana data presented at The Running Event in Dec 2025 shows Brooks and HOKA tied for the lead in US adult running footwear at about 23% each, across all channels excluding brands' direct-to-consumer sales. Brooks was slightly ahead. Separately, Deckers cited Circana data showing HOKA gained 2 share points in US road running over the 12 months to 25 Sep 2025. Amazon (a retailer) ranks No. 2 in running at about 11% of sales.",
+    "period": "12 months through September 2025 (US)",
+    "sources": [
+      {
+        "url": "https://sgbonline.com/the-tre-sessions-run-specialty-growth-trailing-broader-market/",
+        "publisher": "SGB Media / SGB Executive (Thomas J. Ryan)",
+        "research_firm": "Circana (Beth Goldstein)",
+        "published": "2025-12-03",
+        "quote": "Among adult running footwear brands sold across all channels, excluding DTC brands, Brooks and Hoka were neck-and-neck in leading share, at around 23 percent each, according to Circana data."
+      },
+      {
+        "url": "https://sgbonline.com/exec-hoka-outpaces-overall-deckers-trends-in-q2-execs-see-h2-trends-moderating/",
+        "publisher": "SGB Media / SGB Executive",
+        "research_firm": "Circana (cited by Deckers CEO Stefano Caroti)",
+        "published": "2025-10-24",
+        "quote": "Caroti cited Circana data showing that Hoka gained 2 points of market share in the overall U.S. road running category over the past rolling 12 months ended September 25"
+      }
+    ],
+    "notes": "This covers HOKA only. No UGG share was found. No Circana share figure was found for On, Nike or Birkenstock. Circana's top 10 by dollar sales (Brooks and HOKA, then Asics, New Balance, Skechers, Saucony, Altra, Under Armour) excludes DTC-only brands. In run specialty (Karnan Associates data), Brooks was No. 1 and HOKA close behind. In Jan 2026, Deckers said HOKA's US share in road running above $140 'increased significantly' (Circana, three months to December) but gave no number."
+  },
+  {
+    "ticker": "FAST",
+    "finding_type": "ranking",
+    "finding": "In Modern Distribution Management's 2026 Top Distributors lists (based on 2025 revenue), Fastenal ranks No. 1 in Fasteners, No. 2 in Safety, No. 4 in Industrial Supplies and No. 5 in Industrial MRO. No percentage market share was found. Fastenal's own 10-K says the North American industrial supplies market is over $140 billion and 'no company has a significant portion of this market.'",
+    "period": "MDM 2026 lists (2025 revenue); 10-K FY2025",
+    "sources": [
+      {
+        "url": "https://www.anglera.com/blog/fastenal-distributor-playbook",
+        "publisher": "Anglera blog (Amay Aggarwal), citing MDM",
+        "research_firm": "Modern Distribution Management (MDM)",
+        "published": "2026-05-18 (updated 2026-11-04)",
+        "quote": "Fastenal sits at #1 in Fasteners, #2 in Safety, #4 in Industrial Supplies and #5 in Industrial MRO on the 2026 MDM Top Distributors lists, the annual ranking from Modern Distribution Management that sizes up North America's largest distributors across 20 verticals."
+      },
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/815556/000081555626000009/fast-20251231.htm",
+        "publisher": "Fastenal Form 10-K FY2025 (SEC EDGAR)",
+        "research_firm": "None (company estimate)",
+        "published": "2026-02-05",
+        "quote": "We estimate the North American marketplace for industrial supplies is in excess of $140 billion per year (and we have expanded beyond North America) and no company has a significant portion of this market."
+      }
+    ],
+    "notes": "The MDM ranking is second-hand: mdm.com returned HTTP 403, so the MDM pages themselves could not be opened. Industrial Distribution's 2026 Big 50 (inddist.com, also 403) reportedly lists Fastenal at No. 4 overall, with Grainger No. 1 ($17.9B) and Motion No. 2. That comes from search snippets only and was not used. No ranks were confirmed for MSC or Würth."
+  },
+  {
+    "ticker": "MLI",
+    "finding_type": "share figure",
+    "finding": "Global Market Insights estimates Mueller Industries held 4% of global copper tube revenue in 2025. Zhejiang Hailiang led with 13% and Golden Dragon had 7%, and the top 5 held about 31%. GMI names Cerro Flow Products and Cambridge-Lee as important in North America but gives them no shares. No US-only copper tube or fittings share was found.",
+    "period": "Global copper tube market, 2025",
+    "sources": [
+      {
+        "url": "https://www.gminsights.com/industry-analysis/copper-tube-market",
+        "publisher": "Global Market Insights (report GMI7002)",
+        "research_firm": "Global Market Insights",
+        "published": "October 2026",
+        "quote": "Mueller Industries Inc held 4% of global market revenue in 2025, while its Tube & Fittings business generated USD 2.06 billion in fiscal 2024"
+      }
+    ],
+    "notes": "This is a global figure dominated by Asian HVAC tube makers, so it understates Mueller's US position. Searches for a US share (trade press, ITC/Commerce cases, Copper Development Association) found nothing usable. A stock site's '40%+ of North American capacity' and a supply-map site's '55-60%' have no named source and were not used. IBISWorld's 5.7% covers the much broader Copper Rolling, Drawing & Extruding industry and could not be verified. MarketsandMarkets North America pages returned 403. Mueller's 10-K calls it 'a leading manufacturer' and gives no share. No NIBCO figure was found."
+  },
+  {
+    "ticker": "MPWR",
+    "finding_type": "share figure",
+    "finding": "KeyBanc Capital Markets (analyst John Vinh) estimates MPS secured about 50% share of Nvidia's Blackwell Ultra B300 HGX power platform. Supply constraints limited the other supplier, Alpha and Omega Semiconductor. This covers one AI-server socket, not total power-management-IC share. No Omdia, Yole, TechInsights or Gartner share or rank for MPS in power ICs was found.",
+    "period": "Nvidia B300 HGX platform, 2025 (KeyBanc note of 30 Sep 2025)",
+    "sources": [
+      {
+        "url": "https://finviz.com/news/188359/keybanc-capital-markets-lifts-monolithic-power-systems-inc-mpwr-price-target-buoyed-by-growing-business",
+        "publisher": "Insider Monkey (Abdul Rahman), syndicated on Finviz",
+        "research_firm": "KeyBanc Capital Markets",
+        "published": "2025-10-09",
+        "quote": "Revenue growth is driven by Monolithic Power's significant market share gains in Nvidia's Blackwell Ultra B300 HGX AI chips. The company has secured a 50% share of the B300 HGX platform due to supply constraints limiting competitors' activities."
+      }
+    ],
+    "notes": "This is a sell-side estimate for a narrow socket. Search snippets say KeyBanc later (23 Oct 2025) projected about 70% share across Nvidia's Vera Rubin platforms, but the Investing.com pages returned 403, so that projection was not used. Infineon's Nov 2025 deck (Omdia data) gives shares for power discretes and modules (Infineon 17.4%) but not power ICs, and MPS is not listed. No figures were found for TI or ADI in power-management ICs. Earlier (late 2024) reports from Edgewater and KeyBanc said MPS lost share on Blackwell B200."
+  },
+  {
+    "ticker": "QLYS",
+    "finding_type": "share figure",
+    "finding": "Frost & Sullivan's Vulnerability Management Market, Global, 2024-2029 puts Qualys at 19.4% of global vulnerability management revenue in 2024. That is third, behind Tenable at 33.5% and Rapid7 at 21.5%, and the three together hold about 74%. IDC's 2024 market-share report also ranks Tenable No. 1 in device vulnerability and exposure management, but Tenable's release gives no percentages for Qualys or others.",
+    "period": "Calendar 2024, global",
+    "sources": [
+      {
+        "url": "https://store.frost.com/vulnerability-management-market-global-2024-2029.html",
+        "publisher": "Frost & Sullivan (report store page, SKU AE_2025_33961)",
+        "research_firm": "Frost & Sullivan",
+        "published": "2025-10-16",
+        "quote": "Top Market Share Holders: Tenable (33.5%), Rapid7 (21.5%), and Qualys (19.4%) collectively account for ~74% of global market revenue in 2024"
+      },
+      {
+        "url": "https://www.tenable.com/press-releases/tenable-ranks-1-in-device-vulnerability-and-exposure-management",
+        "publisher": "Tenable press release",
+        "research_firm": "IDC (Worldwide Device Vulnerability and Exposure Management Market Shares, 2024, doc #US53330526, Aug 2025)",
+        "published": "2025-09-16",
+        "quote": "Tenable® (NASDAQ: TENB), the exposure management company, today announced that it has been ranked first for 2024 worldwide market share in the IDC Worldwide Device Vulnerability and Exposure Management Market Shares (doc #US53330526, August 2025) report."
+      }
+    ],
+    "notes": "Frost puts Rapid7 ahead of Qualys. Older IDC-based data had Qualys second. A blog cites IDC shares of Tenable 26.6%, Qualys 17.3% and Rapid7 12.5%, but no primary source could be opened, so those were not used. No CrowdStrike share was found. The Frost quote uses '~74%' verbatim. In plain English that is about 74%."
+  }
+]

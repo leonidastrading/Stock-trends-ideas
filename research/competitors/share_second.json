@@ -1,0 +1,485 @@
+[
+ {
+  "ticker": "FTNT",
+  "claim_checked": "Palo Alto first in network security by revenue (Omdia, 28.4% of 2024), Fortinet second, Cisco third",
+  "verdict": "partly agrees",
+  "second_source_finding": "IDC's security-appliance tracker for Q4 2024 puts Fortinet and Palo Alto Networks in a tie for first (Fortinet 18.95%, $959.19M; Palo Alto 18.71%, $947.29M), with Cisco third at 11.44% and Check Point fourth at 7.52%. Same top three as Omdia, but IDC does not put Palo Alto clearly ahead of Fortinet, and its market (hardware appliances plus renewals, one quarter) is narrower than Omdia's full-year network security market.",
+  "period": "Q4 2024 (one quarter)",
+  "sources": [
+   {
+    "url": "https://www.idc.com/?p=104355",
+    "publisher": "IDC (press release)",
+    "research_firm": "IDC, Worldwide Quarterly Security Appliance Tracker",
+    "published": "6 Mar 2025",
+    "quote": "T1. Fortinet $959.19 18.95% ... T1. Palo Alto Networks $947.29 18.71% ... 3. Cisco $579.17 11.44% ... 4. Check Point $380.42 7.52%"
+   }
+  ],
+  "notes": "Different scope from Omdia: IDC measures security appliances (new hardware revenue plus renewals/firmware), so software and SASE sales, where Palo Alto is strong, are not counted. 'T1' is IDC's notation for a statistical tie. No 2025 or 2026 IDC appliance release was found."
+ },
+ {
+  "ticker": "UI",
+  "claim_checked": "Ubiquiti third in enterprise WLAN (IDC, Q2 2026: 12.8%) and gaining share",
+  "verdict": "partly agrees",
+  "second_source_finding": "Dell'Oro's full-year 2025 WLAN release says Ubiquiti 'has increased its rank in the list of WLAN market share leaders', and its 1Q 2026 release names Cisco, Ubiquiti and Huawei as the leaders in Wi-Fi 7. That agrees that Ubiquiti is gaining, but Dell'Oro's public releases give no percentage and do not say Ubiquiti is third overall.",
+  "period": "Full year 2025 and Q1 2026",
+  "sources": [
+   {
+    "url": "https://newswire.telecomramblings.com/?p=144637",
+    "publisher": "Telecom Ramblings newswire (Dell'Oro release)",
+    "research_firm": "Dell'Oro Group, Wireless LAN quarterly report (4Q 2025)",
+    "published": "13 Mar 2026",
+    "quote": "Ubiquiti has increased its rank in the list of WLAN market share leaders."
+   },
+   {
+    "url": "https://www.tmcnet.com/usubmit/2026/06/04/10394437.htm",
+    "publisher": "TMCnet (PR Newswire release)",
+    "research_firm": "Dell'Oro Group, Wireless LAN quarterly report (1Q 2026)",
+    "published": "4 Jun 2026",
+    "quote": "\"Cisco, Ubiquiti and Huawei are leading the Wi-Fi 7 market.\""
+   }
+  ],
+  "notes": "Dell'Oro's own site returned 'too many requests', so its releases were read on reposts. Its Q2 2026 release (10 Sep 2026, read via SDxCentral, 16 Sep 2026) gives only market totals (more than 10 million access points, Wi-Fi 7 about half), no vendor ranks. IDC is the only firm found with Ubiquiti's percentage."
+ },
+ {
+  "ticker": "LRCX",
+  "claim_checked": "Lam gained wafer-fab-equipment share in 2025 (The Information Network: 9.1% in 2024 to 11.2% in 2025)",
+  "verdict": "agrees",
+  "second_source_finding": "Lam itself said its ship share of wafer fab equipment grew by well over one percentage point in 2025, and that its share of its served market reached the mid-thirties percent. Its calendar-2025 revenue was $20.6B, up 27%, on a market it put at close to $110B. The direction and rough size of the gain match The Information Network's 2.1-point rise; Lam does not give the level of its share of all equipment.",
+  "period": "Calendar 2025",
+  "sources": [
+   {
+    "url": "https://www.fool.com/earnings/call-transcripts/2026/01/28/lam-research-lrcx-q2-2026-earnings-call-transcript",
+    "publisher": "The Motley Fool (earnings-call transcript)",
+    "research_firm": "None (Lam Research's own figures, Q2 FY2026 earnings call)",
+    "published": "28 Jan 2026",
+    "quote": "Our ship share of WFE grew by well over one percentage point, year on year. ... In calendar year 2025, revenue was a record coming in at $20.6 billion, which is up 27% year over year."
+   }
+  ],
+  "notes": "Company's own measure, not a research firm's, so it is independent data but not independent of Lam. No research firm other than The Information Network was found publishing Lam's 2025 share in a free source; TechInsights (17 Jul 2026) gives rankings only, and Gartner's 2025 vendor table is paywalled (gartner.com returned 403)."
+ },
+ {
+  "ticker": "ASML",
+  "claim_checked": "ASML about 94% of lithography equipment in 2024, Canon and Nikon the rest (TrendForce)",
+  "verdict": "agrees",
+  "second_source_finding": "A 36Kr article using Morgan Stanley data puts ASML at 94.1% of the $24.4B lithography equipment market in 2024 by shipment value, with Canon 3.4% and Nikon 2.5%; by units ASML is above 60% and Canon 32.7%. Global Market Insights (Oct 2026) puts ASML at over 88.1% of a wider photolithography equipment market in 2025.",
+  "period": "2024 (value share); 2025 for the Global Market Insights figure",
+  "sources": [
+   {
+    "url": "https://eu.36kr.com/en/p/3438089402862983",
+    "publisher": "36Kr (republishing Semiconductor Industry Vertical)",
+    "research_firm": "Morgan Stanley Securities data, compiled by the author",
+    "published": "25 Aug 2025",
+    "quote": "As of 2024, the market shares of Japanese manufacturers are still small, with ASML accounting for 94.1%, Nikon for 2.5%, and Canon for 3.4%."
+   },
+   {
+    "url": "https://www.gminsights.com/industry-analysis/photolithography-equipment-market",
+    "publisher": "Global Market Insights",
+    "research_firm": "Global Market Insights",
+    "published": "Oct 2026",
+    "quote": "Market Leader: ASML Holding N.V. led with over 88.1% market share in 2025."
+   }
+  ],
+  "notes": "TrendForce did not name the source of its 94%, so it may rest on the same Morgan Stanley data as 36Kr; the Global Market Insights figure is independent but covers a wider market (includes Mycronic and SUSS MicroTec) and a different year. Share by value, not units: by units Canon holds about a third (32.7%)."
+ },
+ {
+  "ticker": "QCOM",
+  "claim_checked": "Qualcomm second in smartphone processor units behind MediaTek, both losing share (Counterpoint, Q2 2026: MediaTek 31%, Qualcomm 23%)",
+  "verdict": "no second source found",
+  "second_source_finding": "Every free share figure found for smartphone processors traces back to Counterpoint Research. The Korea Times (Yonhap, 18 Sep 2026) repeats the same Q2 2026 figures (MediaTek 31%, Qualcomm 23%, Apple 19%, Samsung 9%) and names Counterpoint as its source, so it is not independent. TechInsights' smartphone processor tracker for Q3 2025 gives only market growth (units up 4%, revenue up 8%) and no vendor shares.",
+  "period": "Q2 2026",
+  "sources": [
+   {
+    "url": "https://www.koreatimes.co.kr/business/companies/20260918/samsung-exynos-chipset-market-share-rises-to-9-in-q2",
+    "publisher": "The Korea Times (Yonhap)",
+    "research_firm": "Counterpoint Research (same as the original, so not independent)",
+    "published": "18 Sep 2026",
+    "quote": "MediaTek led the market with 31 percent, followed by Qualcomm with 23 percent and Apple with 19 percent."
+   },
+   {
+    "url": "https://www.techinsights.com/blog/narrative-smartphone-apps-processor-market-tracker-q3-2025",
+    "publisher": "TechInsights",
+    "research_firm": "TechInsights",
+    "published": "Q3 2025 tracker summary (page date not shown)",
+    "quote": "The global smartphone applications processor (AP) market rose 4 percent year-on-year in unit growth during Q3 2025 with corresponding revenue increase of 8 percent year-on-year."
+   }
+  ],
+  "notes": "Searched for Omdia, TechInsights (Strategy Analytics), Canalys, IDC and Digitimes Research vendor shares for smartphone processors in 2025 and 2026; vendor-level figures from firms other than Counterpoint are behind paywalls. Every other article found (GSMArena, Android Authority, 9to5Mac, TelecomLead, Deccan Herald) cites Counterpoint."
+ },
+ {
+  "ticker": "AMAT",
+  "claim_checked": "Applied lost wafer-fab-equipment share in 2025 (The Information Network: 20.0% in 2024 to 17.9% in 2025)",
+  "verdict": "partly agrees",
+  "second_source_finding": "Applied's own results show Semiconductor Systems revenue of $20.80B in fiscal 2025 (to October), up from $19.91B, about 4%, while TechInsights puts the whole chip-equipment market up 13% in calendar 2025 and Lam reported calendar-2025 revenue up 27%. Applied's equipment sales grew more slowly than the market and than Lam, which points the same way as the share loss, but no second source gives Applied's share as a percentage, and the fiscal and calendar years do not line up.",
+  "period": "Applied fiscal 2025 (Nov 2024 to Oct 2025) against calendar 2025",
+  "sources": [
+   {
+    "url": "https://www.nasdaq.com/press-release/applied-materials-announces-fourth-quarter-and-fiscal-year-2025-results-2025-11-13",
+    "publisher": "Nasdaq.com (Applied Materials press release)",
+    "research_firm": "None (company results)",
+    "published": "13 Nov 2025",
+    "quote": "Semiconductor Systems ... Net revenue ... 20,798 ... 19,911 (fiscal 2025 and fiscal 2024, $ millions); Record annual revenue $28.37 billion, up 4 percent year over year"
+   },
+   {
+    "url": "https://techinsights.com/blog/top-ic-manufacturing-equipment-suppliers-2025",
+    "publisher": "TechInsights",
+    "research_firm": "TechInsights",
+    "published": "17 Jul 2026",
+    "quote": "The global IC manufacturing equipment market reached $136.2 billion in 2025, growing 13% year-over-year ... Applied Materials, Lam Research, Tokyo Electron, and KLA completed the top five"
+   },
+   {
+    "url": "https://www.fool.com/earnings/call-transcripts/2026/01/28/lam-research-lrcx-q2-2026-earnings-call-transcript",
+    "publisher": "The Motley Fool (earnings-call transcript)",
+    "research_firm": "None (Lam Research's own figures)",
+    "published": "28 Jan 2026",
+    "quote": "In calendar year 2025, revenue was a record coming in at $20.6 billion, which is up 27% year over year."
+   }
+  ],
+  "notes": "Indirect check: compares Applied's reported segment growth with market growth; no share percentage was computed. TechInsights' market includes test and other equipment, wider than wafer fab equipment alone. TechInsights still ranks Applied second behind ASML, so Applied keeps its rank while growing more slowly."
+ },
+ {
+  "ticker": "MSFT",
+  "claim_checked": "Microsoft second in cloud infrastructure services, losing about one point a year (Synergy, Q3 2026: Amazon 26%, Microsoft 19%, Google 16%)",
+  "verdict": "partly agrees",
+  "second_source_finding": "Omdia also ranks Microsoft Azure second: in Q4 2025 it had 22% against AWS 32% and Google Cloud 12%, down from 23% in Q1 2025. Same order, and a similar slight loss for Microsoft, but Omdia's shares for AWS and Azure are about 3 to 6 points higher than Synergy's, and its latest published quarter is Q4 2025, not Q3 2026.",
+  "period": "Q1 2025 to Q4 2025 (latest Omdia release found)",
+  "sources": [
+   {
+    "url": "https://omdia.tech.informa.com/pr/2026/mar/global-cloud-infrastructure-spending-rose-29percent-in-q4-2025-as-hyperscalers-scaled-ai-infrastructure-investment",
+    "publisher": "Omdia",
+    "research_firm": "Omdia",
+    "published": "26 Mar 2026",
+    "quote": "Microsoft Azure remained the world's second-largest cloud service provider in Q4 2025, with a 22% market share and year-on-year revenue growth of 39%."
+   },
+   {
+    "url": "https://omdia.tech.informa.com/pr/2025/jun/global-cloud-infrastructure-spending-rose-21percent-in-q1-2025",
+    "publisher": "Omdia",
+    "research_firm": "Omdia",
+    "published": "12 Jun 2025",
+    "quote": "Microsoft Azure remained the second-largest cloud provider in Q1 2025, holding a 23% market share and delivering strong year-over-year growth of 33%."
+   }
+  ],
+  "notes": "Omdia's definition (IaaS, PaaS, bare metal, containers, serverless) differs from Synergy's, which explains the level gap. Omdia shows AWS flat at 32% through 2025, whereas Synergy shows Amazon losing about three points over the year to Q3 2026. No Omdia release for Q1 to Q3 2026 was found."
+ },
+ {
+  "ticker": "QLYS",
+  "claim_checked": "Tenable first in device vulnerability and exposure management (IDC via Tenable: 24.6%), so Qualys is not the largest",
+  "verdict": "partly agrees",
+  "second_source_finding": "No second research firm publishing vendor shares was found. The companies' FY2025 10-Ks show Tenable with $999.4M of revenue (up 11%) against Qualys's $669.1M (up about 10%), so Tenable is about 1.5 times Qualys's size and the two grew at similar rates. That agrees Tenable is the larger vendor, but the figures are company-wide, not a market share.",
+  "period": "Fiscal 2025 (calendar year)",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1660280/000166028026000005/tenb-20251231.htm",
+    "publisher": "SEC EDGAR (Tenable 10-K)",
+    "research_firm": "None (company filing)",
+    "published": "27 Feb 2026",
+    "quote": "From 2024 to 2025, our revenue grew from $900.0 million to $999.4 million, representing year over year growth of 11%."
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1107843/000110784326000008/qlys-20251231.htm",
+    "publisher": "SEC EDGAR (Qualys 10-K)",
+    "research_firm": "None (company filing)",
+    "published": "20 Feb 2026",
+    "quote": "Our revenues increased to $669.1 million in 2025 from $607.6 million in 2024 and $554.5 million in 2023."
+   }
+  ],
+  "notes": "Both companies sell products outside vulnerability management (for example cloud and identity security), so total revenue is not a like-for-like share measure. Frost & Sullivan's Frost Radar: Vulnerability Management, 2025 (5 Sep 2025) assessed 11 vendors but its store page gives no vendor shares (market of $3.07B by 2029, growing 10.3% a year). A tech-insider.org page said to quote IDC MarketScape shares for Qualys and Rapid7 returned HTTP 410 (gone) and could not be read; it would in any case be IDC again."
+ },
+ {
+  "ticker": "TSM",
+  "claim_checked": "TSMC 72.5% of foundry revenue in Q2 2026 (TrendForce), Samsung a distant second",
+  "verdict": "agrees",
+  "second_source_finding": "Counterpoint Research puts TSMC at 73% of the pure-play foundry market in Q2 2026, the same as in Q1, with Samsung second at 7%, SMIC 5%, UMC 4% and GlobalFoundries 3%; the market grew 29% on the year. Same ranking and shares within about one point of TrendForce's.",
+  "period": "Q2 2026",
+  "sources": [
+   {
+    "url": "https://www.digitaltoday.co.kr/en/view/100548/foundry-power-balance-flips-samsungs-choice-amid-tsmc-dominance",
+    "publisher": "Digital Today (Korea)",
+    "research_firm": "Counterpoint Research",
+    "published": "7 Sep 2026",
+    "quote": "Counterpoint Research said TSMC's share of the global pure-play foundry market stood at 73 percent in the second quarter this year. It was the same figure for a second consecutive quarter. Samsung Electronics' foundry business held on to second place at 7 percent."
+   }
+  ],
+  "notes": "Counterpoint shows TSMC's share flat on the quarter (73% in Q1 and Q2), so its data do not show the lead widening in Q2, unlike TrendForce's 'record' reading. Counterpoint's own page returned 403; the figures come from Digital Today's report of it."
+ },
+ {
+  "ticker": "GOOGL",
+  "claim_checked": "Google losing ad share to Meta (eMarketer forecast: Meta 26.8% vs Google 26.4% of 2026 digital ad spending) and gaining cloud share (Synergy: 13% to 16%)",
+  "verdict": "partly agrees",
+  "second_source_finding": "Ads: the companies' Q3 2026 10-Qs show Meta's advertising revenue up 29% to $177.45B in the first nine months of 2026 and 26% to $63.06B in Q3, while Google advertising rose from $212.41B to $240.89B (about 13%) for nine months and from $74.18B to $82.01B (about 11%) in Q3. Meta is growing about twice as fast, so Google is losing ground, but on reported (gross) figures Google is still larger, so the filings do not confirm Meta passing Google. Cloud: Omdia shows Google Cloud gaining, from 10% in Q1 2025 to 12% in Q4 2025, with the fastest growth (50%), still third behind AWS and Azure.",
+  "period": "Ads: first nine months and Q3 2026; cloud: Q1 to Q4 2025",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1326801/000162828026066773/meta-20260930.htm",
+    "publisher": "SEC EDGAR (Meta Platforms 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "22 Oct 2026",
+    "quote": "Advertising revenue in the three and nine months ended September 30, 2026 increased $12.98 billion, or 26%, and $39.41 billion, or 29%, respectively, compared to the same periods in 2025"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+    "publisher": "SEC EDGAR (Alphabet 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "29 Oct 2026",
+    "quote": "Google advertising 74,182 82,012 212,407 240,894 (Q3 2025, Q3 2026, nine months 2025, nine months 2026; $ millions)"
+   },
+   {
+    "url": "https://omdia.tech.informa.com/pr/2026/mar/global-cloud-infrastructure-spending-rose-29percent-in-q4-2025-as-hyperscalers-scaled-ai-infrastructure-investment",
+    "publisher": "Omdia",
+    "research_firm": "Omdia",
+    "published": "26 Mar 2026",
+    "quote": "Google Cloud held its position as the world's third-largest cloud service provider in Q4 2025, delivering robust year-on-year growth of 50% and expanding its market share to 12%."
+   }
+  ],
+  "notes": "Google's reported advertising revenue is gross: it includes amounts later paid to Network partners. eMarketer's figures are net ad revenue, so the levels are not comparable and the filings cannot settle whether Meta has passed Google. No second research-firm forecast (WARC, Magna, Madison and Wall) naming the Meta-Google order for 2026 was found. Omdia's Q1 2025 release (12 Jun 2025) gives Google Cloud 'a 10% market share'. Growth rates for Google are computed from the reported figures."
+ },
+ {
+  "ticker": "ANET",
+  "claim_checked": "Arista second in data-center Ethernet switching behind NVIDIA, ahead of Cisco (IDC, Q2 2026: 20.4% / 18.7% / 18.2%)",
+  "verdict": "partly agrees",
+  "second_source_finding": "Dell'Oro's Q2 2026 ranking of Ethernet switch sales into AI back-end networks puts Celestica first, NVIDIA second, Arista third and Cisco fourth, with Cisco gaining the most share; Dell'Oro's analyst said Arista would have been more closely tied if deferred AI revenue were included. The order of NVIDIA, Arista and Cisco matches IDC, but Dell'Oro counts Celestica (white-box switches) as a vendor, so Arista is third rather than second, and no percentages are given.",
+  "period": "Q2 2026",
+  "sources": [
+   {
+    "url": "https://www.lightwaveonline.com/home/article/55403498/ethernet-broadens-its-lead-in-ai-back-end-networks",
+    "publisher": "Lightwave",
+    "research_firm": "Dell'Oro Group",
+    "published": "8 Sep 2026",
+    "quote": "While Arista ranked third, Boujelbene said it \"would have been more closely tied if deferred AI revenue were included.\" ... Taking the fourth position is Cisco. ... Dell'Oro noted that while Cisco was ranked fourth, it \"gained the most market share.\""
+   }
+  ],
+  "notes": "Dell'Oro's segment is AI back-end switching only, narrower than IDC's whole data-center Ethernet segment. The Lightwave article also says 'NVIDIA trails Celestica in second place'. No Dell'Oro percentages were published in the article."
+ },
+ {
+  "ticker": "IDXX",
+  "claim_checked": "IDEXX ranked first (MarketsandMarkets, veterinary reference laboratories; Mars second, Zoetis third)",
+  "verdict": "partly agrees",
+  "second_source_finding": "Global Market Insights (Sep 2026) says IDEXX led the wider veterinary diagnostics market with over 30% share in 2025, and that IDEXX, Zoetis, Thermo Fisher Scientific, Mars and bioMerieux together held 70%. Same leader, but it covers all veterinary diagnostics rather than reference laboratories, and it gives no rank or share for Mars or Zoetis.",
+  "period": "2025",
+  "sources": [
+   {
+    "url": "https://www.gminsights.com/industry-analysis/animal-diagnostics-market",
+    "publisher": "Global Market Insights",
+    "research_firm": "Global Market Insights",
+    "published": "Sep 2026",
+    "quote": "Market Leader: IDEXX Laboratories led with over 30% market share in 2025. Leading Players: Top 5 players in this market include IDEXX Laboratories, Zoetis, Thermo Fisher Scientific, Mars, bioMerieux, which collectively held a market share of 70% in 2025."
+   }
+  ],
+  "notes": "This is a percentage where the original source had none. It is one firm's estimate, and its market is wider: in-clinic and reference-lab testing, for companion and farm animals."
+ },
+ {
+  "ticker": "IBKR",
+  "claim_checked": "IBKR has about one-seventh of Schwab's accounts and is adding them more than five times as fast (October 2026: 5.68M accounts, up 34%, against Schwab's 40.4M, up 6%)",
+  "verdict": "agrees",
+  "second_source_finding": "The Q3 2026 10-Qs give IBKR 5.576M accounts at 30 Sep 2026, up 35% on the year, and customer equity of $965B, up 27%; Schwab 40.26M active brokerage accounts, up 6%, and $13.33T of client assets; Robinhood 28.7M funded customers, up 7%. IBKR has about one-seventh of Schwab's accounts and grew them about six times as fast, matching the October monthly figures.",
+  "period": "30 Sep 2026 (Q3 2026 10-Qs)",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1381197/000138119726000163/ibkr-20260930.htm",
+    "publisher": "SEC EDGAR (Interactive Brokers 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "5 Nov 2026",
+    "quote": "Total Accounts (in thousands) 5,576 4,127 35% Customer Equity (in billions) $ 965 $ 758 27%"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/316709/000031670926000038/schw-20260930.htm",
+    "publisher": "SEC EDGAR (Charles Schwab 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "6 Nov 2026",
+    "quote": "Active brokerage accounts (in thousands, at quarter end) 40,260 37,963 6% ... total client assets increased to $13.33 trillion at September 30"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1783879/000178387926000167/hood-20260930.htm",
+    "publisher": "SEC EDGAR (Robinhood 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "28 Oct 2026",
+    "quote": "Funded Customers increased by 1.9 million, or 7%, to 28.7 million compared to 26.8 million"
+   },
+   {
+    "url": "https://finviz.com/news/413393/interactive-brokers-group-reports-brokerage-metrics-and-other-financial-information-for-october-2026-includes-reg-nms-execution-statistics",
+    "publisher": "Finviz (Interactive Brokers press release)",
+    "research_firm": "None (company release; same data as the workbook's October figures, used only to reconcile)",
+    "published": "2 Nov 2026",
+    "quote": "Ending client equity of $928.6 billion, 19% higher than prior year and 4% lower than prior month."
+   }
+  ],
+  "notes": "Same companies' own data, but from quarterly filings rather than the monthly releases, so a different reporting basis and date. IBKR's customer equity was higher at 30 Sep ($965B) than in the October figure in the workbook ($928.6B, up 19%); IBKR's own October release (2 Nov 2026, opened on Finviz) says ending client equity was '4% lower than prior month', so the two are consistent. The 10-Q gives a newer Robinhood figure (28.7M funded customers, up 7%, Q3 2026) to replace the year-old one."
+ },
+ {
+  "ticker": "NVDA",
+  "claim_checked": "NVIDIA dominant with about 70% of AI chips (Tom's Hardware, unsourced); custom chips 27.8% of AI server shipments in 2026",
+  "verdict": "partly agrees",
+  "second_source_finding": "TechInsights, a different firm, puts data-center GPUs at 61% of a $44.7B data-center processor market in Q2 2025, with custom chips (ASICs) at 23%, CPUs 15% and FPGAs under 2%; GPUs grew 40% and ASICs 73%. That agrees that GPUs, where NVIDIA leads, dominate and that custom chips are the main and fastest-growing alternative, but it gives no NVIDIA-specific share and is a year older. The 27.8% figure traces to TrendForce (20 Jan 2026: GPUs 69.7% of 2026 AI server shipments, ASICs 27.8%), which is the original, not an independent check.",
+  "period": "Q2 2025 (TechInsights); 2026 forecast (TrendForce)",
+  "sources": [
+   {
+    "url": "https://techinsights.com/ja/node/60573",
+    "publisher": "TechInsights",
+    "research_firm": "TechInsights",
+    "published": "2025 (Q2 2025 data-center compute processors narrative; page shows no date)",
+    "quote": "The market breakdown includes datacenter GPUs (61%), CPUs (15%), ASICs (23%), and FPGAs (<2%)."
+   },
+   {
+    "url": "https://www.trendforce.com/presscenter/news/20260120-12887.html",
+    "publisher": "TrendForce",
+    "research_firm": "TrendForce",
+    "published": "20 Jan 2026",
+    "quote": "GPUs will remain the leading category, accounting for 69.7% of shipments. ... The share of ASIC-based AI servers is expected to reach 27.8% by 2026, the highest since 2023"
+   }
+  ],
+  "notes": "TrendForce is the probable source of the Tom's Hardware figures, so it identifies the data rather than confirming it independently. TechInsights measures revenue of all data-center processors; TrendForce measures AI server units, so the two percentages are on different bases. No free global NVIDIA share from a named firm for 2025 or 2026 was found. Search results also pointed to IDC figures for China only (via Reuters and TechNode, Oct 2026); those pages were not opened and are not used."
+ },
+ {
+  "ticker": "MANH",
+  "claim_checked": "Manhattan rated top for complex warehouses (Gartner WMS Magic Quadrant and Critical Capabilities, 2026); no share figure",
+  "verdict": "no second source found",
+  "second_source_finding": "No second analyst evaluation or share figure naming Manhattan was found. The 2026 IDC MarketScape assessments for warehouse management in retail and in manufacturing (Oct 2026) were announced by other vendors (Infios, EPG, IFS Softeon, Logistics Reply), and no Manhattan placement in them was found. ARC Advisory's WMS market study pages and a Supply Chain Digital top-10 list returned 403 and could not be read.",
+  "period": "2026",
+  "sources": [],
+  "notes": "Searched: IDC MarketScape WMS 2025 and 2026 together with Manhattan; Nucleus Research WMS value matrix; ARC Advisory WMS market share (arcweb.com, 403); Interact Analysis; the Supply Chain Digital May 2026 top-10 WMS list (403); Gartner and APPS Run the World supply-chain software shares (a broader market; Gartner pages returned 403, so none of their figures are used). MarketsandMarkets and other market-size pages list Manhattan among major players without ranks or shares."
+ },
+ {
+  "ticker": "MEDP",
+  "claim_checked": "Medpace smallest of the four large CROs by FY2025 clinical revenue ($2.53B, up 20%) and fastest growing (IntuitionLabs compilation)",
+  "verdict": "agrees",
+  "second_source_finding": "The companies' own annual filings give the same figures: IQVIA R&D Solutions $8,896M in 2025 against $8,527M in 2024; ICON $8,251.3M, up 0.8%; Fortrea $2,723.4M, up 1.0%; Medpace $2,530.2M, up $421.2M from $2,109.1M (about 20%). Medpace is the smallest of the four and grew far faster than the others.",
+  "period": "Fiscal 2025 (calendar year)",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1668397/000166839726000006/medp-20251231.htm",
+    "publisher": "SEC EDGAR (Medpace 10-K)",
+    "research_firm": "None (company filing)",
+    "published": "10 Feb 2026",
+    "quote": "Total revenue increased by $421.2 million, to $2,530.2 million for the year ended December 31, 2025, from $2,109.1 million for the year ended December 31, 2024."
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1060955/000162828026038487/iclr-20251231.htm",
+    "publisher": "SEC EDGAR (ICON 20-F)",
+    "research_firm": "None (company filing)",
+    "published": "27 May 2026",
+    "quote": "Revenue for the year ended December 31, 2025 increased by $62.4 million, or 0.8%, to $8,251.3 million, compared to $8,189.0 million for the year ended December 31, 2024."
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1965040/000162828026012244/ftre-20251231.htm",
+    "publisher": "SEC EDGAR (Fortrea 10-K)",
+    "research_firm": "None (company filing)",
+    "published": "26 Feb 2026",
+    "quote": "The Company's revenues for the year ended December 31, 2025, were $2,723.4, an increase of 1.0% over revenues of $2,696.4 in the corresponding period in 2024."
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1478242/000162828026008322/iqv-20251231.htm",
+    "publisher": "SEC EDGAR (IQVIA 10-K)",
+    "research_firm": "None (company filing)",
+    "published": "17 Feb 2026",
+    "quote": "Research & Development Solutions 8,896 8,527 8,395 (revenues, $ millions, 2025, 2024, 2023)"
+   }
+  ],
+  "notes": "IntuitionLabs compiled company releases, so the filings are the primary record behind the same numbers rather than a separate estimate; they confirm the compilation. ICON's 20-F (filed 27 May 2026) restated earlier years; its 2024 revenue now reads $8,189.0M. Medpace's 10-K names IQVIA, ICON, PPD (Thermo Fisher) and Fortrea as its major CRO competitors. No research-firm share figure for any of the four was opened; the IBISWorld 17.3% for IQVIA was not rechecked."
+ },
+ {
+  "ticker": "TPL",
+  "claim_checked": "TPL largest by acreage and revenue (about 882,000 surface acres; LandBridge more than 320,000; EagleRock about 288,000; TPL Q3 2026 revenue $273.4M)",
+  "verdict": "agrees",
+  "second_source_finding": "The Q3 2026 10-Qs give TPL about 896,000 surface acres and Q3 revenue of $273.4M (against $203.1M a year earlier), $756.3M for nine months; LandBridge more than 350,000 surface acres and Q3 revenue of $70.9M (against $50.8M), $188.7M for nine months; EagleRock about 288,000 acres. TPL has about 2.5 times LandBridge's acreage and nearly four times its quarterly revenue.",
+  "period": "30 Sep 2026 (Q3 2026 10-Qs)",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1811074/000181107426000077/tpl-20260930.htm",
+    "publisher": "SEC EDGAR (Texas Pacific Land 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "4 Nov 2026",
+    "quote": "one of the largest land and royalty owners in the State of Texas with approximately 896,000 surface acres of land ... Total revenues were $273.4 million for the three months ended September 30, 2026 compared to $203.1 million"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1995807/000119312526447758/lb-20260930.htm",
+    "publisher": "SEC EDGAR (LandBridge 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "5 Nov 2026",
+    "quote": "As of September 30, 2026, we owned or managed more than 350,000 surface acres in the Delaware Basin and adjacent Central Basin Platform sub-regions ... Total revenues 70,890 50,831 (Q3 2026, Q3 2025, $ thousands)"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/2104882/000119312526458250/ck0002104882-20260930.htm",
+    "publisher": "SEC EDGAR (EagleRock Land 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "12 Nov 2026",
+    "quote": "We are a land management company that owns or controls approximately 288,000 acres in the heart of the Delaware and Midland sub-basins within the prolific Permian Basin."
+   }
+  ],
+  "notes": "Newer than the workbook figures: TPL's acreage is now about 896,000 (882,000 in the FY2025 10-K) and LandBridge's more than 350,000 (more than 320,000 in May 2026). On these filings LandBridge's Q3 revenue grew faster (about 39%) than TPL's (about 35%). The TPL and LandBridge figures come from company filings, not a research firm."
+ },
+ {
+  "ticker": "RACE",
+  "claim_checked": "Ferrari largest and most profitable of the group (2025: just over 13,500 cars, revenue EUR 7.15B; Lamborghini 10,747; Aston Martin 5,448, revenue down 21%, operating loss GBP 259M)",
+  "verdict": "agrees",
+  "second_source_finding": "Ferrari's FY2025 20-F reports 13,640 cars shipped (13,752 in 2024), net revenues of EUR 7,146M (up 7.0%) and EBIT of EUR 2,110M. Audi's annual release gives Lamborghini 10,747 deliveries, revenue of EUR 3,197M and operating profit of EUR 768M (24.0% margin). Aston Martin's volumes fell about 10% to 5,448 and its operating loss rose to GBP 259M, with revenue down 21% to GBP 1.26B. Ferrari is the largest by cars and revenue and the most profitable.",
+  "period": "Calendar 2025",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1648416/000164841626000024/race-20251231.htm",
+    "publisher": "SEC EDGAR (Ferrari 20-F)",
+    "research_firm": "None (company filing)",
+    "published": "19 Feb 2026",
+    "quote": "stabilizing with 13,752 units in 2024 and 13,640 in 2025 ... Net revenues for 2025 were €7,146 million, an increase of €469 million or 7.0 percent"
+   },
+   {
+    "url": "https://www.audi.com/en/media-releases/amc-2026-17062",
+    "publisher": "Audi AG (annual media conference release)",
+    "research_firm": "None (parent-company results)",
+    "published": "17 Mar 2026",
+    "quote": "Lamborghini delivered 10,747 vehicles in 2025 (2024: 10,687), slightly exceeding the previous year's figure. Revenue increased to 3,197 (2024: 3,095) million euros. Operating profit amounted to 768 (2024: 835) million euros. The operating margin came to 24.0 (2024: 27.0) percent."
+   },
+   {
+    "url": "https://www.wardsauto.com/news/aston-martin-one-in-five-job-cuts/813044/",
+    "publisher": "WardsAuto",
+    "research_firm": "None (reporting Aston Martin's FY2025 results)",
+    "published": "26 Feb 2026",
+    "quote": "the FY 2025 operating losses rose by 161% to 259 million British pounds ... Vehicle volumes for FY 2025 fell 10% to 5,448 units shipped against 6,030 for FY 2024."
+   },
+   {
+    "url": "https://www.ajbell.co.uk/news/articles/aston-martin-cut-20-jobs-loss-widens-amid-us-tariffs",
+    "publisher": "AJ Bell",
+    "research_firm": "None (reporting Aston Martin's FY2025 results)",
+    "published": "25 Feb 2026",
+    "quote": "Revenue dived 21% to £1.26 billion from £1.58 billion."
+   }
+  ],
+  "notes": "Ferrari's EBIT margin (about 29.5%, EUR 2,110M on EUR 7,146M) is above Lamborghini's 24.0%. The Lamborghini figures come from Audi, its parent, rather than Lamborghini's own release, so they are the same company data from a different filer. McLaren's figures were again not found. Aston Martin's own RNS pages (lse.co.uk, ticker.app) returned 403, so its figures were read in press reports."
+ },
+ {
+  "ticker": "DECK",
+  "claim_checked": "HOKA growing (up about 16% to $2.59B in fiscal 2026) faster than the running market but slower than On (up about 22% in Q2 2026)",
+  "verdict": "partly agrees",
+  "second_source_finding": "Deckers' 10-K confirms HOKA net sales up 15.9% to $2,587.3M in the year to March 2026. Its latest 10-Q shows growth slowing to 7.3% in the six months to September 2026, with $677.2M against $634.1M in the July to September quarter (about 7%). On's filings show net sales up 13.5% in Q2 2026 (21.6% in constant currency) and 17.2% in Q3 2026 (17.8% in constant currency). HOKA is clearly growing more slowly than On, but at about 7% its latest growth is below the 10% market growth cited for 2025, so the 'faster than the market' part no longer holds on the latest quarter.",
+  "period": "Deckers fiscal 2026 (to Mar 2026) and quarter to Sep 2026; On Q2 and Q3 2026",
+  "sources": [
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/910521/000162828026037664/deck-20260331.htm",
+    "publisher": "SEC EDGAR (Deckers 10-K)",
+    "research_firm": "None (company filing)",
+    "published": "22 May 2026",
+    "quote": "HOKA brand net sales increased 15.9% to $2,587,330."
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/910521/000162828026068116/deck-20260930.htm",
+    "publisher": "SEC EDGAR (Deckers 10-Q)",
+    "research_firm": "None (company filing)",
+    "published": "29 Oct 2026",
+    "quote": "HOKA brand net sales increased 7.3% to $1,380,742. (six months ended September 30, 2026); HOKA brand ... Total 677,204 634,086 43,118 (three months ended September 30, 2026 and 2025, $ thousands)"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1858985/000185898526000025/a26q3-ex991xpressrelease.htm",
+    "publisher": "SEC EDGAR (On Holding 6-K, Q3 2026 release)",
+    "research_firm": "None (company filing)",
+    "published": "10 Nov 2026",
+    "quote": "net sales increased by 17.2% to CHF 931.4 million, or by 17.8% on a constant currency basis"
+   },
+   {
+    "url": "https://www.sec.gov/Archives/edgar/data/1858985/000185898526000018/a26q2-ex993xpressrelease.htm",
+    "publisher": "SEC EDGAR (On Holding 6-K, Q2 2026 release)",
+    "research_firm": "None (company filing)",
+    "published": "11 Aug 2026",
+    "quote": "net sales increased by 13.5% to CHF 850.3 million, or by 21.6% on a constant currency basis"
+   }
+  ],
+  "notes": "The workbook's 'about 22%' for On is its constant-currency growth; reported growth was 13.5%. HOKA and On are reported in different currencies and periods. No research-firm brand share for running shoes was found; the 10% market growth (Circana, cited by Brooks) was not rechecked. HOKA quarterly growth is computed from the reported table."
+ }
+]

@@ -1,0 +1,485 @@
+[
+ {
+  "name": "FUJIFILM Holdings",
+  "exchange_ticker": "TSE:4901",
+  "fiscal_year_label": "FY ended 31 Mar 2026",
+  "currency": "JPY",
+  "unit": "million yen",
+  "revenue": 3356969,
+  "revenue_prior": 3195828,
+  "operating_income": 350210,
+  "net_income": 276735,
+  "equity_end": 3839550,
+  "equity_prior_end": 3348480,
+  "revenue_growth": 0.0504,
+  "operating_margin": 0.1043,
+  "roe": 0.077,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "H1 FY2027 (six months to 30 Sep 2026) revenue 1,711,514 vs 1,572,363 million yen, +8.8% YoY (company-stated); operating income -10.9% YoY",
+  "sources": [
+   {
+    "url": "https://ir.fujifilm.com/en/investors/ir-news/auto_20260512526994/pdfFile.pdf",
+    "title": "Financial Results (Consolidated) for the Fiscal Year Ended March 31, 2026 (U.S. GAAP), with the correction notice of the same date on page 1",
+    "published": "12 May 2026",
+    "quote": "Year ended March 31, 2026 3,356,969 5.0 350,210 6.1 366,629 7.6 276,735 6.0 | Year ended March 31, 2025 3,195,828 7.9 330,155 ... 260,951 | FUJIFILM Holdings shareholders' equity: Year ended March 31, 2026 3,839,550; Year ended March 31, 2025 3,348,480",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://holdings.fujifilm.com/en/news/list/2127",
+    "title": "Fujifilm Announces Financial Results for the Fiscal Year Ended March 31, 2026",
+    "published": "12 May 2026",
+    "quote": "Revenue was JPY3,357.0 billion and increased 5.0% year-over-year. Operating income was JPY350.2 billion ... Net income attributable to FUJIFILM Holdings was JPY276.7 billion",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://ir.fujifilm.com/en/investors/ir-news/auto_20261104564498/pdfFile.pdf",
+    "title": "Financial Results (Consolidated) for Six Months Ended September 30, 2026",
+    "published": "9 Nov 2026",
+    "quote": "Six months ended Sept. 30, 2026 1,711,514 8.8 141,168 (10.9) ... Six months ended Sept. 30, 2025 1,572,363 3.8 158,486",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/4901.T/key-statistics/",
+    "title": "Yahoo Finance key statistics 4901.T",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price JPY 3,811.00; 'Forward P/E' -- (none shown)",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "U.S. GAAP. Equity = 'FUJIFILM Holdings shareholders' equity' (excludes noncontrolling interests). The company states its own ROE for the year as 7.7%. Yahoo Finance shows no Forward P/E for 4901.T."
+ },
+ {
+  "name": "Tokyo Electron",
+  "exchange_ticker": "TSE:8035",
+  "fiscal_year_label": "FY ended 31 Mar 2026",
+  "currency": "JPY",
+  "unit": "million yen",
+  "revenue": 2443533,
+  "revenue_prior": 2431568,
+  "operating_income": 624936,
+  "net_income": 574454,
+  "equity_end": 2046298,
+  "equity_prior_end": 1839929,
+  "revenue_growth": 0.0049,
+  "operating_margin": 0.2558,
+  "roe": 0.2956,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "H1 FY2027 (six months to 30 Sep 2026) net sales 1,667,455 vs 1,179,668 million yen, +41.3% YoY (company-stated); operating income +67.2%",
+  "sources": [
+   {
+    "url": "https://www.tel.com/ir/library/report/pjuomj00000000tf-att/fy26q4tanshin-e.pdf",
+    "title": "Summary of Consolidated Financial Results for the Year Ended March 31, 2026 (Japanese GAAP)",
+    "published": "30 Apr 2026",
+    "quote": "Net sales (Millions of yen) 2,431,568 32.8 2,443,533 0.5 | Operating income 697,319 52.8 624,936 (10.4) | Net income attributable to owners of parent 544,133 49.5 574,454 5.6 | Equity: 2,046,298 million yen (as of March 31, 2026) 1,839,929 million yen (as of March 31, 2025)",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.tel.com/ir/library/report/i61j9u00000000gf-att/fy27q2tanshin-e.pdf",
+    "title": "Summary of Consolidated Financial Results for the Second Quarter Ended September 30, 2026 (Japanese GAAP)",
+    "published": "30 Oct 2026",
+    "quote": "Net sales (Millions of yen) 1,179,668 5.2 1,667,455 41.3 | Operating income 303,153 (3.4) 506,776 67.2",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/8035.T/key-statistics/",
+    "title": "Yahoo Finance key statistics 8035.T",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price JPY 8,723.00 (at close); 'Forward P/E' 20.23",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "Japanese GAAP. 'Equity' in the tanshin is the owners' equity used for the equity ratio (excludes subscription rights and noncontrolling interests). The company states ROE of 29.6% for the year. A 5-for-1 stock split took effect on 1 Oct 2026. Forward P/E: no source found that publishes price / NEXT fiscal year consensus EPS and could be opened. MarketScreener, StockAnalysis, GuruFocus, Simply Wall St and Investing.com returned 403, and the FT forecasts page is paywalled. Yahoo Finance key-statistics (opened 30 Nov 2026) shows a 'Forward P/E' of 20.23, but it does not state which fiscal year's EPS it uses and the Analysis page shows no EPS estimates to check it against, and the market-cap history on the same page looks inconsistent around the split. It is recorded here for reference only and is not used as forward_pe."
+ },
+ {
+  "name": "ASM International",
+  "exchange_ticker": "Euronext Amsterdam:ASM",
+  "fiscal_year_label": "FY ended 31 Dec 2025",
+  "currency": "EUR",
+  "unit": "million euro",
+  "revenue": 3173.2,
+  "revenue_prior": 2932.7,
+  "operating_income": 938.0,
+  "net_income": 723.7,
+  "equity_end": 4005.8,
+  "equity_prior_end": 3747.2,
+  "revenue_growth": 0.082,
+  "operating_margin": 0.2956,
+  "roe": 0.1867,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "Q3 2026 revenue 1,159.4 vs 800.0 million euro, +45% YoY as reported (+44% at constant currency), company-stated",
+  "sources": [
+   {
+    "url": "https://www.asm.com/media/yvxbavwe/20260303-asm-reports-q4-and-full-year-2025-results.pdf",
+    "title": "ASM reports Q4 and full-year 2025 results",
+    "published": "3 Mar 2026",
+    "quote": "Full year 2024 / 2025: Revenue 2,932.7 3,173.2 | Operating result 802.1 938.0 | Net earnings (losses) 685.7 723.7 | Statement of financial position December 31, 2024 / 2025: Equity 3,747.2 4,005.8",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.asm.com/media/bebbzlnv/20261027-asm-reports-third-quarter-2026-results.pdf",
+    "title": "ASM reports third quarter 2026 results",
+    "published": "27 Oct 2026",
+    "quote": "Revenue 1,159.4 1,003.1 800.0 | yoy change % as reported 45% 20% 3%",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/ASM.AS/key-statistics/",
+    "title": "Yahoo Finance key statistics ASM.AS",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price EUR 632.20 (intraday); 'Forward P/E' 17.91",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "IFRS, unaudited. The balance sheet shows a single 'Equity' line (no noncontrolling interests). 2025 net earnings include a non-cash gain of about EUR 181m in Q3 2025 from reversing an earlier impairment of the ASMPT stake (the release says so). Forward P/E: no source found that publishes price / NEXT fiscal year consensus EPS and could be opened. MarketScreener, StockAnalysis, GuruFocus, Simply Wall St and Investing.com returned 403, and the FT forecasts page is paywalled. Yahoo Finance key-statistics (opened 30 Nov 2026) shows a 'Forward P/E' of 17.91, but it does not state which fiscal year's EPS it uses and the Analysis page shows no EPS estimates to check it against. It is recorded here for reference only and is not used as forward_pe."
+ },
+ {
+  "name": "Nikon",
+  "exchange_ticker": "TSE:7731",
+  "fiscal_year_label": "FY ended 31 Mar 2026",
+  "currency": "JPY",
+  "unit": "million yen",
+  "revenue": 677163,
+  "revenue_prior": 715285,
+  "operating_income": -112448,
+  "net_income": -86088,
+  "equity_end": 586785,
+  "equity_prior_end": 637977,
+  "revenue_growth": -0.0533,
+  "operating_margin": -0.1661,
+  "roe": -0.1406,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "H1 FY2027 (six months to 30 Sep 2026) revenue 334,658 vs 312,915 million yen, +6.9% YoY (company-stated); operating profit 8,904 vs loss of 4,829",
+  "sources": [
+   {
+    "url": "https://www.nikon.com/company/ir/ir_library/result/pdf/2026/26_4qf_c_e.pdf",
+    "title": "Consolidated Financial Results for the Fiscal Year Ended March 31, 2026 (IFRS)",
+    "published": "8 May 2026",
+    "quote": "Fiscal year ended March 31, 2026 677,163 (5.3) (112,448) \u2013 (106,511) \u2013 (86,035) \u2013 (86,088) | Fiscal year ended March 31, 2025 715,285 (0.3) 2,422 ... 6,123 | Equity Attributable to Owners of Parent: As of March 31, 2026 586,785; As of March 31, 2025 637,977",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.nikon.com/content/dam/web-assets/nikoncom/company/local/global/en/ir/ir_library/result/pdf/2027/27_2qf_c_e.pdf",
+    "title": "Consolidated Financial Results for the Six Months Ended September 30, 2026 (IFRS)",
+    "published": "5 Nov 2026",
+    "quote": "Six months ended September 30, 2026 334,658 6.9 8,904 | Six months ended September 30, 2025 312,915 (6.0) (4,829)",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/7731.T/key-statistics/",
+    "title": "Yahoo Finance key statistics 7731.T",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price JPY 1,549.50; 'Forward P/E' -- (none shown)",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "IFRS. Loss-making year: the operating loss includes large impairment losses (Digital Manufacturing and others, per the release). The company states ROE of (14.1)%. Yahoo Finance shows no Forward P/E for 7731.T."
+ },
+ {
+  "name": "Canon",
+  "exchange_ticker": "TSE:7751",
+  "fiscal_year_label": "FY ended 31 Dec 2025",
+  "currency": "JPY",
+  "unit": "million yen",
+  "revenue": 4624727,
+  "revenue_prior": 4509821,
+  "operating_income": 455390,
+  "net_income": 332053,
+  "equity_end": 3491808,
+  "equity_prior_end": 3380273,
+  "revenue_growth": 0.0255,
+  "operating_margin": 0.0985,
+  "roe": 0.0966,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "9 months to 30 Sep 2026 net sales 3,433,357 vs 3,302,891 million yen, +4.0% YoY (company-stated); operating profit +8.4%",
+  "sources": [
+   {
+    "url": "https://global.canon/en/ir/results/2025/rslt2025e.pdf",
+    "title": "Consolidated Results for the Fourth Quarter and the Fiscal Year Ended December 31, 2025 (U.S. GAAP)",
+    "published": "29 Jan 2026",
+    "quote": "Net sales \u00a5 4,624,727 \u00a5 4,509,821 + 2.5 | Operating profit 455,390 279,754 + 62.8 | Net income attributable to Canon Inc. \u00a5 332,053 \u00a5 160,025 | Canon Inc. shareholders' equity \u00a5 3,491,808 \u00a5 3,380,273",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://global.canon/en/ir/results/2026/rslt2026q3e.pdf",
+    "title": "Consolidated Financial Results for the Nine Months Ended September 30, 2026 (Under U.S. GAAP)",
+    "published": "30 Oct 2026 (figures first disclosed 27 Oct 2026)",
+    "quote": "Net sales \u00a5 3,433,357 \u00a5 3,302,891 + 4.0 | Operating profit 327,684 302,355 + 8.4",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/7751.T/key-statistics/",
+    "title": "Yahoo Finance key statistics 7751.T",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price JPY 4,999.00; 'Forward P/E' -- (none shown)",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "U.S. GAAP. Equity = Canon Inc. shareholders' equity (excludes noncontrolling interests). The 2024 base for operating profit (279,754) is unusually low, so the +62.8% operating-profit change overstates the underlying trend. Revenue growth is not affected. Yahoo Finance shows no Forward P/E for 7751.T."
+ },
+ {
+  "name": "MediaTek",
+  "exchange_ticker": "TWSE:2454",
+  "fiscal_year_label": "FY ended 31 Dec 2025",
+  "currency": "TWD",
+  "unit": "million NT$",
+  "revenue": 595966,
+  "revenue_prior": 530586,
+  "operating_income": 103470,
+  "net_income": 105319,
+  "equity_end": 400601,
+  "equity_prior_end": 396627,
+  "revenue_growth": 0.1232,
+  "operating_margin": 0.1736,
+  "roe": 0.2642,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "Q3 2026 revenue NT$168,058 million, +18.3% YoY and +10.4% QoQ (company-stated)",
+  "sources": [
+   {
+    "url": "https://www.mediatek.com/hubfs/MediaTek%20Assets/Pdfs/Quarterly%20Earnings%20Release/2025/Quarterly%20Earnings%20Release-2025Q4/Press%20Release.pdf?hsLang=en",
+    "title": "MediaTek Inc. Reports Fourth-Quarter and Full-Year 2025 Consolidated Results",
+    "published": "4 Feb 2026",
+    "quote": "(In NT$ millions) 2025 2024: Net Sales 595,966 530,586 12.3% | Operating income 103,470 102,412 1.0% | Net income 106,118 107,141 | Owners of the parent 105,319 106,387",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.mediatek.com/hubfs/MediaTek%20Assets/Pdfs/Financial%20Reports/2025/Q4%20Consolidated%20Report.pdf",
+    "title": "MediaTek Inc. and Subsidiaries Consolidated Financial Statements with Report of Independent Accountants for the years ended December 31, 2025 and 2024 (English translation)",
+    "published": "26 Feb 2026 (auditor report date)",
+    "quote": "Equity attributable to owners of the parent 400,600,988 54 396,627,077 57 (NT$ thousands; columns Dec 31, 2025 / Dec 31, 2024) | Total equity 409,195,021 405,055,347",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.mediatek.com/hubfs/MediaTek-Assets/Pdfs/Quarterly%20Earnings%20Release/2026/Quarterly%20Earnings%20Release-2026Q3/Press%20Release.pdf",
+    "title": "MediaTek Inc. Reports Third-Quarter Consolidated Results",
+    "published": "30 Oct 2026",
+    "quote": "3Q26 consolidated revenue of NT$168,058 million, up 10.4% quarter-over-quarter and 18.3% year-over-year",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/2454.TW/key-statistics/",
+    "title": "Yahoo Finance key statistics 2454.TW",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price TWD 3,995.00 (at close); 'Forward P/E' 27.42",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "TIFRS. Equity converted from NT$ thousands to millions (400,600,988 thousand = 400,601 million, rounded). Net income = owners of the parent. Forward P/E: no source found that publishes price / NEXT fiscal year consensus EPS and could be opened. MarketScreener, StockAnalysis, GuruFocus, Simply Wall St and Investing.com returned 403, and the FT forecasts page is paywalled. Yahoo Finance key-statistics (opened 30 Nov 2026) shows a 'Forward P/E' of 27.42, but it does not state which fiscal year's EPS it uses and it does not match Yahoo's own Analysis page (current-year 2026 average EPS estimate 72.98 gives about 54.7 at TWD 3,995, and no next-year estimate is shown). It is recorded here for reference only and is not used as forward_pe."
+ },
+ {
+  "name": "Samsung Electronics",
+  "exchange_ticker": "KRX:005930",
+  "fiscal_year_label": "FY ended 31 Dec 2025",
+  "currency": "KRW",
+  "unit": "million won",
+  "revenue": 333605938,
+  "revenue_prior": 300870903,
+  "operating_income": 43601051,
+  "net_income": 44260956,
+  "equity_end": 424313255,
+  "equity_prior_end": 391687603,
+  "revenue_growth": 0.1088,
+  "operating_margin": 0.1307,
+  "roe": 0.1085,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": "Samsung does not publish separate revenue or operating profit figures for Foundry or System LSI. In the Q4 2025 release and the 3Q 2026 earnings deck, both are covered only in text (e.g. Q4 2025: 'Earnings for the System LSI Business declined'; Foundry 'earnings improvement was limited as a result of provisional costs'). Figures are disclosed only for the whole Device Solutions (DS) division: Q4 2025 DS revenue KRW 44.0 trillion, operating profit KRW 16.4 trillion; Q3 2026 DS revenue KRW 147.1 trillion, operating profit KRW 106.5 trillion. The 3Q 2026 deck also shows a Memory sales figure of 140.7 (KRW trillion) on its Memory slide chart. Full-year 2025 DS totals were not found in the documents opened.",
+  "latest_period_growth": "Q3 2026 revenue KRW 195.3 trillion, 'QoQ +14% YoY +127%' (company 3Q 2026 earnings deck, issued before the external review was completed); operating profit KRW 107.4 trillion, YoY +783%",
+  "sources": [
+   {
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_con_quarter04_soi.pdf",
+    "title": "Samsung Electronics Co., Ltd. and its subsidiaries - Consolidated Statements of Profit or Loss, years ended December 31, 2025 and 2024",
+    "published": "about 13 Feb 2026 (PDF creation date)",
+    "quote": "Revenue 333,605,938 300,870,903 | Operating profit 43,601,051 32,725,961 | Profit attributable to: Owners of the parent company 44,260,956 33,621,363",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2025_con_quarter04_bs.pdf",
+    "title": "Samsung Electronics - Consolidated Statements of Financial Position, December 31, 2025 and 2024",
+    "published": "about 13 Feb 2026 (PDF creation date)",
+    "quote": "Equity attributable to owners of the parent company ... 424,313,255 391,687,603 | Total equity 436,320,337 402,192,070",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://news.samsung.com/global/samsung-electronics-announces-fourth-quarter-and-fy-2025-results",
+    "title": "Samsung Electronics Announces Fourth Quarter and FY 2025 Results",
+    "published": "29 Jan 2026",
+    "quote": "For the full year, the Company reported KRW 333.6 trillion in annual revenue and KRW 43.6 trillion in operating profit. ... The DS Division achieved a quarterly consolidated revenue of KRW 44.0 trillion and an operating profit of KRW 16.4 trillion",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://news.samsung.com/global/samsung-electronics-announces-third-quarter-2026-results",
+    "title": "Samsung Electronics Announces Third Quarter 2026 Results",
+    "published": "29 Oct 2026",
+    "quote": "The Company posted KRW 195.3 trillion in consolidated revenue ... Operating profit reached KRW 107.4 trillion ... The DS Division posted KRW 147.1 trillion in consolidated revenue and KRW 106.5 trillion in operating profit",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://images.samsung.com/is/content/samsung/assets/global/ir/docs/2026_3Q_conference_eng.pdf",
+    "title": "Samsung Electronics 3Q 2026 Earnings Call presentation",
+    "published": "about 29 Oct 2026",
+    "quote": "Revenue KRW 195.3T ... QoQ +14% YoY +127%",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/005930.KS/key-statistics/",
+    "title": "Yahoo Finance key statistics 005930.KS",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price KRW 191,700.00 (at close); 'Forward P/E' 1.98",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "K-IFRS, audited annual statements. Net income and equity are attributable to owners of the parent. Forward P/E: no source found that publishes price / NEXT fiscal year consensus EPS and could be opened. MarketScreener, StockAnalysis, GuruFocus, Simply Wall St and Investing.com returned 403, and the FT forecasts page is paywalled. Yahoo Finance key-statistics (opened 30 Nov 2026) shows a 'Forward P/E' of 1.98, but it does not state which fiscal year's EPS it uses and it does not match Yahoo's own Analysis page (next-year 2027 average EPS estimate 77,490.04 gives about 2.5 at KRW 191,700), so it looks erroneous. It is recorded here for reference only and is not used as forward_pe."
+ },
+ {
+  "name": "Yara International",
+  "exchange_ticker": "Oslo Bors:YAR",
+  "fiscal_year_label": "FY ended 31 Dec 2025",
+  "currency": "USD",
+  "unit": "million US dollars",
+  "revenue": 15715,
+  "revenue_prior": 13934,
+  "operating_income": 1571,
+  "net_income": 1368,
+  "equity_end": 8724,
+  "equity_prior_end": 6988,
+  "revenue_growth": 0.1278,
+  "operating_margin": 0.1,
+  "roe": 0.1741,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": null,
+  "latest_period_growth": "3Q 2026 revenue and other income USD 4,478m vs 4,108m in 3Q 2025, about +9.0% YoY (computed from the company table); YTD 2026 13,165 vs 11,703 (about +12.5%)",
+  "sources": [
+   {
+    "url": "https://www.yara.com/siteassets/investors/057-reports-and-presentations/quarterly-reports/2025/4q-2025/yara-4q-2025-report.pdf",
+    "title": "Yara fourth-quarter report 2025",
+    "published": "11 Feb 2026",
+    "quote": "USD millions 4Q 2025 4Q 2024 2025 2024: Revenue and other income 4,012 3,419 15,715 13,934 | Operating income/(loss) 443 (3) 1,571 686 | Net income/(loss) attributable to Shareholders of the parent 343 (290) 1,368 14 | Total equity attributable to shareholders of the parent 8,724 6,988 (31 Dec 2025 / 31 Dec 2024)",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.yara.com/corporate-releases/yara-reports-strong-fourth-quarter-and-full-year-results/",
+    "title": "Yara reports strong fourth quarter and full year results",
+    "published": "11 Feb 2026",
+    "quote": "In 2025, Yara reported revenues of USD 15.7 billion.",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.yara.com/siteassets/investors/057-reports-and-presentations/quarterly-reports/2026/3q-2026/yara-3q-2026-report.pdf",
+    "title": "Yara third-quarter report 2026",
+    "published": "21 Oct 2026",
+    "quote": "Revenue and other income 4,478 4,108 13,165 11,703 (3Q 2026, 3Q 2025, YTD 2026, YTD 2025)",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/YAR.OL/key-statistics/",
+    "title": "Yahoo Finance key statistics YAR.OL",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price NOK 380.50 (at close); 'Forward P/E' 7.29",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "IFRS, USD reporting currency. Revenue here is the company's top line 'Revenue and other income'. The narrower 'Revenue' line in the revenue note is 15,623 (2025) vs 13,868 (2024), and 'Revenue from contracts with customers' is 15,554 vs 13,806. 2024 net income was only 14, so earnings growth is not meaningful. Forward P/E: no source found that publishes price / NEXT fiscal year consensus EPS and could be opened. MarketScreener, StockAnalysis, GuruFocus, Simply Wall St and Investing.com returned 403, and the FT forecasts page is paywalled. Yahoo Finance key-statistics (opened 30 Nov 2026) shows a 'Forward P/E' of 7.29, but it does not state which fiscal year's EPS it uses and the Analysis page shows no EPS estimates to check it against. It is also quoted in NOK against USD earnings, so the currency basis is unclear. It is recorded here for reference only and is not used as forward_pe."
+ },
+ {
+  "name": "Aston Martin Lagonda Global Holdings",
+  "exchange_ticker": "LSE:AML",
+  "fiscal_year_label": "FY ended 31 Dec 2025",
+  "currency": "GBP",
+  "unit": "million pounds",
+  "revenue": 1257.7,
+  "revenue_prior": 1583.9,
+  "operating_income": -259.2,
+  "net_income": -493.2,
+  "equity_end": 316.3,
+  "equity_prior_end": 740.2,
+  "revenue_growth": -0.2059,
+  "operating_margin": -0.2061,
+  "roe": -0.9336,
+  "forward_pe": null,
+  "forward_pe_source": "not found (loss-making)",
+  "segment_note": null,
+  "latest_period_growth": "Q3 2026 revenue 388.7 vs 285.2 million pounds, +36% YoY; YTD 2026 1,017.3 vs 739.6, +38% (company-stated)",
+  "sources": [
+   {
+    "url": "https://www.astonmartin.com/-/media/corporate/documents/fy-results-2025/aston-martin-lagonda-fy-2025-results.pdf?rev=cfee91d19eda4499b80f930b2012072c",
+    "title": "Aston Martin Lagonda Global Holdings plc - Preliminary results for the twelve months ended 31 December 2025",
+    "published": "about 25 Feb 2026 (PDF created 24 Feb 2026)",
+    "quote": "Revenue 1,257.7 1,583.9 (21%) | Adjusted EBIT (189.2) (82.8) | Operating (loss)/profit (259.2) (99.5) | (Loss)/profit attributable to: Owners of the Group (493.2) (323.5) | Equity attributable to owners of the Group 316.3 740.2",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.astonmartin.com/-/media/corporate/documents/2026/aston-martin-lagonda-q3-2026-results.pdf?rev=b7706eafa54844f98d4a4dd18dcff50e",
+    "title": "Aston Martin Lagonda - Results for the third quarter and nine months ended 30 September 2026",
+    "published": "about 28 Oct 2026 (PDF created 27 Oct 2026)",
+    "quote": "Revenue 1,017.3 739.6 38% 388.7 285.2 36% (YTD 2026, YTD 2025, Q3 2026, Q3 2025)",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/AML.L/key-statistics/",
+    "title": "Yahoo Finance key statistics AML.L",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price GBp 29.74 (intraday); 'Forward P/E' -- (none shown)",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "IFRS. Operating income here is the statutory operating loss. Adjusted EBIT (the company's adjusted operating measure) was (189.2) vs (82.8). Equity attributable to owners fell from 740.2 to 316.3, so ROE on average equity is a very large negative number and of little use. Yahoo Finance shows no Forward P/E for AML.L. Return on equity left n/a: equity to owners fell from GBP 740.2M to GBP 316.3M, so the ratio (about -93%) is not meaningful.",
+  "roe_not_meaningful": true
+ },
+ {
+  "name": "Infineon Technologies",
+  "exchange_ticker": "XETRA:IFX",
+  "fiscal_year_label": "FY ended 30 Sep 2026",
+  "currency": "EUR",
+  "unit": "million euro",
+  "revenue": 16353,
+  "revenue_prior": 14662,
+  "operating_income": 2214,
+  "net_income": 1512,
+  "equity_end": 18575,
+  "equity_prior_end": 17051,
+  "revenue_growth": 0.1153,
+  "operating_margin": 0.1354,
+  "roe": 0.0849,
+  "forward_pe": null,
+  "forward_pe_source": "not found",
+  "segment_note": "Power & Sensor Systems (PSS), FY 2026 vs FY 2025 (segment structure used during FY26; prior year restated for transfer of 'Power Drivers & Signal ICs' from GIP to PSS): Segment Revenue 5,670 vs 4,291 (+32%); Segment Result 1,374 vs 674; Segment Result Margin 24.2% vs 15.7%. Q4 FY 2026 PSS: revenue 1,796 (Q4 FY25 1,210, +48%), Segment Result 554, margin 30.8%. Under the new three-segment structure shown as supplementary information (Automotive, Edge Systems, Power Systems), 'Power Systems' FY 2026 Segment Revenue 5,434 vs 4,139 (+31%), Segment Result 1,277 vs 624, margin 23.5% vs 15.1%.",
+  "latest_period_growth": "Q4 FY2026 (Jul-Sep 2026) revenue 4,706 vs 3,943 million euro, +19% YoY (company-stated); +13% QoQ",
+  "sources": [
+   {
+    "url": "https://www.infineon.com/assets/row/public/documents/corporate/press/2026/infpr202611-025e.pdf",
+    "title": "Infineon closes FY 2026 with record quarter; expects revenue growth of more than 20 percent ... (press release infpr202611.025e)",
+    "published": "10 Nov 2026",
+    "quote": "Consolidated Statement of Profit or Loss, FY 2026 FY 2025: Revenue 16,353 14,662 | Operating profit 2,214 1,515 | Profit (loss) for the period 1,512 1,015 | Attributable to: Shareholders and hybrid capital investors of Infineon Technologies AG 1,512 1,015 | Total equity 18,575 (30 Sep 2026) 17,051 (30 Sep 2025)",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://www.infineon.com/assets/row/public/documents/corporate/press/2026/infpr202611-025e.pdf",
+    "title": "Infineon FY 2026 press release - segment tables",
+    "published": "10 Nov 2026",
+    "quote": "Power & Sensor Systems: Segment Revenue 1,796 1,442 25 1,210 48 5,670 4,291 32 | Segment Result 554 359 54 176 +++ 1,374 674 +++ | Power Systems: Segment Revenue ... 5,434 4,139 31 | Segment Result ... 1,277 624",
+    "primary_or_secondary": "primary"
+   },
+   {
+    "url": "https://finance.yahoo.com/quote/IFX.DE/key-statistics/",
+    "title": "Yahoo Finance key statistics IFX.DE",
+    "published": "retrieved 30 Nov 2026",
+    "quote": "Price EUR 44.84 (intraday); 'Forward P/E' 15.26",
+    "primary_or_secondary": "secondary (reference only, not used)"
+   }
+  ],
+  "notes": "IFRS. Net income = profit attributable to shareholders and hybrid capital investors (no noncontrolling interests). Equity = total equity, which includes hybrid capital of 602 at both dates. Excluding hybrid capital, average equity is 17,211 and ROE is about 8.8%, against the hybrid-inclusive about 8.5% in the roe field. Infineon's headline profit measure is Segment Result: 3,223 for FY26 (19.7% margin) vs 2,560 for FY25. Forward P/E: no source found that publishes price / NEXT fiscal year consensus EPS and could be opened. MarketScreener, StockAnalysis, GuruFocus, Simply Wall St and Investing.com returned 403, and the FT forecasts page is paywalled. Yahoo Finance key-statistics (opened 30 Nov 2026) shows a 'Forward P/E' of 15.26, but it does not state which fiscal year's EPS it uses and it does not match Yahoo's own Analysis page (next-year 2027 average EPS estimate 3.89 gives about 11.5 at EUR 44.84). That page's 2026 estimates are also internally inconsistent (average 2.87 above the high estimate of 1.83). It is recorded here for reference only and is not used as forward_pe."
+ }
+]

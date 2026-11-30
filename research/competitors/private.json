@@ -1,0 +1,516 @@
+[
+  {
+    "name": "Antech (Mars veterinary diagnostics, incl. Heska)",
+    "owner": "Mars, Incorporated (private), Mars Petcare Science & Diagnostics division",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "No figures published. IDEXX names the Mars brands Antech Diagnostics, Heska, scil animal care and Antech-Asia Veterinary Diagnostics as competitors.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/874716/000087471626000038/idxx-20251231.htm",
+        "title": "IDEXX Laboratories, Inc. Form 10-K for fiscal year 2025",
+        "published": "2026-02-20",
+        "quote": "We compete with a number of companies in most geographic locations in North America including Mars, Incorporated brands Antech Diagnostics and Heska",
+        "primary_or_secondary": "primary (competitor's filing; context only)"
+      },
+      {
+        "url": "https://news.google.com/rss/search?q=Mars%20Science%20%26%20Diagnostics%20Antech&hl=en-US&gl=US&ceid=US:en",
+        "title": "Google News RSS search: Mars Science & Diagnostics Antech",
+        "published": "2026-11-19",
+        "quote": "Mars taps Andres-Luna to lead Science & Diagnostics - PetfoodIndustry",
+        "primary_or_secondary": "secondary (headline as listed in Google News RSS; article not opened)"
+      }
+    ],
+    "notes": "Mars is private and publishes no revenue or profit for Antech/Heska. Checked: web search, Google News, IDEXX 10-K, antechdiagnostics.com/about (opened 2026-11-30; it has no lab count or size figures in the page text).",
+    "unverified_leads": [
+      {
+        "figure": "More than 70 laboratories across the U.S. (claim not found on the opened page)",
+        "claimed_source": "https://antechdiagnostics.com/about",
+        "source_name": "Antech website",
+        "status": "UNVERIFIED: page not opened or figure not found on the opened page; search-summary only. Do not use."
+      }
+    ]
+  },
+  {
+    "name": "Fidelity Investments",
+    "owner": "FMR LLC (private)",
+    "fiscal_year_label": "FY2025 (calendar year)",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": 37700,
+    "revenue_prior": 32700,
+    "operating_income": 12700,
+    "revenue_growth": 0.15,
+    "operating_margin": 0.3369,
+    "other_scale": "More than 80,000 associates; assets under administration $18.0 trillion; managed assets $7.1 trillion (2025 Annual Report).",
+    "status": "figures published",
+    "sources": [
+      {
+        "url": "https://about.fidelity.com/_files/ugd/163ca5_dfca73d35f224b419c0463d3226f347c.pdf",
+        "title": "Fidelity Investments 2025 Annual Report (PDF linked from about.fidelity.com/data-and-insights/2025-annual-report)",
+        "published": "2026-02-26 (PDF creation date; press coverage 2026-03-02)",
+        "quote": "We ended the year with $37.7 billion in revenue, up 15% from the prior year. We increased operating income by 24% to $12.7 billion.",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://about.fidelity.com/_files/ugd/163ca5_dfca73d35f224b419c0463d3226f347c.pdf",
+        "title": "Fidelity Investments 2025 Annual Report",
+        "published": "2026-02-26",
+        "quote": "Fidelity employs more than 80,000 associates ... Assets under administration $18.0 trillion ... Managed assets $7.1 trillion",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://www.marketsmedia.com/fidelity-investments-had-record-32-7bn-revenue/",
+        "title": "Fidelity Investments Reports Record $32.7bn Revenue - Markets Media",
+        "published": "2025-02-18",
+        "quote": "FMR LLC, comprising Fidelity Financial Services and FMR's diversified businesses, recorded revenue of $32.7 billion, up 16% from 2023. Operating income, at $10.3 billion, was 21% higher than the prior year.",
+        "primary_or_secondary": "secondary (reproduces FMR 2024 annual report letter)"
+      }
+    ],
+    "notes": "Operating margin 12.7/37.7. The report notes: 'Financial results differ from FMR LLC consolidated financial statements due to differences in the classification of revenues and expenses and across operating and non-operating income.' 2024 operating income was $10.3bn (secondary). 2024 revenue $32.7bn is consistent with the stated 15% growth (37.7/32.7 = about 15.3%). revenue_growth uses the reported 15%.",
+    "unverified_leads": []
+  },
+  {
+    "name": "TP-Link",
+    "owner": "TP-Link Systems Inc. (Irvine, California); owned solely by Jeffrey (Jianjun) Chao and Hillary Chao per company fact sheet. Separate from TP-LINK Technologies Co., Ltd. (mainland China)",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "Company: 1.7 billion global users, 170+ countries, 42 subsidiaries, 3 manufacturing bases, claims 'NO. 1 Wi-Fi Product Provider'. Company citing Dell'Oro: under 10% share of North American residential Wi-Fi router sales in 2024 when ISP-provided routers are included.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://www.tp-link.com/us/about/about-us/",
+        "title": "TP-Link About Us",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "1.7 Billion Global Users 4 R&D Centers 3 Manufacturing Bases* 170 + Countries 42 Subsidiaries 4 Service Centers NO. 1 Wi-Fi Product Provider",
+        "primary_or_secondary": "primary (company claim)"
+      },
+      {
+        "url": "https://www.tp-link.com/us/landing/fact-sheet/",
+        "title": "TP-Link Systems, Inc. Fact Sheet",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "According to market research from Dell'Oro Group, Inc., when ISP-provided routers are taken into account, TP-Link's market share of residential Wi-Fi router sales in North America in 2024 was under 10%.",
+        "primary_or_secondary": "primary (company citing third-party research)"
+      },
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/1511737/000151173726000056/ubnt-20260630.htm",
+        "title": "Ubiquiti Inc. Form 10-K for fiscal year ended 30 Jun 2026",
+        "published": "2026-08-21",
+        "quote": "In the CPE market, our competitors include Cambium Networks, MikroTîk, Tarana Wireless and TP-Link Technologies.",
+        "primary_or_secondary": "primary (competitor's filing; context)"
+      }
+    ],
+    "notes": "Private; publishes no revenue or profit. Checked: tp-link.com about and fact sheet (opened), web search, Google News, Ubiquiti/Netgear 10-K mentions. The '17.8% global WLAN share' claim seen in a search summary was not on the opened pages and is not recorded.",
+    "unverified_leads": [
+      {
+        "figure": "No. 1 global WLAN provider for 11 consecutive years with 17.8% global share",
+        "claimed_source": "https://www.tp-link.com/ (press release, not located)",
+        "source_name": "TP-Link (unlocated)",
+        "status": "UNVERIFIED: page not opened or figure not found on the opened page; search-summary only. Do not use."
+      }
+    ]
+  },
+  {
+    "name": "Blue Yonder",
+    "owner": "Panasonic Holdings (within Panasonic Connect segment)",
+    "fiscal_year_label": "Blue Yonder FY2025 (as reported by Blue Yonder with its Q4 2025 update, Feb 2026)",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": 1420,
+    "revenue_prior": 1360,
+    "operating_income": null,
+    "revenue_growth": 0.0441,
+    "operating_margin": null,
+    "other_scale": "FY25: 114 new customers; SaaS revenue +10.4%; net revenue retention 103.8%. Panasonic Connect segment (FY to Mar 2026): sales ¥1,380.3bn (+5%), adjusted operating profit ¥94.5bn (+¥13.8bn).",
+    "status": "partial",
+    "sources": [
+      {
+        "url": "https://cfotech.com.au/story/blue-yonder-grows-fy25-revenue-boosts-ai-supply-chain",
+        "title": "Blue Yonder grows FY25 revenue & boosts AI supply chain - CFOtech Australia",
+        "published": "2026-02-10",
+        "quote": "Blue Yonder reported FY25 revenue of USD $1.42 billion ... SaaS revenue grew 10.4% year on year in FY25, and net revenue retention was 103.8%.",
+        "primary_or_secondary": "secondary (reports Blue Yonder's Q4 2025 release; Business Wire original returned 403)"
+      },
+      {
+        "url": "https://www.digitalcommerce360.com/2025/02/17/blue-yonder-ai-fiscal-year-2024-revenue/",
+        "title": "Blue Yonder reports $1.36 billion in 2024 revenue and expands AI - Digital Commerce 360",
+        "published": "2025-02-17",
+        "quote": "Blue Yonder reports $1.36 billion in 2024 revenue ... In its fiscal year 2024, the company added 132 new customers",
+        "primary_or_secondary": "secondary"
+      },
+      {
+        "url": "https://news.mynavi.jp/article/20260513-4456678/",
+        "title": "【決算深読み】パナソニック、今期はAI攻勢で利益倍増の目論見 - マイナビニュース",
+        "published": "2026-05-13",
+        "quote": "コネクトの売上高は前年比5%増の1兆3803億円、調整後営業利益は138億円増の945億円。... Blue Yonderの2026年度見通しは、スタンドアローンでの売上高が前年比1億400万ドル増加の15億5100万ドル、調整後EBITDAは1400万ドル増の2億8700万ドル、調整後営業利益は2600万ドル増の3000万ドルを見込む。",
+        "primary_or_secondary": "secondary (reports Panasonic's 12 May 2026 results briefing)"
+      },
+      {
+        "url": "https://cloud.watch.impress.co.jp/docs/news/2069895.html",
+        "title": "パナソニック コネクト 樋口泰行プレジデント・CEO、Blue Yonder黒字化に手応えも... - クラウド Watch",
+        "published": "2025-12-10",
+        "quote": "Blue Yonder単独の調整後営業利益も、間もなく黒字化を見込む",
+        "primary_or_secondary": "secondary (quotes Panasonic Connect CEO)"
+      }
+    ],
+    "notes": "Blue Yonder's actual operating result is not stated outright in any page opened. Panasonic's FY3/27 guidance (Mynavi) gives standalone Blue Yonder sales of $1,551m (+$104m) and adjusted operating profit of $30m (+$26m). Subtracting those gives FY3/26 (Apr 2025-Mar 2026) actuals of about $1,447m sales and about $4m adjusted operating profit (adjusted EBITDA about $273m). Those are derived by subtraction, not quoted, so they are not in the main fields. Panasonic's primary IR pages (holdings.panasonic) returned 403 (Akamai), and businesswire.com returned 403. Revenue basis: Blue Yonder's own FY25 ($1.42bn) vs Panasonic's April-March standalone basis (derived about $1.447bn), so the periods differ. revenue_growth is computed as 1420/1360 - 1.",
+    "unverified_leads": []
+  },
+  {
+    "name": "Shanghai Micro Electronics Equipment (SMEE)",
+    "owner": "Unlisted; reported as affiliated with Shanghai Electric Group",
+    "fiscal_year_label": "FY2025",
+    "currency": "CNY",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "No revenue published. Dec 2025: RMB 110 million step-and-scan tool contract from China's Ministry of Science and Technology. Nov 2026 (company claim via TrendForce): more than 10 million wafers processed on its tools, more than 90% of key components sourced in China.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://www.trendforce.com/news/2025/12/26/news-chinas-smee-reportedly-wins-rmb-110m-lithography-tool-contract-amid-domestic-push/",
+        "title": "[News] China's SMEE Reportedly Wins RMB 110M Lithography Tool Contract Amid Domestic Push - TrendForce",
+        "published": "2025-12-26",
+        "quote": "China's Ministry of Science and Technology announced on the 25th that it will invest roughly RMB 110 million to award a contract for a step-and-scan lithography system produced by domestic equipment maker SMEE ... SMEE is affiliated with Shanghai Electric Group",
+        "primary_or_secondary": "secondary"
+      },
+      {
+        "url": "https://www.trendforce.com/news/2026/11/09/news-chinas-smee-showcases-lithography-systems-with-90-localized-parts-claims-10m-wafer/",
+        "title": "[News] China's SMEE Showcases Lithography Systems with 90%+ Localized Parts, Claims 10M+ Wafers Processed - TrendForce",
+        "published": "2026-11-09",
+        "quote": "collectively supporting the processing of more than 10 million wafers, with equipment availability exceeding 92%",
+        "primary_or_secondary": "secondary (relays company claims)"
+      }
+    ],
+    "notes": "Unlisted; no financial statements published. Checked: English and Chinese web search, Google News, TrendForce (opened).",
+    "unverified_leads": [
+      {
+        "figure": "Delivered over 500 stepper lithography systems by Aug 2025",
+        "claimed_source": "https://tomshardware.com/tech-industry/semiconductors/chinese-chipmaking-tool-roadmap-examined",
+        "source_name": "Tom's Hardware (secondary; not opened)",
+        "status": "UNVERIFIED: page not opened or figure not found on the opened page; search-summary only. Do not use."
+      }
+    ]
+  },
+  {
+    "name": "Koch Fertilizer",
+    "owner": "Koch, Inc. (private) via Koch Ag & Energy Solutions",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "More than 12 million metric tons of fertilizer manufactured, marketed and distributed a year; five production facilities in the US, one in Canada, more than 50 terminals; Wever, Iowa plant (3.5 million metric tons a year) bought for $3.6bn in Aug 2024; 50/50 partner with CF in Point Lisas, Trinidad (720,000 tons ammonia a year). Parent Koch, Inc. has 130,000 employees.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://kochfertilizer.com/products",
+        "title": "Koch Fertilizer - Products",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "At Koch Fertilizer, we manufacture, market and distribute more than 12 million metric tons of fertilizer products annually.",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://kochfertilizer.com/about",
+        "title": "Koch Fertilizer - About",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "With five production facilities in the United States, one in Canada, and more than 50 terminals ... As part of Koch, Inc., a privately held company with 130,000 employees operating in 60 countries",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://kochfertilizer.com/newsroom/koch-ag-energy-solutions-completes-acquisition-of-wever-iowa",
+        "title": "Koch Ag & Energy Acquires Wever, Iowa Fertilizer Plant",
+        "published": "2024-08-29",
+        "quote": "completed its acquisition of OCI Global's fertilizer plant in Wever, Iowa, for $3.6 billion ... has the capacity to produce 3.5 million metric tons of nitrogen fertilizers and diesel exhaust fluid annually",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/1324404/000132440426000007/cf-20251231.htm",
+        "title": "CF Industries Holdings, Inc. Form 10-K for fiscal year 2025",
+        "published": "2026-02-25",
+        "quote": "The Point Lisas facility in Trinidad is owned jointly through a 50/50 venture with Koch Fertilizer LLC. This facility has the capacity to produce 720,000 tons of ammonia annually",
+        "primary_or_secondary": "primary (competitor's filing)"
+      }
+    ],
+    "notes": "Koch is private and publishes no revenue or profit for Koch Fertilizer; only volume and capacity figures. The 12 Mt includes marketed and distributed product, not just own production.",
+    "unverified_leads": []
+  },
+  {
+    "name": "Automobili Lamborghini",
+    "owner": "Volkswagen Group (via Audi Group)",
+    "fiscal_year_label": "FY2025 (calendar year)",
+    "currency": "EUR",
+    "unit": "millions",
+    "revenue": 3200,
+    "revenue_prior": 3090,
+    "operating_income": 768,
+    "revenue_growth": 0.033,
+    "operating_margin": 0.24,
+    "other_scale": "10,747 cars delivered in 2025 (2024: 10,687); 94% of delivered cars personalised.",
+    "status": "figures published",
+    "sources": [
+      {
+        "url": "https://www.audi-mediacenter.com/en/press-releases/automobili-lamborghini-consolidates-growth-in-2025-with-best-ever-results-for-deliveries-and-revenue-17073",
+        "title": "Automobili Lamborghini consolidates growth in 2025 with best-ever results for deliveries and revenue (Audi media release)",
+        "published": "2026-03-19",
+        "quote": "reaching €3.20 billion, up 3.3% compared with the previous year ... posting operating income of €768 million and profitability of 24%, slightly down on the previous year",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://www.audi.com/en/media-releases/automobili-lamborghini-accelerates-in-2024-another-record-year-for-sales-operating-profit-and-deliveries-16575",
+        "title": "Automobili Lamborghini accelerates in 2024: another record year for sales, operating profit, and deliveries (Audi media release)",
+        "published": "2025-03-20",
+        "quote": "Ceiling of 3 billion euro of revenues exceeded for the first time (3.09 billion euros) Operating profit at all-time high: 835 million euro Global sales up: 10,687 cars delivered",
+        "primary_or_secondary": "primary"
+      }
+    ],
+    "notes": "2024 operating profit was €835m, so operating income fell about 8% in 2025. revenue_growth uses the reported 3.3% (rounded figures 3.20/3.09 give about 3.6%). Operating margin is the reported 'profitability' (24%).",
+    "unverified_leads": []
+  },
+  {
+    "name": "McLaren Automotive",
+    "owner": "Parent McLaren Automotive Holdings Limited was acquired by CYVN Holdings LLC (Abu Dhabi) on 2 Apr 2025, per the 2024 accounts. Reports that it was then combined with Forseven under McLaren Group Holdings Limited (formerly Foreight Limited) are not confirmed by the filings opened.",
+    "fiscal_year_label": "FY2024 (year to 31 Dec 2024; latest filed). FY2025 accounts not yet filed, due 31 Dec 2026",
+    "currency": "GBP",
+    "unit": "millions",
+    "revenue": 693.954,
+    "revenue_prior": 377.059,
+    "operating_income": -99.117,
+    "revenue_growth": 0.8404,
+    "operating_margin": -0.1428,
+    "other_scale": "3,189 vehicles sold in 2024 (2023: 2,248). Loss before tax £135.2m (2023: £843.3m, incl. £375m impairment).",
+    "status": "figures published",
+    "sources": [
+      {
+        "url": "https://find-and-update.company-information.service.gov.uk/company/01967717/filing-history/MzQ4NDQzMzc1NWFkaXF6a2N4/document?format=pdf&download=0",
+        "title": "McLaren Automotive Limited (01967717) Full accounts made up to 31 December 2024 (Companies House)",
+        "published": "2025-10-10 (filed; approved 2025-09-30)",
+        "quote": "Turnover 5 693,954 377,059 ... Operating loss 7 (99,117) (751,438) ... Vehicles sold 3,189 2,248",
+        "primary_or_secondary": "primary (statutory accounts; OCR of scanned PDF, £000)"
+      },
+      {
+        "url": "https://find-and-update.company-information.service.gov.uk/company/01967717",
+        "title": "McLaren Automotive Limited - Companies House overview",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "Next accounts made up to 31 December 2025 due by 31 December 2026 Last accounts made up to 31 December 2024",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://find-and-update.company-information.service.gov.uk/company/14925259/filing-history/MzQ4Mzc3ODMwOWFkaXF6a2N4/document?format=pdf&download=0",
+        "title": "McLaren Group Holdings Limited (formerly Foreight Limited) (14925259) Group accounts to 31 December 2024",
+        "published": "2025-10-06 (filed)",
+        "quote": "Revenue 5 894,862 869,079 ... Operating loss 6 (98,800,116) (75,874,684)",
+        "primary_or_secondary": "primary (pre-merger Forseven/Foreight entity, in £ not £000; not McLaren's car business)"
+      }
+    ],
+    "notes": "Units: GBP millions, converted from £000 in the accounts. These are FY2024 figures, the latest filed; FY2025 accounts for both McLaren Automotive Ltd and McLaren Group Holdings Ltd were not on Companies House at 30 Nov 2026 (due by 31 Dec 2026). McLaren Group Holdings' 2024 group accounts cover the pre-merger Forseven/Foreight business (revenue £0.9m), not McLaren cars, so they are not used. McLaren Racing (F1) is separate: press reports 2025 turnover of £588m with a loss (headline below). Figures were read by OCR from the scanned PDF; spot-check against the PDF before publishing.",
+    "unverified_leads": [
+      {
+        "figure": "McLaren Racing 2025: turnover £588.5m (2024: £488.4m); operating loss £42.8m (2024: profit £48.5m), a different business",
+        "claimed_source": "https://www.gpblog.com/en/news/mclarens-record-ps588m-year-ends-in-a-loss-as-zak-browns-pay-soars",
+        "source_name": "GPblog (secondary; not opened)",
+        "status": "UNVERIFIED: page not opened or figure not found on the opened page; search-summary only. Do not use."
+      }
+    ]
+  },
+  {
+    "name": "Alsco",
+    "owner": "Alsco Inc. (private, family-owned)",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "Company: operates in 12 countries; founded 1889. No revenue or headcount published.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://www.alsco.com/about-us/",
+        "title": "Why Alsco Uniforms - Alsco",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "Alsco Uniforms is a global leader in commercial laundry, uniform rental, linen services, and facility services, trusted by businesses in 12 countries.",
+        "primary_or_secondary": "primary"
+      }
+    ],
+    "notes": "Private; no financial statements published. No current Forbes estimate found. Third-party database estimates (ZoomInfo $3.3bn vs IBISWorld $500m) differ by a factor of six; not recorded.",
+    "unverified_leads": [
+      {
+        "figure": "Revenue $3.3 billion (database estimate)",
+        "claimed_source": "https://www.zoominfo.com/c/alsco-inc/2622666",
+        "source_name": "ZoomInfo (third-party estimate; not opened)",
+        "status": "UNVERIFIED: page not opened or figure not found on the opened page; search-summary only. Do not use."
+      }
+    ]
+  },
+  {
+    "name": "Würth Group",
+    "owner": "Würth family (private, Germany)",
+    "fiscal_year_label": "FY2025 (calendar year)",
+    "currency": "EUR",
+    "unit": "millions",
+    "revenue": 20700,
+    "revenue_prior": 20200,
+    "operating_income": 970,
+    "revenue_growth": 0.023,
+    "operating_margin": 0.0469,
+    "other_scale": "86,415 employees at end-2025 (2024: 88,393), about 44,000 in sales; e-business share 25.2%; equity ratio 50.5%.",
+    "status": "figures published",
+    "sources": [
+      {
+        "url": "https://www.emr-online.com/wurth-wurth-group-returns-to-growth/",
+        "title": "Würth - Würth Group returns to growth (EMR, reproducing Würth Group annual-results release of 7 May 2026)",
+        "published": "2026-05-07",
+        "quote": "closed the 2025 fiscal year reporting sales of EUR 20.7 billion (2024: EUR 20.2 billion). This corresponds to an increase of 2.3 percent ... The operating result, too, was up on the previous year at EUR 970 million (2024: EUR 940 million).",
+        "primary_or_secondary": "secondary (verbatim reprint of company release; wuerth.com blocked by a bot challenge)"
+      },
+      {
+        "url": "https://www.emr-online.com/wurth-group-reports-record-sales-in-2025/",
+        "title": "Würth - Group reports record sales in 2025 (EMR, reproducing Würth preliminary release of 14 Jan 2026)",
+        "published": "2026-01-14",
+        "quote": "According to the preliminary annual financial statements ... The operating result remains at last year's level (EUR 940 million before tax).",
+        "primary_or_secondary": "secondary"
+      },
+      {
+        "url": "https://www.emr-online.com/wurth-wurth-group-returns-to-growth/",
+        "title": "Würth - Würth Group returns to growth (EMR)",
+        "published": "2026-05-07",
+        "quote": "At the end of 2025, the Würth Group employed 86,415 people (2024: 88,393), around 44,000 of whom worked in sales.",
+        "primary_or_secondary": "secondary"
+      }
+    ],
+    "notes": "Conflict resolved: €940m was the preliminary figure (14 Jan 2026); the final annual statements (7 May 2026) give €970m (2024: €940m). Use €970m. Würth's 'operating result' is before tax (after financial result), not EBIT, so margins are not directly comparable with Fastenal's operating margin. revenue_growth uses the reported 2.3%.",
+    "unverified_leads": []
+  },
+  {
+    "name": "Cerro Flow Products",
+    "owner": "Marmon Holdings (Berkshire Hathaway), Plumbing & Refrigeration group",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "Not published for Cerro. Marmon revenue was $12.8bn in 2025 (+4.7%); Plumbing & Refrigeration group revenue was up 11.7%.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/1067983/000119312526083899/brka-20251231.htm",
+        "title": "Berkshire Hathaway Inc. Form 10-K for fiscal year 2025",
+        "published": "2026-03-02",
+        "quote": "Marmon's revenues were $12.8 billion in 2025, an increase of 4.7% compared to 2024. Comparative revenue increases in 2025 were generated by the Plumbing & Refrigeration group (11.7%), attributable to copper prices and spreads",
+        "primary_or_secondary": "primary (owner's filing; Marmon level only)"
+      },
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/89439/000008943926000008/mli-20251227.htm",
+        "title": "Mueller Industries, Inc. Form 10-K for fiscal year ended 27 Dec 2025",
+        "published": "2026-02-25",
+        "quote": "In the U.S. copper tube business, domestic competition includes Cerro Flow Products LLC, and Cambridge-Lee Industries LLC (a subsidiary of Industrias Unidas S.A. de C.V.)",
+        "primary_or_secondary": "primary (competitor's filing; context)"
+      },
+      {
+        "url": "https://news.google.com/rss/search?q=Cerro%20Flow%20Products&hl=en-US&gl=US&ceid=US:en",
+        "title": "Google News RSS search: Cerro Flow Products",
+        "published": "2026-02-12",
+        "quote": "Cerro Rebrand Signals Long-Term Investment in US-Made Copper Tubing - Contractor Magazine",
+        "primary_or_secondary": "secondary (headline as listed in Google News RSS; article not opened)"
+      }
+    ],
+    "notes": "Berkshire does not mention Cerro Flow Products in its 10-K text (Exhibit 21 lists Cerro Wire LLC, a different business). Third-party estimates are inconsistent and not recorded. cerroflow.com/about redirected (301), with no figures found.",
+    "unverified_leads": []
+  },
+  {
+    "name": "Cambridge-Lee Industries",
+    "owner": "Industrias Unidas S.A. de C.V. (IUSA), Mexico (private)",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "Company: manufacturing complex near Reading, Pennsylvania, with a refinery, multiple casting furnaces, three tube mills and a 90,000 sq ft distribution center.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://camlee.com/about/",
+        "title": "About Cambridge-Lee Industries LLC",
+        "published": "undated web page; accessed 2026-11-30",
+        "quote": "Our manufacturing complex, located near Reading, Pennsylvania, includes a refinery, multiple casting furnaces,three tube mills and a 90,000 sq. ft distribution center. ... We are a subsidiary of IUSA",
+        "primary_or_secondary": "primary"
+      },
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/89439/000008943926000008/mli-20251227.htm",
+        "title": "Mueller Industries, Inc. Form 10-K for fiscal year ended 27 Dec 2025",
+        "published": "2026-02-25",
+        "quote": "Cambridge-Lee Industries LLC (a subsidiary of Industrias Unidas S.A. de C.V.)",
+        "primary_or_secondary": "primary (competitor's filing; context)"
+      }
+    ],
+    "notes": "Neither Cambridge-Lee nor IUSA publishes financial statements. The earlier 'five plants' lead is superseded by the company page (three tube mills on one campus).",
+    "unverified_leads": []
+  },
+  {
+    "name": "NIBCO",
+    "owner": "NIBCO Inc. (private)",
+    "fiscal_year_label": "FY2025",
+    "currency": "USD",
+    "unit": "millions",
+    "revenue": null,
+    "revenue_prior": null,
+    "operating_income": null,
+    "revenue_growth": null,
+    "operating_margin": null,
+    "other_scale": "No figures published. Acquired UniTorq (valve actuation) in Sep 2026.",
+    "status": "not published",
+    "sources": [
+      {
+        "url": "https://www.sec.gov/Archives/edgar/data/89439/000008943926000008/mli-20251227.htm",
+        "title": "Mueller Industries, Inc. Form 10-K for fiscal year ended 27 Dec 2025",
+        "published": "2026-02-25",
+        "quote": "In the copper fittings market, our domestic competitors include NIBCO, Inc.",
+        "primary_or_secondary": "primary (competitor's filing; context)"
+      },
+      {
+        "url": "https://news.google.com/rss/search?q=NIBCO&hl=en-US&gl=US&ceid=US:en",
+        "title": "Google News RSS search: NIBCO",
+        "published": "2026-09-14",
+        "quote": "NIBCO Acquires Valve Automation Company UniTorq - Industrial Distribution",
+        "primary_or_secondary": "secondary (headline as listed in Google News RSS; article not opened)"
+      }
+    ],
+    "notes": "Private; no financial statements. nibco.com/about opened but its content is script-rendered and has no figures in the page text. Third-party estimates ($510m-$728m revenue) are inconsistent and not recorded.",
+    "unverified_leads": [
+      {
+        "figure": "Revenue $526m (FY2025, estimate)",
+        "claimed_source": "https://craft.co/nibco/competitors",
+        "source_name": "Craft.co (third-party estimate; not opened)",
+        "status": "UNVERIFIED: page not opened or figure not found on the opened page; search-summary only. Do not use."
+      }
+    ]
+  }
+]
