@@ -144,6 +144,9 @@ export async function fastNews(env: NodeJS.ProcessEnv = process.env, fetchImpl?:
   return items;
 }
 
+/** How long the GlobeNewswire feed is left alone after it and the relay are both refused. */
+export const GNW_BACKOFF_MS = 30 * 60_000;
+
 async function fastNewsFresh(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch | undefined, now: Date): Promise<NewsItem[]> {
   const since = now.getTime() - 24 * 3600_000;
   // Each feed's state goes on the health panel (a feed that fails is skipped here, so nothing else would say so).
@@ -151,9 +154,20 @@ async function fastNewsFresh(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch | u
     async (x) => { if (!fetchImpl) await import("../scout/health").then(({ reportHealth }) => reportHealth(source, true, `${x.length} items`)).catch(() => undefined); return x; },
     async (e) => { if (!fetchImpl) await import("../scout/health").then(({ reportHealth }) => reportHealth(source, false, e instanceof Error ? e.message : String(e))).catch(() => undefined); return [] as T[]; },
   );
-  // GlobeNewswire refuses Vercel's addresses ("Access Denied"): its feed falls back to the relay.
-  const wire = (w: (typeof WIRES)[number]) => (w.name === "GlobeNewswire" ? import("./relay-fetch").then(({ getTextOrRelay }) => getTextOrRelay(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 })).then((x) => x.body) : getText(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 }));
-  const jobs: Array<Promise<NewsItem[]>> = WIRES.map((w) => seen(w.name === "GlobeNewswire" ? "wire_globenewswire" : "wire_prnewswire", wire(w).then((x) => wireItems(x, w.name, w.url))));
+  // GlobeNewswire refuses Vercel's addresses ("Access Denied"): its feed falls back to the relay. When both are refused,
+  // the feed is left alone for GNW_BACKOFF_MS rather than asked twice every few minutes, which is what gets an address
+  // blocked; the health panel keeps the refusal until a later try works.
+  const gnwBackedOff = fetchImpl ? Promise.resolve(false)
+    : import("../scout/store").then(({ cacheGet }) => cacheGet<{ reason: string }>("backoff:wire_globenewswire")).then((c) => !!c && Date.now() - Date.parse(c.updatedAt) < GNW_BACKOFF_MS).catch(() => false);
+  const wire = (w: (typeof WIRES)[number]) => (w.name === "GlobeNewswire"
+    ? import("./relay-fetch").then(({ getTextOrRelay }) => getTextOrRelay(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 })).then((x) => x.body).catch(async (e) => {
+        if (!fetchImpl && /\b403\b/.test(String(e))) await import("../scout/store").then(({ cachePut }) => cachePut("backoff:wire_globenewswire", { reason: String(e).slice(0, 200) })).catch(() => undefined);
+        throw e;
+      })
+    : getText(w.url, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 }));
+  const jobs: Array<Promise<NewsItem[]>> = WIRES.map((w) => w.name === "GlobeNewswire"
+    ? gnwBackedOff.then((off) => (off ? ([] as NewsItem[]) : seen("wire_globenewswire", wire(w).then((x) => wireItems(x, w.name, w.url)))))
+    : seen("wire_prnewswire", wire(w).then((x) => wireItems(x, w.name, w.url))));
   for (const w of WORLD) jobs.push(getText(w.url, { headers: UA, fetchImpl, cacheMs: 30_000, timeoutMs: 6000, retries: 0 }).then((x) => worldItems(x, w.name, w.url)).catch(() => []));
   jobs.push(seen("nasdaq_halts", getText(HALTS, { headers: UA, fetchImpl, cacheMs: 10_000, timeoutMs: 6000, retries: 0 }).then(haltItems)));
   const ua = env.SEC_USER_AGENT?.trim();

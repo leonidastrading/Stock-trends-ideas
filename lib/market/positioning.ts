@@ -191,7 +191,7 @@ export function cotText(r: CotReading): string {
 }
 
 export function gammaText(g: GammaProfile): string {
-  return `${g.symbol} dealer gamma (estimate, Cboe chains ${g.asOf}): net ${big(g.netGex)} per 1% move, ${g.regime === "damping" ? "positive: dealers damp moves" : "negative: dealers amplify moves"}; gamma flip ${g.flip !== null ? `$${g.flip}` : "not within ±15%"}; call wall $${g.callWall ?? "?"}, put wall $${g.putWall ?? "?"} (spot $${g.spot.toFixed(2)})`;
+  return `${g.symbol} dealer gamma (estimate, option chains of ${g.asOf}): net ${big(g.netGex)} per 1% move, ${g.regime === "damping" ? "positive: dealers damp moves" : "negative: dealers amplify moves"}; gamma flip ${g.flip !== null ? `$${g.flip}` : "not within ±15%"}; call wall $${g.callWall ?? "?"}, put wall $${g.putWall ?? "?"} (spot $${g.spot.toFixed(2)})`;
 }
 
 /** Positioning for a card's stock, as a block for the research step (null if there is nothing). */

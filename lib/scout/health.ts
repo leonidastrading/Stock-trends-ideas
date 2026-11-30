@@ -11,7 +11,7 @@ import * as store from "./store";
 
 /** Sources and jobs watched beyond the trend desk's own: a label, what relies on it, and how long it may go without reporting. */
 export const WATCHED: Record<string, { label: string; about: string; staleHours: number }> = {
-  cboe_options: { label: "Cboe option chains", about: "Dealer gamma, open interest and the options readings on Positioning and on cards", staleHours: 80 },
+  cboe_options: { label: "Option chains (Cboe, else Nasdaq)", about: "Dealer gamma, open interest and the options readings on Positioning and on cards", staleHours: 80 },
   market_prices: { label: "Prices (Alpaca)", about: "Every paper entry, mark and chart", staleHours: 80 },
   news_stream: { label: "News stream (Alpaca)", about: "The News tab, the story desk, Drift and Upgrades", staleHours: 20 },
   wire_globenewswire: { label: "GlobeNewswire feed", about: "Press releases the minute they are out (News, press-release desk)", staleHours: 20 },

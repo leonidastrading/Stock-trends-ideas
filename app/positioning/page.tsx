@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 const INDEXES = ["SPY", "QQQ", "IWM"];
 const big = (n: number) => { const a = Math.abs(n); return `${n < 0 ? "−" : "+"}$${a >= 1e9 ? `${(a / 1e9).toFixed(2)}B` : `${Math.round(a / 1e6)}M`}`; };
 
-/** Positioning: futures (CFTC Commitments of Traders) and dealer gamma (estimated from Cboe option chains). */
+/** Positioning: futures (CFTC Commitments of Traders) and dealer gamma (estimated from Cboe option chains, or Nasdaq's when Cboe refuses). */
 export default async function PositioningPage() {
   if (!hasDatabase()) return <SetupNotice />;
   const now = new Date();
