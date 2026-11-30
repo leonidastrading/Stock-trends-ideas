@@ -23,9 +23,17 @@ export interface BookCall {
   excessSpy?: number | null;    // signed return less SPY's over the same days
   excessSector?: number | null; // signed return less the sector fund's
   borrow?: string | null;       // a short's borrow reading at entry: easy | hard | not shortable (null: not read)
+  /** The card's scores, for ranking under a daily cut. */
+  scores?: Partial<Record<RankBy, number | null>>;
+  /** Every name the call's source goes by (desk, origin tag, source label, inbox bot), for the source filter. */
+  sources?: string[];
 }
 
-export type SkipReason = "under minimum price" | "not shortable" | "already held the same way" | "conflict: opposite an open position" | "no room under the gross cap";
+/** Card scores the book can rank by when it chooses the day's new positions. Lateness ranks the least late first; the others the highest first. */
+export type RankBy = "rank" | "materiality" | "confidence" | "novelty" | "breadth" | "lateness";
+export const RANK_BY: RankBy[] = ["rank", "materiality", "confidence", "novelty", "breadth", "lateness"];
+
+export type SkipReason = "source not in the book" | "below the daily cut" | "under minimum price" | "not shortable" | "already held the same way" | "conflict: opposite an open position" | "no room under the gross cap";
 
 export interface Position {
   cardId: number; player: string; symbol: string; direction: "long" | "short"; entryDate: string;
@@ -48,12 +56,20 @@ export interface Book {
   positions: Position[]; skips: Skip[];
 }
 
-export interface BookRules { startValue: number; positionPct: number; grossCap: number | null; minPrice: number; notShortableSince?: string | null }
+export interface BookRules {
+  startValue: number; positionPct: number; grossCap: number | null; minPrice: number; notShortableSince?: string | null;
+  /** Book filters (settings, all off by default): the most new positions opened per entry day, the score that ranks them, and the sources taken. */
+  maxNewPerDay?: number | null; rankBy?: RankBy | null; include?: string[] | null; exclude?: string[] | null;
+}
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
-  const order = calls.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.cardId - b.cardId);
+  // Within a day, the ranking score first when one is set (so a daily cut keeps the best), else the card order.
+  const rankOf = (c: BookCall) => { const v = rules.rankBy ? c.scores?.[rules.rankBy] : null; return v === null || v === undefined ? -Infinity : rules.rankBy === "lateness" ? -v : v; };
+  const order = calls.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate) || (rules.rankBy ? rankOf(b) - rankOf(a) : 0) || a.cardId - b.cardId);
+  const has = (c: BookCall, list: string[]) => (c.sources ?? []).some((s) => list.some((x) => x.trim() && s.toLowerCase().includes(x.trim().toLowerCase())));
+  const openedOn = new Map<string, number>();
   const positions: Position[] = [];
   const skips: Skip[] = [];
   const open = new Map<string, Position>();
@@ -65,6 +81,7 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
     settle(c.entryDate);
     const value = rules.startValue + realized;
     const skip = (reason: SkipReason, heldBy: number | null = null) => skips.push({ cardId: c.cardId, player: c.player, symbol: c.symbol, direction: c.direction, entryDate: c.entryDate, reason, heldBy });
+    if ((rules.include?.length && !has(c, rules.include)) || (rules.exclude?.length && has(c, rules.exclude))) { skip("source not in the book"); continue; }
     if (!(c.entryPrice >= rules.minPrice)) { skip("under minimum price"); continue; }
     // A short the broker would not lend: not opened from the rule's date (still scored on the Scoreboard as an idea).
     const since = rules.notShortableSince === undefined ? NOT_SHORTABLE_SINCE : rules.notShortableSince;
@@ -76,6 +93,7 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
       else { held.conflicts.push(c.cardId); skip("conflict: opposite an open position", held.cardId); }
       continue;
     }
+    if (rules.maxNewPerDay !== null && rules.maxNewPerDay !== undefined && (openedOn.get(c.entryDate) ?? 0) >= rules.maxNewPerDay) { skip("below the daily cut"); continue; }
     const target = r2(value * rules.positionPct);
     // Whole shares, the nearest to the target, at least one (a $1,104 stock is one share, not none).
     const shares = Math.max(1, Math.round(target / c.entryPrice));
@@ -93,6 +111,7 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
     };
     positions.push(p);
     open.set(c.symbol, p);
+    openedOn.set(c.entryDate, (openedOn.get(c.entryDate) ?? 0) + 1);
     maxGrossPct = Math.max(maxGrossPct, (gross + dollars) / value);
   }
   settle("9999-12-31");

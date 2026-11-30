@@ -644,3 +644,11 @@ a.source-tag:hover { background: color-mix(in srgb, var(--accent) 14%, transpare
 
 /* "full answer" under a card's Still valid? line: looks like the link it replaced. */
 summary.recheck-full { display: inline-block; cursor: pointer; color: var(--accent, #6ea8fe); text-decoration: underline; }
+
+/* Equity curve (components/EquityCurve.tsx): two series, the site's surfaces and text inks. */
+:root { --series-1: #257de0; --series-2: #f47230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --series-1: #338ced; --series-2: #e76624; } }
+:root[data-theme="dark"] { --series-1: #338ced; --series-2: #e76624; }
+.equity-legend { display: flex; gap: 16px; color: var(--text-secondary); margin-bottom: 4px; }
+.equity-legend i, .equity-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.equity-tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }

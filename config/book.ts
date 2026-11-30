@@ -17,6 +17,13 @@ export const BOOK = {
    * here (1.0 = 100% of the account) would turn calls away once gross exposure would pass it.
    */
   grossCap: null as number | null,
+  /** Book filters, all off: the most new positions opened per entry day (null: no limit). */
+  maxNewPerDay: null as number | null,
+  /** The card score that ranks the day's calls under a daily cut: rank | materiality | confidence | novelty | breadth | lateness (least late first). null: card order. */
+  rankBy: null as "rank" | "materiality" | "confidence" | "novelty" | "breadth" | "lateness" | null,
+  /** Sources the book takes or leaves out, matched (any part, any case) against each call's desk, origin tag ("Insider buy"), source label and inbox bot. null: all. */
+  include: null as string[] | null,
+  exclude: null as string[] | null,
   /** Calls entered under this price stay ideas only: no position (spreads, borrow and halts make paper fills unreal there). */
   minPrice: 5,
   /**

@@ -1,4 +1,7 @@
 import { after } from "next/server";
+import { Suspense } from "react";
+import EquityCurve from "@/components/EquityCurve";
+import { loadBook } from "@/lib/scout/book-load";
 import { FREEZE } from "@/config/freeze";
 import SetupNotice from "@/components/SetupNotice";
 import { KIND_LABEL, SCOUT, type Kind } from "@/config/scout";
@@ -190,6 +193,10 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         </div>
       </section>
 
+      <Suspense fallback={<section className="card small muted">Loading the paper book&apos;s equity curve…</section>}>
+        <PaperCurve />
+      </Suspense>
+
       {tracks.some((t) => t.priceCheck) && (
         <section className="card small warn">
           <b>Price unverified, left out of the points:</b> {tracks.filter((t) => t.priceCheck).map((t, i) => <span key={t.cardId}>{i ? "; " : ""}<a href={`/cards/${t.cardId}`}>card #{t.cardId}</a> ({t.priceCheck})</span>)}. A recorded entry has to sit inside the range the stock traded in that day, and a close more than 40% from the one before it has to agree with the whole market&apos;s close; these calls are &quot;price unverified&quot; until they do.
@@ -379,5 +386,24 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         </div>
       </section>
     </>
+  );
+}
+
+/** The paper book's equity curve (open trades marked at each close), with the same money in SPY. Paper only. */
+async function PaperCurve() {
+  const data = await loadBook().catch(() => null);
+  if (!data) return <section className="card small muted">The paper book could not be loaded just now.</section>;
+  const { book, curve, measures } = data;
+  const open = book.positions.filter((p) => !p.closed).length, closed = book.positions.length - open;
+  const last = curve.at(-1);
+  const pctOf = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
+  return (
+    <section className="card">
+      <h2 style={{ marginTop: 0 }}>Paper portfolio</h2>
+      <p className="small secondary" style={{ marginTop: 0 }}>
+        Account value at each close: closed trades at their exit, the {open} open position{open === 1 ? "" : "s"} marked at that close ({closed} closed so far). Start ${book.start.toLocaleString("en-US")}; now ${book.value.toLocaleString("en-US")} ({pctOf(book.value / book.start - 1)}){last?.spy ? <>, against {pctOf(last.spy / book.start - 1)} for the same money in SPY from the first entry</> : null}. Per call: {measures.all.calls} scored, {measures.all.shareRight !== null ? `${Math.round(measures.all.shareRight * 100)}% right` : "none right yet"}. Paper only, no real orders; size and filters on the <a href="/book">Book</a>, the values as a table in the <a href="/api/export/book?table=daily">daily CSV</a>.
+      </p>
+      <EquityCurve points={curve} start={book.start} />
+    </section>
   );
 }

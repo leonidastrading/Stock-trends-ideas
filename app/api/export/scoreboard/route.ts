@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkBasicAuth } from "@/lib/auth";
 import { hasDatabase } from "@/lib/db";
+import { bookSettings } from "@/lib/scout/book-settings";
 import { LEDGER_COLUMNS, loadLedger } from "@/lib/scout/ledger";
 import { boardLines, PLAYER_LABEL, score, type Line } from "@/lib/scout/scoreboard";
 import * as store from "@/lib/scout/store";
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const asked = url.searchParams.get("v");
   const perCall = url.searchParams.get("rows") === "calls";
-  const [ledger, versions] = await Promise.all([loadLedger(), store.listVersions()]);
+  const [ledger, versions] = await Promise.all([loadLedger(bookSettings((k) => url.searchParams.get(k))), store.listVersions()]);
   const latest = versions.at(-1) ?? null;
   const view = asked === "latest" ? "latest" : asked === "frozen" && ledger.frozen ? "frozen" : "all";
   const cards = new Map((await store.allCards()).map((c) => [c.id, c.createdAt]));

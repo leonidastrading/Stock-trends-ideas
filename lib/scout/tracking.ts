@@ -10,6 +10,7 @@ import { UNIVERSE } from "@/config/universe";
 import type { MarketData } from "../alpaca";
 import { addDays, toEt } from "../time";
 import { DEADLINE_FROM_ENTRY_SINCE } from "./version";
+import { tradeDays } from "./time-limit";
 import { agree, entryVerdict, jumped, sanityBars, splitFactorSince, splitWords } from "./price-sanity";
 import * as store from "./store";
 import type { DailyBarRow, Track } from "./store";
@@ -227,7 +228,7 @@ export async function updateTracks(data: MarketData, now: Date): Promise<TrackRe
       // EXIT_RULE "time_limit_from_entry": the time limit counts from the entry, not the day the card was written (a
       // weekend card would otherwise lose up to three days).
       const limit = cardById.get(t.cardId)?.timeLimitDays;
-      const deadlineDate = t.cardDate >= DEADLINE_FROM_ENTRY_SINCE && limit ? addDays(bar.date, limit) : undefined;
+      const deadlineDate = t.cardDate >= DEADLINE_FROM_ENTRY_SINCE && limit ? addDays(bar.date, tradeDays(t.cardDate, limit)) : undefined;
       await store.setEntry(t.cardId, { ...e, deadlineDate });
       track = { ...t, ...e, ...(deadlineDate ? { deadlineDate } : {}) };
       report.entered.push(t.cardId);

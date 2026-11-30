@@ -18,6 +18,8 @@ import { checkExit, type ExitCheck } from "./exit-checks";
 import { frozenVersion } from "./freeze";
 import { loadIdeas } from "./ideas-load";
 import { PLAYER_LABEL, playerOf, storiesOf, toRound, type Round } from "./scoreboard";
+import { botOf } from "./card-files";
+import { originLink } from "./origin-tag";
 import { notScoredBecause, roundStatus } from "./scored";
 import * as store from "./store";
 
@@ -36,6 +38,18 @@ export interface Ledger { rows: Map<number, LedgerRow>; rounds: Round[]; book: B
 
 const r4 = (x: number | null | undefined) => (x === null || x === undefined ? null : Math.round(x * 10000) / 10000);
 
+const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+/** The card scores the book can rank by. */
+export function scoresOf(c: store.StoredCard): BookCall["scores"] {
+  const k = c.card?.scores as Partial<Record<string, number>> | undefined;
+  return { rank: num(c.rankScore), materiality: num(k?.materiality), confidence: num(c.card?.confidence), novelty: num(k?.novelty), breadth: num(k?.breadth_of_evidence), lateness: num(k?.lateness) };
+}
+/** Every name a call's source goes by, for the book's include and exclude lists: the desk, the origin tag ("Insider buy"), the source label and the idea term (an inbox bot's name). */
+export function sourcesOf(c: store.StoredCard, cand: store.Candidate | undefined, file?: store.CardFile): string[] {
+  const o = originLink(c.origin, cand?.term, cand?.observation, cand ? { label: cand.sourceLabel ?? null, url: cand.sourceUrl ?? null } : null);
+  return [PLAYER_LABEL[playerOf(c.origin, cand?.term)], o.tag, cand?.sourceLabel ?? "", cand?.term ?? "", file?.label ?? "", file?.filePath ? botOf(file.filePath) : ""].filter((x) => x);
+}
+
 /** Pure: the story each scorable round belongs to (its first card). */
 export function storyFirstOf(rounds: Round[]): Map<number, number> {
   const out = new Map<number, number>();
@@ -43,13 +57,17 @@ export function storyFirstOf(rounds: Round[]): Map<number, number> {
   return out;
 }
 
-/** `settings`: the book's size and cap to use instead of config/book.ts (re-sizing over the same calls; never a rule). */
-export async function loadLedger(settings: Partial<Pick<BookRules, "positionPct" | "grossCap" | "startValue">> = {}): Promise<Ledger> {
+export type BookSettings = Partial<Pick<BookRules, "positionPct" | "grossCap" | "startValue" | "maxNewPerDay" | "rankBy" | "include" | "exclude">>;
+
+/** `settings`: the book's size, cap and filters to use instead of config/book.ts (re-running the book over the same calls; never a rule). */
+export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
   const today = toEt(new Date()).date;
   const [cards, tracks, candidates, calibrated, entries, frozen] = await Promise.all([
     store.allCards(), store.allTracks(), store.candidatesSince(3650), store.calibratedVersionIds(), store.callEntries().catch(() => [] as store.CallEntry[]), frozenVersion(),
   ]);
+  const fileOf = new Map((await store.allCardFiles().catch(() => [] as store.CardFile[])).map((f) => [f.cardId, f]));
   const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
+  const candOf = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const trackOf = new Map(tracks.map((t) => [t.cardId, t]));
   const entryOf = new Map(entries.map((e) => [e.cardId, e]));
@@ -65,7 +83,8 @@ export async function loadLedger(settings: Partial<Pick<BookRules, "positionPct"
   const calls: BookCall[] = rounds.filter((r) => status.get(r.cardId)?.scored).map((r) => {
     const t = trackOf.get(r.cardId) as store.Track & { entryPriceRaw?: number | null };
     return { cardId: r.cardId, player: PLAYER_LABEL[r.player], symbol: r.symbol, direction: r.direction, entryDate: r.entryDate, entryPrice: t?.entryPriceRaw ?? t?.entryPrice ?? 0, splitFactor: t?.splitFactor ?? 1,
-      exitDate: r.exitDate, closed: r.closed, ret: r.ret, excessSpy: r.excess, excessSector: r.excessSector, borrow: t?.borrow ?? null };
+      exitDate: r.exitDate, closed: r.closed, ret: r.ret, excessSpy: r.excess, excessSector: r.excessSector, borrow: t?.borrow ?? null,
+      scores: scoresOf(cardById.get(r.cardId)!), sources: sourcesOf(cardById.get(r.cardId)!, candOf.get(r.cardId), fileOf.get(r.cardId)) };
   });
   const rules: BookRules = { ...BOOK, ...settings };
   const book = buildBook(calls, rules);

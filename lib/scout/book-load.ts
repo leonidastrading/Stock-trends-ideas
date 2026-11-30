@@ -3,16 +3,18 @@ import { toEt } from "@/lib/time";
 import { bookDays, callMeasures, type Book, type BookDay, type BookRules, type CallMeasures } from "./book";
 import { summarize, type ExitCheck, type ExitSummary } from "./exit-checks";
 import { netPositions, slippageBps, type NetPosition } from "./fills";
-import { loadLedger } from "./ledger";
+import { loadLedger, type BookSettings } from "./ledger";
 import * as store from "./store";
 
 export interface BookPage {
-  book: Book; rules: BookRules; resized: boolean; measures: { all: CallMeasures; closed: CallMeasures }; days: BookDay[]; checks: ExitCheck[]; summary: ExitSummary; today: string;
+  book: Book; rules: BookRules; resized: boolean; measures: { all: CallMeasures; closed: CallMeasures }; days: BookDay[];
+  /** The account value at each close next to the same start money held in SPY from the first entry (the equity curve). */
+  curve: Array<{ date: string; value: number; spy: number | null; open: number }>; checks: ExitCheck[]; summary: ExitSummary; today: string;
   accounts: store.LiveAccount[]; fills: Array<store.Fill & { slippageBps: number | null; paperEntry: number | null }>; live: NetPosition[];
 }
 
-/** `settings`: re-size the book over the same calls (size, cap, start value); config/book.ts when empty. */
-export async function loadBook(settings: Partial<Pick<BookRules, "positionPct" | "grossCap" | "startValue">> = {}): Promise<BookPage> {
+/** `settings`: re-run the book over the same calls (size, cap, start value, daily cut, ranking, sources); config/book.ts when empty. */
+export async function loadBook(settings: BookSettings = {}): Promise<BookPage> {
   const today = toEt(new Date()).date;
   // The book and the exit checks come from the call ledger, the same one the exports and the Scoreboard read.
   const [{ book, calls, rules, checks }, accounts, fills, tracks] = await Promise.all([loadLedger(settings), store.liveAccounts().catch(() => []), store.allFills().catch(() => []), store.allTracks()]);
@@ -41,6 +43,9 @@ export async function loadBook(settings: Partial<Pick<BookRules, "positionPct" |
     const sessions = [...(closes.get("SPY")?.keys() ?? [])].sort();
     days = bookDays(book, sessions, closes);
   }
-  const resized = settings.positionPct !== undefined || settings.grossCap !== undefined || settings.startValue !== undefined;
-  return { book, rules, resized, measures: { all: callMeasures(calls), closed: callMeasures(calls.filter((c) => c.closed)) }, days, checks, summary: summarize(checks), today, accounts, fills: withSlip, live: netPositions(fills, lastClose) };
+  const spy = new Map(days.length ? [...(await store.loadBars(["SPY"], days[0].date, today))].map((b) => [b.date, b.c] as const) : []);
+  const spy0 = days.length ? spy.get(days[0].date) : undefined;
+  const curve = days.map((d) => ({ date: d.date, value: d.value, open: d.open, spy: spy0 && spy.get(d.date) ? Math.round(book.start * (spy.get(d.date)! / spy0) * 100) / 100 : null }));
+  const resized = Object.values(settings).some((v) => v !== undefined);
+  return { book, rules, resized, measures: { all: callMeasures(calls), closed: callMeasures(calls.filter((c) => c.closed)) }, days, curve, checks, summary: summarize(checks), today, accounts, fills: withSlip, live: netPositions(fills, lastClose) };
 }

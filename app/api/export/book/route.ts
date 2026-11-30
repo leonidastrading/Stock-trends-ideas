@@ -15,7 +15,8 @@ export const maxDuration = 120;
  * paper position, every scored call the book did not trade and why, and each live account's net position from its
  * real fills; "mode" says paper or live on every row, and the two are never added together. ?table=daily: the book
  * day by day (positions open, opened, closed, long and short dollars, gross and net exposure as multiples of the
- * account). ?pct=, ?cap= (a multiple or none), ?start=: re-size the same calls (book settings, never rules).
+ * account). ?pct=, ?cap= (a multiple or none), ?start=, ?maxPerDay=, ?rankBy=, ?include=, ?exclude=: re-run the same calls
+ * (book settings, never rules; see lib/scout/book-settings.ts).
  */
 export async function GET(request: Request) {
   if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -25,7 +26,7 @@ export async function GET(request: Request) {
   const { book, rules, measures, days, checks, accounts, live } = await loadBook(settings);
   const stamp = new Date().toISOString().slice(0, 10);
   const send = (lines: unknown[][], name: string) => new NextResponse(lines.map((r) => r.map(csvCell).join(",")).join("\n"), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="${name}-${stamp}.csv"` } });
-  const sizing = `position ${rules.positionPct}; cap ${rules.grossCap ?? "none"}; start ${rules.startValue}`;
+  const sizing = `position ${rules.positionPct}; cap ${rules.grossCap ?? "none"}; start ${rules.startValue}; most new per day ${rules.maxNewPerDay ?? "no limit"}; ranked by ${rules.rankBy ?? "card order"}; include ${rules.include?.join("|") || "all"}; exclude ${rules.exclude?.join("|") || "none"}`;
 
   if (url.searchParams.get("table") === "daily") {
     const head = ["mode", "account", "date", "positions_open", "opened", "closed", "long_dollars", "short_dollars", "account_value", "gross_multiple", "net_multiple", "sizing"];

@@ -4,6 +4,7 @@ import { FREEZE } from "@/config/freeze";
 import { hasDatabase } from "@/lib/db";
 import { loadBook } from "@/lib/scout/book-load";
 import type { Position } from "@/lib/scout/book";
+import { RANK_BY } from "@/lib/scout/book";
 import { bookSettings, settingsQuery } from "@/lib/scout/book-settings";
 import { AccountForm, FillForm } from "./BookForms";
 
@@ -71,7 +72,9 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
       <section className="card">
         <h2>Paper book · {BOOK.account}{resized ? " (re-sized view)" : ""}</h2>
         <form className="inline small" method="get" style={{ marginBottom: 6 }}>
-          Re-size the same calls: position <input name="pct" defaultValue={sp.pct ?? ""} placeholder={String(BOOK.positionPct)} style={{ width: 70 }} /> of the account, gross cap <input name="cap" defaultValue={sp.cap ?? ""} placeholder={BOOK.grossCap === null ? "none" : String(BOOK.grossCap)} style={{ width: 60 }} /> (a multiple, or none), start <input name="start" defaultValue={sp.start ?? ""} placeholder={String(BOOK.startValue)} style={{ width: 90 }} /> <button type="submit">Show</button>{resized ? <> <a href="/book">back to the settings in use</a></> : null}
+          Re-run the same calls (settings, not rules; every idea is still written and scored): position <input name="pct" defaultValue={sp.pct ?? ""} placeholder={String(BOOK.positionPct)} style={{ width: 70 }} /> of the account, gross cap <input name="cap" defaultValue={sp.cap ?? ""} placeholder={BOOK.grossCap === null ? "none" : String(BOOK.grossCap)} style={{ width: 60 }} /> (a multiple, or none), start <input name="start" defaultValue={sp.start ?? ""} placeholder={String(BOOK.startValue)} style={{ width: 90 }} />;
+          {" "}filters: at most <input name="maxPerDay" defaultValue={sp.maxPerDay ?? ""} placeholder="no limit" style={{ width: 70 }} /> new positions a day, ranked by <select name="rankBy" defaultValue={sp.rankBy ?? ""}><option value="">card order</option>{RANK_BY.map((r) => <option key={r} value={r}>{r === "lateness" ? "lateness (least late first)" : r}</option>)}</select>,
+          {" "}take only <input name="include" defaultValue={sp.include ?? ""} placeholder="all sources" style={{ width: 140 }} />, leave out <input name="exclude" defaultValue={sp.exclude ?? ""} placeholder="e.g. Insider buy" style={{ width: 140 }} /> (desks or channels, comma-separated) <button type="submit">Show</button>{resized ? <> <a href="/book">back to the settings in use</a></> : null}
         </form>
         <div className="table-wrap"><table>
           <thead><tr><th className="num">Start</th><th className="num">Value now</th><th className="num">Return</th><th className="num">Closed P&amp;L</th><th className="num">Open P&amp;L</th><th className="num">vs SPY</th><th className="num">vs sector funds</th><th className="num">Long</th><th className="num">Short</th><th className="num">Net</th><th className="num">Gross now</th><th className="num">Highest gross</th></tr></thead>

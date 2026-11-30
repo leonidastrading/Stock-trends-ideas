@@ -19,7 +19,18 @@ export interface Excursion {
   maxLossPct: number; maxLossDate: string; maxLossPrice: number;
   /** Days from entry to the best and to the worst. */
   daysToGain: number; daysToLoss: number;
+  /**
+   * The first date after the worst point when the position closed back at break-even or better (null: not yet, or it
+   * was never underwater), and the calendar days from entry to it, or to the latest close if not recovered (0 when it
+   * was never underwater).
+   */
+  recoveredDate?: string | null; daysUnderwater?: number;
+  /** The call's signed return at the close 10, 30, 60 and 90 calendar days after entry (the last session on or before that day), %; null until that day has passed. */
+  ret10?: number | null; ret30?: number | null; ret60?: number | null; ret90?: number | null;
 }
+
+/** Calendar days after entry at which the never-exit study reads the call's return. */
+export const RETURN_DAYS = [10, 30, 60, 90] as const;
 
 const r2 = (x: number) => Math.round(x * 10000) / 100;
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400_000);
@@ -57,7 +68,18 @@ export function excursion(direction: "long" | "short", entry: { date: string; pr
   // Never better than flat nor worse than flat would hide that the trade started at the entry price.
   if (gain.pct < 0) gain = { pct: 0, date: entry.date, price: entry.price };
   if (loss.pct > 0) loss = { pct: 0, date: entry.date, price: entry.price };
+  // Back to break-even: the first close after the worst point at or beyond the entry, on the call's side.
+  const underwater = loss.pct < 0;
+  const recovered = underwater ? bars.find((b) => b.date > loss.date && signedReturn(direction, entry.price, b.c) >= 0) ?? null : null;
+  const daysUnderwater = !underwater ? 0 : days(entry.date, recovered ? recovered.date : last.date);
+  const at = (n: number) => {
+    const day = addDays(entry.date, n);
+    if (day > last.date) return null;
+    const b = bars.filter((x) => x.date <= day).at(-1);
+    return b ? r2(signedReturn(direction, entry.price, b.c)) : null;
+  };
   return {
+    recoveredDate: recovered?.date ?? null, daysUnderwater, ret10: at(10), ret30: at(30), ret60: at(60), ret90: at(90),
     throughDate: last.date, lastClose: last.c, heldPct: r2(signedReturn(direction, entry.price, last.c)),
     maxGainPct: r2(gain.pct), maxGainDate: gain.date, maxGainPrice: gain.price, maxLossPct: r2(loss.pct), maxLossDate: loss.date, maxLossPrice: loss.price,
     daysToGain: days(entry.date, gain.date), daysToLoss: days(entry.date, loss.date),

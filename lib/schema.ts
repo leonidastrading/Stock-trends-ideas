@@ -1311,6 +1311,15 @@ CREATE TABLE IF NOT EXISTS version_freezes (
   note text NOT NULL
 );
 CREATE OR REPLACE TRIGGER version_freezes_ro BEFORE UPDATE OR DELETE ON version_freezes FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- The never-exit study, after the scored call closes too: when a call got back to break-even after its worst point,
+-- days underwater, and its return 10, 30, 60 and 90 calendar days after entry (measurements, never rules).
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS recovered_date date;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS days_underwater int;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_10d double precision;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_30d double precision;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_60d double precision;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_90d double precision;
 `;
 
 /** Split into statements the Neon HTTP driver can run one at a time ($fn$ bodies kept whole). */

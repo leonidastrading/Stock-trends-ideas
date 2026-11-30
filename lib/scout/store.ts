@@ -317,16 +317,20 @@ export async function addCallEntry(e: CallEntry): Promise<void> {
 
 const toExcursion = (r: Row): CallExcursion => ({
   cardId: Number(r.card_id), updatedAt: iso(r.updated_at)!, note: (r.note as string) ?? null,
-  x: r.through_date ? { throughDate: dstr(r.through_date)!, lastClose: Number(r.last_close), heldPct: Number(r.held_pct), maxGainPct: Number(r.max_gain_pct), maxGainDate: dstr(r.max_gain_date)!, maxGainPrice: Number(r.max_gain_price), maxLossPct: Number(r.max_loss_pct), maxLossDate: dstr(r.max_loss_date)!, maxLossPrice: Number(r.max_loss_price), daysToGain: Number(r.days_to_gain), daysToLoss: Number(r.days_to_loss) } : null,
+  x: r.through_date ? { throughDate: dstr(r.through_date)!, lastClose: Number(r.last_close), heldPct: Number(r.held_pct), maxGainPct: Number(r.max_gain_pct), maxGainDate: dstr(r.max_gain_date)!, maxGainPrice: Number(r.max_gain_price), maxLossPct: Number(r.max_loss_pct), maxLossDate: dstr(r.max_loss_date)!, maxLossPrice: Number(r.max_loss_price), daysToGain: Number(r.days_to_gain), daysToLoss: Number(r.days_to_loss),
+    recoveredDate: dstr(r.recovered_date), daysUnderwater: r.days_underwater === null || r.days_underwater === undefined ? undefined : Number(r.days_underwater),
+    ret10: num(r.ret_10d), ret30: num(r.ret_30d), ret60: num(r.ret_60d), ret90: num(r.ret_90d) } : null,
 });
 
 export async function upsertExcursion(r: { cardId: number; x: import("./excursion").Excursion | null; note: string | null }): Promise<void> {
   const x = r.x;
   await q(
-    `INSERT INTO call_excursions (card_id, updated_at, through_date, last_close, held_pct, max_gain_pct, max_gain_date, max_gain_price, days_to_gain, max_loss_pct, max_loss_date, max_loss_price, days_to_loss, note)
-     VALUES ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-     ON CONFLICT (card_id) DO UPDATE SET updated_at = now(), through_date = $2, last_close = $3, held_pct = $4, max_gain_pct = $5, max_gain_date = $6, max_gain_price = $7, days_to_gain = $8, max_loss_pct = $9, max_loss_date = $10, max_loss_price = $11, days_to_loss = $12, note = $13`,
-    [r.cardId, x?.throughDate ?? null, x?.lastClose ?? null, x?.heldPct ?? null, x?.maxGainPct ?? null, x?.maxGainDate ?? null, x?.maxGainPrice ?? null, x?.daysToGain ?? null, x?.maxLossPct ?? null, x?.maxLossDate ?? null, x?.maxLossPrice ?? null, x?.daysToLoss ?? null, r.note],
+    `INSERT INTO call_excursions (card_id, updated_at, through_date, last_close, held_pct, max_gain_pct, max_gain_date, max_gain_price, days_to_gain, max_loss_pct, max_loss_date, max_loss_price, days_to_loss, note, recovered_date, days_underwater, ret_10d, ret_30d, ret_60d, ret_90d)
+     VALUES ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+     ON CONFLICT (card_id) DO UPDATE SET updated_at = now(), through_date = $2, last_close = $3, held_pct = $4, max_gain_pct = $5, max_gain_date = $6, max_gain_price = $7, days_to_gain = $8, max_loss_pct = $9, max_loss_date = $10, max_loss_price = $11, days_to_loss = $12, note = $13,
+       recovered_date = $14, days_underwater = $15, ret_10d = $16, ret_30d = $17, ret_60d = $18, ret_90d = $19`,
+    [r.cardId, x?.throughDate ?? null, x?.lastClose ?? null, x?.heldPct ?? null, x?.maxGainPct ?? null, x?.maxGainDate ?? null, x?.maxGainPrice ?? null, x?.daysToGain ?? null, x?.maxLossPct ?? null, x?.maxLossDate ?? null, x?.maxLossPrice ?? null, x?.daysToLoss ?? null, r.note,
+      x?.recoveredDate ?? null, x?.daysUnderwater ?? null, x?.ret10 ?? null, x?.ret30 ?? null, x?.ret60 ?? null, x?.ret90 ?? null],
   );
 }
 

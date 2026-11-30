@@ -8,6 +8,7 @@ import { SCOUT, SECTORS, type Sector } from "@/config/scout";
 import type { MarketData } from "../alpaca";
 import { probeAll, type Signal, type Source, type SourceResult } from "../sources";
 import { addDays, toEt } from "../time";
+import { tradeDays } from "./time-limit";
 import { applyGates, catalystDate, NoEvidenceError, parseCard, rankScore, type Card } from "./card";
 import { measureLateness } from "./lateness";
 import type { CallModel } from "./llm";
@@ -307,7 +308,9 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   // (ENTRY_RULE "live_when_open"), else at the next open; exit at the card's time limit (or earlier when its
   // invalidation is marked). The catalyst date no longer ends the trade (it did before EXIT_RULE "time_limit").
   if (gated.status !== "not_promoted") {
-    const deadline = addDays(et.date, gated.card.time_limit_days);
+    // The card's own time limit, capped at TIME_LIMIT_CAP_DAYS for cards from TIME_LIMIT_CAP_SINCE (counted from the
+    // entry: a next-open entry resets it when the track enters).
+    const deadline = addDays(et.date, tradeDays(et.date, gated.card.time_limit_days));
     const sectorEtf = SECTORS[stored.sector as Sector];
     await store.insertTrack({ cardId: stored.id, symbol: stored.primaryTicker, sectorEtf, direction: stored.direction, cardDate: et.date, deadlineDate: deadline });
     const live = await import("./live-entry").then(({ liveEntry }) => liveEntry(deps.data, [stored.primaryTicker, "SPY", sectorEtf], deps.now)).catch(() => null);

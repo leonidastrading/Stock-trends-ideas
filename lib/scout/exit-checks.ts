@@ -9,6 +9,7 @@
  * These checks list each open call's due date and flag what breaks the rule. Pure.
  */
 import { addDays } from "../time";
+import { tradeDays } from "./time-limit";
 
 export interface ExitCheckInput {
   cardId: number; symbol: string; direction: "long" | "short"; cardDate: string; timeLimitDays: number; catalystDate: string | null;
@@ -28,7 +29,9 @@ const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) 
 
 export function exitRuleOf(x: ExitCheckInput): ExitRule {
   // The time limit counts from the card date (cards to 30 Nov 2026) or from the entry (from 1 Dec 2026).
-  return x.deadlineDate === addDays(x.cardDate, x.timeLimitDays) || (!!x.entryDate && x.deadlineDate === addDays(x.entryDate, x.timeLimitDays)) ? "time limit" : "catalyst (retired rule)";
+  // From 1 Dec 2026 the limit is capped at 30 days from the entry (tradeDays).
+  const n = tradeDays(x.cardDate, x.timeLimitDays);
+  return [x.timeLimitDays, n].some((d) => x.deadlineDate === addDays(x.cardDate, d) || (!!x.entryDate && x.deadlineDate === addDays(x.entryDate, d))) ? "time limit" : "catalyst (retired rule)";
 }
 
 /** `today` is the ET date; `lastSession` the latest date with a daily bar (an exit is taken at the next open, so a due date today is not late yet). */
