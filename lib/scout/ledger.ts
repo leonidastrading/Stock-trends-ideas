@@ -25,6 +25,8 @@ import * as store from "./store";
 
 export interface LedgerRow {
   cardId: number; player: string; board: string; mode: "paper"; symbol: string; direction: "long" | "short"; cardDate: string | null;
+  /** When the card was first published (ISO), its title, and the channel it came from (the origin tag, e.g. "Insider buy"). */
+  cardAt: string; title: string; source: string; exitPrice: number | null;
   entryDate: string | null; entryPrice: number | null; exitDate: string | null; exitReason: string | null; closed: boolean;
   scored: boolean; notScoredBecause: string | null; storyOf: number | null;
   ret: number | null; sectorRet: number | null; spyRet: number | null; excessVsSector: number | null; excessVsSpy: number | null; pointsVsSector: number | null; pointsVsSpy: number | null;
@@ -111,7 +113,8 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
     // under the rules' start dates, not the freeze, and are kept apart).
     const rules = frozen ? (c.versionId === frozen.versionId ? (c.createdAt >= frozen.frozenAt ? `frozen version v${frozen.versionId}` : `frozen version v${frozen.versionId}, written before the freeze`) : c.createdAt >= frozen.frozenAt ? "trial (a version after the freeze)" : "before the freeze (another version)") : "no freeze recorded yet";
     rows.set(c.id, {
-      cardId: c.id, player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], board: r?.study ? `study only: ${r.study}` : r ? "leaderboard" : "not scored", mode: "paper",
+      cardId: c.id, player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], cardAt: c.createdAt, title: c.title, exitPrice: t?.exitPrice ?? null,
+      source: (() => { const k = candOf.get(c.id); return originLink(c.origin, k?.term, k?.observation, k ? { label: k.sourceLabel ?? null, url: k.sourceUrl ?? null } : null).tag; })(), board: r?.study ? `study only: ${r.study}` : r ? "leaderboard" : "not scored", mode: "paper",
       symbol: t?.symbol ?? e?.symbol ?? c.primaryTicker, direction: t?.direction ?? e?.direction ?? c.direction, cardDate: t?.cardDate ?? null,
       entryDate: t?.entryDate ?? e?.entryDate ?? null, entryPrice: t?.entryPrice ?? e?.entryPrice ?? null, exitDate: t?.exitDate ?? null, exitReason: t?.exitReason ?? null, closed: !!t?.exitDate,
       scored: !!st?.scored, notScoredBecause: st?.scored ? null : why, storyOf: st?.storyOf ?? null,

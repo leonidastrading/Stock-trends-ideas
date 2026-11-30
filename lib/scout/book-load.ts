@@ -3,13 +3,16 @@ import { toEt } from "@/lib/time";
 import { bookDays, callMeasures, type Book, type BookDay, type BookRules, type CallMeasures } from "./book";
 import { summarize, type ExitCheck, type ExitSummary } from "./exit-checks";
 import { netPositions, slippageBps, type NetPosition } from "./fills";
+import type { Marks, TradeRow } from "./equity";
 import { loadLedger, type BookSettings } from "./ledger";
 import * as store from "./store";
 
 export interface BookPage {
   book: Book; rules: BookRules; resized: boolean; measures: { all: CallMeasures; closed: CallMeasures }; days: BookDay[];
   /** The account value at each close next to the same start money held in SPY from the first entry (the equity curve). */
-  curve: Array<{ date: string; value: number; spy: number | null; open: number }>; checks: ExitCheck[]; summary: ExitSummary; today: string;
+  curve: Array<{ date: string; value: number; spy: number | null; open: number }>;
+  /** Every position as a row for the Scoreboard's trade table, and the closes to redraw the curve for any subset. */
+  trades: TradeRow[]; marks: Marks; checks: ExitCheck[]; summary: ExitSummary; today: string;
   accounts: store.LiveAccount[]; fills: Array<store.Fill & { slippageBps: number | null; paperEntry: number | null }>; live: NetPosition[];
 }
 
@@ -17,7 +20,7 @@ export interface BookPage {
 export async function loadBook(settings: BookSettings = {}): Promise<BookPage> {
   const today = toEt(new Date()).date;
   // The book and the exit checks come from the call ledger, the same one the exports and the Scoreboard read.
-  const [{ book, calls, rules, checks }, accounts, fills, tracks] = await Promise.all([loadLedger(settings), store.liveAccounts().catch(() => []), store.allFills().catch(() => []), store.allTracks()]);
+  const [{ book, calls, rules, checks, rows }, accounts, fills, tracks] = await Promise.all([loadLedger(settings), store.liveAccounts().catch(() => []), store.allFills().catch(() => []), store.allTracks()]);
   const trackById = new Map(tracks.map((t) => [t.cardId, t]));
 
   // Live: real fills only, marked at the latest stored close; slippage against the paper entry of the card a fill follows.
@@ -35,6 +38,7 @@ export async function loadBook(settings: BookSettings = {}): Promise<BookPage> {
   // The book day by day, at each session's close (SPY's sessions), from the first entry.
   const first = book.positions.map((p) => p.entryDate).sort()[0];
   let days: BookDay[] = [];
+  const marks: Marks = { sessions: [], closes: {}, spy: [] };
   if (first) {
     const syms = [...new Set(book.positions.map((p) => p.symbol))];
     const bars = await store.loadBars([...syms, "SPY"], first, today);
@@ -42,10 +46,20 @@ export async function loadBook(settings: BookSettings = {}): Promise<BookPage> {
     for (const b of bars) { if (!closes.has(b.symbol)) closes.set(b.symbol, new Map()); closes.get(b.symbol)!.set(b.date, b.c); }
     const sessions = [...(closes.get("SPY")?.keys() ?? [])].sort();
     days = bookDays(book, sessions, closes);
+    marks.sessions = sessions;
+    for (const sym of syms) marks.closes[sym] = sessions.map((d) => closes.get(sym)?.get(d) ?? null);
+    marks.spy = sessions.map((d) => closes.get("SPY")?.get(d) ?? null);
   }
-  const spy = new Map(days.length ? [...(await store.loadBars(["SPY"], days[0].date, today))].map((b) => [b.date, b.c] as const) : []);
-  const spy0 = days.length ? spy.get(days[0].date) : undefined;
-  const curve = days.map((d) => ({ date: d.date, value: d.value, open: d.open, spy: spy0 && spy.get(d.date) ? Math.round(book.start * (spy.get(d.date)! / spy0) * 100) / 100 : null }));
+  const trades: TradeRow[] = book.positions.map((p) => {
+    const r = rows.get(p.cardId), e = r ? toEt(new Date(r.cardAt)) : null;
+    return {
+      cardId: p.cardId, title: r?.title ?? "", cardAt: r?.cardAt ?? "", cardAtEt: e ? `${e.date} ${e.hhmm} ET` : "", desk: p.player, source: r?.source ?? "", symbol: p.symbol, direction: p.direction,
+      entryDate: p.entryDate, entryPrice: p.entryPrice, entryPriceToday: p.entryPriceToday, shares: p.shares, sharesToday: p.sharesToday, dollars: p.dollars,
+      exitDate: p.exitDate, exitPrice: r?.exitPrice ?? null, exitReason: r?.exitReason ?? null, dueDate: r?.dueDate ?? null, closed: p.closed, ret: p.ret, pnl: p.pnl, pnlVsSpy: p.pnlVsSpy, note: p.note,
+    };
+  });
+  const spy0 = marks.spy.find((x) => x !== null) ?? null;
+  const curve = days.map((d, i) => ({ date: d.date, value: d.value, open: d.open, spy: spy0 && marks.spy[i] ? Math.round(book.start * (marks.spy[i]! / spy0) * 100) / 100 : null }));
   const resized = Object.values(settings).some((v) => v !== undefined);
-  return { book, rules, resized, measures: { all: callMeasures(calls), closed: callMeasures(calls.filter((c) => c.closed)) }, days, curve, checks, summary: summarize(checks), today, accounts, fills: withSlip, live: netPositions(fills, lastClose) };
+  return { book, rules, resized, measures: { all: callMeasures(calls), closed: callMeasures(calls.filter((c) => c.closed)) }, days, curve, trades, marks, checks, summary: summarize(checks), today, accounts, fills: withSlip, live: netPositions(fills, lastClose) };
 }

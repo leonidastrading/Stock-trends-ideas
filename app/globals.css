@@ -652,3 +652,8 @@ summary.recheck-full { display: inline-block; cursor: pointer; color: var(--acce
 .equity-legend { display: flex; gap: 16px; color: var(--text-secondary); margin-bottom: 4px; }
 .equity-legend i, .equity-tip i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
 .equity-tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; white-space: nowrap; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
+.portfolio-table { max-height: 360px; overflow: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 6px; }
+.portfolio-table table { font-size: 12px; width: 100%; margin: 0; }
+.portfolio-table th { position: sticky; top: 0; background: var(--surface-1); z-index: 1; padding: 4px 6px; }
+.portfolio-table td { padding: 3px 6px; white-space: nowrap; }
+.nowrap { white-space: nowrap; }

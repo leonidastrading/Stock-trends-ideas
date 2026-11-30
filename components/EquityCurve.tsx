@@ -13,7 +13,7 @@ const money = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-export default function EquityCurve({ points, start }: { points: CurvePoint[]; start: number }) {
+export default function EquityCurve({ points, start, label = "Paper book" }: { points: CurvePoint[]; start: number; label?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const ref = useRef<SVGSVGElement>(null);
   if (points.length < 2) return <p className="muted small">The curve starts once the book has two closes.</p>;
@@ -47,7 +47,7 @@ export default function EquityCurve({ points, start }: { points: CurvePoint[]; s
   return (
     <div className="equity">
       <div className="equity-legend small">
-        <span><i style={{ background: "var(--series-1)" }} /> Paper book</span>
+        <span><i style={{ background: "var(--series-1)" }} /> {label}</span>
         <span><i style={{ background: "var(--series-2)" }} /> Same money in SPY</span>
       </div>
       <div style={{ position: "relative" }}>
@@ -63,7 +63,7 @@ export default function EquityCurve({ points, start }: { points: CurvePoint[]; s
           {points.map((p, i) => ((i % every === 0 && points.length - 1 - i >= every / 2) || i === points.length - 1 ? <text key={p.date} x={x(i)} y={H - 8} textAnchor="middle" fontSize={11} fill="var(--text-muted)">{day(p.date)}</text> : null))}
           <path d={path((p) => p.spy)} fill="none" stroke="var(--series-2)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           <path d={path((p) => p.value)} fill="none" stroke="var(--series-1)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          <text x={W - R + 6} y={yBook + 4} fontSize={11} fill="var(--text-primary)">Book {pct(last.value / start - 1)}</text>
+          <text x={W - R + 6} y={yBook + 4} fontSize={11} fill="var(--text-primary)">{label === "Paper book" ? "Book" : "Filtered"} {pct(last.value / start - 1)}</text>
           {lastSpy && ySpy !== null ? <text x={W - R + 6} y={ySpy + 4} fontSize={11} fill="var(--text-secondary)">SPY {pct(lastSpy.spy! / start - 1)}</text> : null}
           {h && hover !== null ? (
             <g>
@@ -76,7 +76,7 @@ export default function EquityCurve({ points, start }: { points: CurvePoint[]; s
         {h && hover !== null ? (
           <div className="equity-tip small" style={{ left: `${(x(hover) / W) * 100}%`, transform: hover > points.length / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)" }}>
             <strong>{day(h.date)}</strong>
-            <div><i style={{ background: "var(--series-1)" }} /> Book {money(h.value)} ({pct(h.value / start - 1)})</div>
+            <div><i style={{ background: "var(--series-1)" }} /> {label === "Paper book" ? "Book" : "Filtered"} {money(h.value)} ({pct(h.value / start - 1)})</div>
             {h.spy !== null ? <div><i style={{ background: "var(--series-2)" }} /> SPY {money(h.spy)} ({pct(h.spy / start - 1)})</div> : null}
             <div className="muted">{h.open} positions open</div>
           </div>
