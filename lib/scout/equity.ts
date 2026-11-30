@@ -26,7 +26,7 @@ export interface Marks { sessions: string[]; closes: Record<string, Array<number
 export interface CurvePoint { date: string; value: number; spy: number | null; open: number }
 
 /** A filter group: the trade value it reads (`of`), its choices, and whether ticked choices are kept or left out. */
-export interface GroupDef { param: string; of: string; title: string; options: Array<{ value: string; label: string }>; exclude?: boolean; scores?: boolean }
+export interface GroupDef { param: string; of: string; title: string; options: Array<{ value: string; label: string }>; exclude?: boolean; scores?: boolean; /** Known only from how the trade went (open/closed, result, return, days held, exit): never used by the optimizer. */ outcome?: boolean }
 
 export type SortKey = "entry" | "published" | "ret" | "pnl";
 export const SORTS: Array<{ value: SortKey; label: string; fwd: string; rev: string }> = [
@@ -81,11 +81,11 @@ export function tradeGroups(rows: TradeRow[], bands: { conf: Array<{ key: string
     seen("hchannel", "channel", "Hide channel", (v) => v, { exclude: true }),
     seen("sector", "sector", "Sector"),
     seen("kind", "kind", "Kind", (v) => bands.kind[v] ?? v),
-    fixed("status", "status", "Trade", [["open", "Open"], ["closed", "Closed"]]),
-    fixed("result", "result", "Result", [["up", "Making money"], ["down", "Losing money"]]),
-    fixed("ret", "ret", "Return", [["dn10", "down 10%+"], ["dn0", "down 0–10%"], ["up0", "up 0–10%"], ["up10", "up 10%+"]]),
-    fixed("held", "held", "Days held", [["lt7", "under 7"], ["7", "7–14"], ["15", "15–30"], ["30", "over 30"]]),
-    fixed("exit", "exit", "Exit", [["open", "still open"], ...exits.map((v) => [v, v.replace(/_/g, " ")] as [string, string])]),
+    fixed("status", "status", "Trade", [["open", "Open"], ["closed", "Closed"]], { outcome: true }),
+    fixed("result", "result", "Result", [["up", "Making money"], ["down", "Losing money"]], { outcome: true }),
+    fixed("ret", "ret", "Return", [["dn10", "down 10%+"], ["dn0", "down 0–10%"], ["up0", "up 0–10%"], ["up10", "up 10%+"]], { outcome: true }),
+    fixed("held", "held", "Days held", [["lt7", "under 7"], ["7", "7–14"], ["15", "15–30"], ["30", "over 30"]], { outcome: true }),
+    fixed("exit", "exit", "Exit", [["open", "still open"], ...exits.map((v) => [v, v.replace(/_/g, " ")] as [string, string])], { outcome: true }),
     ...bands.scores.map((s) => fixed(s.param, s.param, `${s.label[0].toUpperCase()}${s.label.slice(1)}`, s.bands.map((b) => [b.key, b.label] as [string, string]), { scores: true })),
   ].filter((g) => g.options.length > 0);
 }
@@ -162,3 +162,88 @@ export function filtersToQuery(f: TradeFilters, q: URLSearchParams): URLSearchPa
 
 /** Is anything filtered (the order alone does not count)? */
 export const isFiltered = (f: TradeFilters) => f.days !== "all" || !!f.symbol.trim() || Object.values(f.sel).some((v) => v.length);
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* Optimizer: which filter settings would have given the highest % return on these trades.                          */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+export type Objective = "avg" | "account";
+export interface OptimizeOptions { objective: Objective; minTrades: number; maxFilters: number; beam?: number; top?: number }
+export interface Found {
+  sel: Record<string, string[]>; label: string; trades: number; open: number;
+  /** Average return per trade, and the P&L as a share of the start value. */
+  avgRet: number; accountRet: number; shareUp: number;
+  /** The average return per trade in the earlier and later half of the trades by entry date (a check on luck). */
+  earlierAvg: number | null; laterAvg: number | null;
+  score: number;
+}
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** Measures a set of trades the way the optimizer ranks them. */
+export function measure(rows: TradeRow[], start: number): Omit<Found, "sel" | "label" | "score"> {
+  const byEntry = rows.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.cardId - b.cardId);
+  const half = Math.floor(byEntry.length / 2);
+  return {
+    trades: rows.length, open: rows.filter((t) => !t.closed).length,
+    avgRet: mean(rows.map((t) => t.ret)) ?? 0, accountRet: rows.reduce((a, t) => a + t.pnl, 0) / start, shareUp: rows.length ? rows.filter((t) => t.pnl >= 0).length / rows.length : 0,
+    earlierAvg: half ? mean(byEntry.slice(0, half).map((t) => t.ret)) : null, laterAvg: half ? mean(byEntry.slice(half).map((t) => t.ret)) : null,
+  };
+}
+
+/**
+ * Searches combinations of up to `maxFilters` filter choices (one choice per group; a "hide" counts as one) for the
+ * highest average return per trade or the highest account return, keeping only sets with at least `minTrades` trades.
+ * Only filters known when a card is published are searched (not open/closed, result, return, days held or exit).
+ * A beam search: the best `beam` sets at each size are extended by one more choice. In-sample only: it describes the
+ * trades so far, and a narrow set that wins here is as likely to be luck as an edge (see earlierAvg / laterAvg).
+ */
+export function optimize(rows: TradeRow[], groups: GroupDef[], today: string, start: number, o: OptimizeOptions): { base: Found; found: Found[] } {
+  const beam = o.beam ?? 25, top = o.top ?? 10;
+  const value = new Map(groups.map((g) => [g.param, new Map(rows.map((t) => [t.cardId, valueOf(t, g.of, today)]))]));
+  // Only what is known when the card is published: never the trade's own outcome (that would pick the winners by hindsight).
+  const conds = groups.filter((g) => !g.outcome).flatMap((g) => g.options.map((op) => ({ g, v: op.value, label: `${g.exclude ? `hide ${op.label}` : `${g.title}: ${op.label}`}` })));
+  type Cand = { conds: typeof conds; key: string; rows: TradeRow[] };
+  const score = (m: ReturnType<typeof measure>) => (o.objective === "avg" ? m.avgRet : m.accountRet);
+  const toFound = (c: Cand): Found => {
+    const m = measure(c.rows, start);
+    const sel: Record<string, string[]> = {};
+    for (const x of c.conds) sel[x.g.param] = [x.v];
+    return { sel, label: c.conds.map((x) => x.label).join(" + ") || "all trades", score: score(m), ...m };
+  };
+  const keep = (t: TradeRow, x: (typeof conds)[number]) => { const hit = value.get(x.g.param)!.get(t.cardId) === x.v; return x.g.exclude ? !hit : hit; };
+
+  const seen = new Set<string>();
+  const results: Found[] = [];
+  let level: Cand[] = [{ conds: [], key: "", rows }];
+  for (let depth = 1; depth <= Math.max(1, Math.min(4, o.maxFilters)); depth++) {
+    const next: Cand[] = [];
+    for (const c of level) {
+      const usedOf = new Set(c.conds.map((x) => x.g.of)), usedParam = new Set(c.conds.map((x) => x.g.param));
+      for (const x of conds) {
+        if (usedParam.has(x.g.param) || usedOf.has(x.g.of)) continue;
+        const cs = [...c.conds, x].sort((a, b) => `${a.g.param}=${a.v}`.localeCompare(`${b.g.param}=${b.v}`));
+        const key = cs.map((y) => `${y.g.param}=${y.v}`).join("&");
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const kept = c.rows.filter((t) => keep(t, x));
+        if (kept.length < o.minTrades || kept.length === c.rows.length) continue;
+        next.push({ conds: cs, key, rows: kept });
+      }
+    }
+    if (!next.length) break;
+    const scored = next.map((c) => ({ c, f: toFound(c) })).sort((a, b) => b.f.score - a.f.score || b.f.trades - a.f.trades);
+    results.push(...scored.slice(0, top * 3).map((x) => x.f));
+    level = scored.slice(0, beam).map((x) => x.c);
+  }
+  const base = toFound({ conds: [], key: "", rows });
+  // The best overall, without near-duplicates that keep exactly the same trades.
+  const out: Found[] = [], same = new Set<string>();
+  for (const f of results.sort((a, b) => b.score - a.score || b.trades - a.trades)) {
+    const sig = `${f.trades}|${f.avgRet.toFixed(6)}|${f.accountRet.toFixed(6)}`;
+    if (same.has(sig)) continue;
+    same.add(sig); out.push(f);
+    if (out.length >= top) break;
+  }
+  return { base, found: out };
+}

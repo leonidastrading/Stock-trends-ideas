@@ -62,3 +62,33 @@ describe("paper portfolio", () => {
     expect(isFiltered(NO_FILTERS)).toBe(false);
   });
 });
+
+import { optimize } from "../lib/scout/equity";
+describe("filter optimizer", () => {
+  const T2 = "2026-11-30";
+  const mk = (i: number, desk: string, ret: number) => ({ cardId: i, title: "", cardAt: `2026-11-${String(10 + (i % 15)).padStart(2, "0")}T08:00:00Z`, cardAtEt: "", desk, source: "News", symbol: `S${i}`, direction: "long" as const,
+    entryDate: `2026-11-${String(10 + (i % 15)).padStart(2, "0")}`, entryPrice: 10, entryPriceToday: 10, shares: 100, sharesToday: 100, dollars: 1000, exitDate: null, exitPrice: null, exitReason: null, dueDate: null, closed: false, ret, pnl: ret * 1000, pnlVsSpy: null, note: null });
+  const rows = [...Array.from({ length: 30 }, (_, i) => mk(i, "Good desk", 0.03)), ...Array.from({ length: 30 }, (_, i) => mk(100 + i, "Bad desk", -0.02)), ...Array.from({ length: 5 }, (_, i) => mk(200 + i, "Tiny desk", 0.5))];
+  const groups = tradeGroups(rows, { conf: [], cap: [], short: [], scores: [], kind: {} }, T2);
+
+  it("finds the setting with the highest average return, above the trade floor", () => {
+    const { base, found } = optimize(rows, groups, T2, 100_000, { objective: "avg", minTrades: 20, maxFilters: 1 });
+    expect(base.trades).toBe(65);
+    // The tiny desk alone does best but keeps only 5 trades, under the floor; hiding the bad desk keeps 35.
+    expect(found[0]).toMatchObject({ label: "hide Bad desk", trades: 35, sel: { hdesk: ["Bad desk"] } });
+    expect(found.some((f) => f.label === "Desk: Tiny desk")).toBe(false);
+    expect(found.some((f) => f.label === "Desk: Good desk")).toBe(true);
+    expect(found.every((f) => f.trades >= 20)).toBe(true);
+    // Never the trade's own outcome (hindsight).
+    expect(found.some((f) => /Result|Return|Days held|Exit|Trade:/.test(f.label))).toBe(false);
+    // More filters can only match or beat one, still above the floor.
+    const two = optimize(rows, groups, T2, 100_000, { objective: "avg", minTrades: 20, maxFilters: 2 }).found[0];
+    expect(two.avgRet).toBeGreaterThanOrEqual(found[0].avgRet);
+    expect(two.trades).toBeGreaterThanOrEqual(20);
+  });
+  it("ranks by account return when asked, and lets a hide count as a filter", () => {
+    const { found } = optimize(rows, groups, T2, 100_000, { objective: "account", minTrades: 20, maxFilters: 1 });
+    expect(found[0].label).toBe("hide Bad desk");
+    expect(found[0].accountRet).toBeCloseTo((30 * 30 + 5 * 500) / 100_000, 6);
+  });
+});

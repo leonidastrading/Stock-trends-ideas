@@ -7,7 +7,8 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import EquityCurve from "./EquityCurve";
-import { choiceCounts, equityCurve, filterTrades, filtersFromQuery, filtersToQuery, isFiltered, NO_FILTERS, PERIODS, SORTS, type GroupDef, type Marks, type TradeFilters, type TradeRow } from "@/lib/scout/equity";
+import { choiceCounts, equityCurve, filterTrades, filtersFromQuery, filtersToQuery, isFiltered, NO_FILTERS, optimize, PERIODS, SORTS, type GroupDef, type Marks, type TradeFilters, type TradeRow } from "@/lib/scout/equity";
+import Optimizer from "./PortfolioOptimizer";
 
 const OPEN_KEY = "portfolio-filters-open", SCORES_KEY = "portfolio-scores-open";
 const readFlag = (k: string, dflt = false) => { try { const v = localStorage.getItem(k); return v === null ? dflt : v === "1"; } catch { return dflt; } };
@@ -108,6 +109,8 @@ export default function PaperPortfolio({ trades, marks, start, today, groups }: 
           <span className="small muted">Tick any number in each group (none = any). The curve and the table update as you click; the counts are for the other filters now on.</span>
         </div>
       </details>
+
+      <Optimizer run={(o) => optimize(filterTrades(trades, { ...NO_FILTERS, days: f.days }, groups, today), groups, today, start, o)} period={PERIODS.find(([d]) => d === f.days)?.[1] ?? "All dates"} onUse={(sel) => update({ ...f, sel })} current={f.sel} />
 
       {filtered ? <p className="small secondary" style={{ margin: "6px 0" }}>Filtered: {shown.length} trades ({openN} open, {shown.length ? Math.round((wins / shown.length) * 100) : 0}% making money), P&amp;L {money(Math.round(pnl))} on the ${start.toLocaleString("en-US")} account; the curve shows only these trades.</p> : null}
       <EquityCurve points={curve} start={start} label={filtered ? "Filtered trades" : "Scout"} />
