@@ -185,6 +185,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <h2>Leaderboard</h2>
         <p className="small secondary">{stories.length} stories from {board.length} calls{view === "latest" ? " in the latest version" : ""}. Players are ordered by their closed points, longs and shorts together.</p>
         <LinesTable lines={lines} empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
+        <p className="small"><a href={`/api/export/scoreboard${view === "latest" ? "?v=latest" : ""}`}>Download this leaderboard (CSV)</a> · <a href={`/api/export/scoreboard?rows=calls${view === "latest" ? "&v=latest" : ""}`}>every call behind it (CSV)</a> · <a href="/api/export">every card and track (CSV)</a></p>
         <p className="small secondary">Points are against each call&apos;s sector fund (against SPY for the few cards with no sector fund price); the small figure under Banked is the same stories against SPY. Hit rate = closed stories that beat their sector fund. The luck check asks how often a coin flipped once per story would win at least as many; under 5% starts to look like skill, and it needs at least 10 closed stories to say anything.</p>
       </section>
 

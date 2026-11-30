@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 
 /** Spreadsheet formula injection guard + CSV quoting. */
 export function csvCell(v: unknown): string {
+  // Numbers go out as numbers (a negative return must stay -57, not '-57); the formula guard is for text.
+  if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
   let s = v === null || v === undefined ? "" : String(v);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
