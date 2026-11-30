@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-One PDF per company from the Strict 25 workbook: every tab's information on that company, its logo, its website (from
-its own 10-K or 20-F), and a five-year weekly price chart (OHLC bars with volume, from Nasdaq's daily history).
+One readable PDF per company from the Strict 25 workbook: the company's research from every tab, arranged as a report
+(the business, why it wins, what could go wrong, management, ownership and pay, valuation, scores, the quality screen,
+verdict, then short notes on the data), with its logo, its website (from its own 10-K or 20-F) and a five-year weekly
+price chart (OHLC bars with volume, from Nasdaq's daily history). Sources and the workbook's change log are left out.
 
   python3 research/company_pdfs/build.py WORKBOOK.xlsx OUT_DIR TICKER [TICKER ...]
 
@@ -192,85 +194,279 @@ def chart_png(ticker, bars, first, last):
     return buf
 
 
-# ------------------------------------------------------------------ PDF
+# ------------------------------------------------------------------ PDF (a readable company report)
+
+AMBER = "#b7791f"
+LEVEL_COLOUR = {"high": NEG, "medium": AMBER, "low": POS, "none": POS}
+
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def tidy(text):
+    """Workbook text as readable paragraphs: update notes labelled, audit tags softened, numbered points as bullets."""
+    text = str(text or "").strip()
+    if not text:
+        return []
+    text = re.sub(r"\[from memory, unverified\]", "(not confirmed)", text)
+    text = re.sub(r"\[inference, unverified\]", "(inference)", text)
+    text = re.sub(r"\[(unverified|from memory)\]", "(not confirmed)", text)
+    paras = []
+    for raw in [p.strip(" /") for p in re.split(r"\n+", text) if p.strip(" /")]:
+        # Data, price and web re-check notes are audit trail, not the story: left out of the report.
+        if re.match(r"^(Web|Data|Price|Source|Sources) check\b", raw, re.I):
+            continue
+        label = ""
+        m = re.match(r"^(Filing check|Re-check|Checked|Second check|Update)\s*\(?(\d{1,2} \w{3} \d{4})\)?\s*:?\s*", raw)
+        if m:
+            label, raw = f"Update, {m.group(2)}: ", raw[m.end():]
+        items = re.split(r"(?:^|\s)(?=\d\)\s)", raw)
+        if len([i for i in items if re.match(r"\d\)\s", i)]) >= 2:
+            lead = items[0] if not re.match(r"\d\)\s", items[0]) else ""
+            if lead or label:
+                paras.append(("p", label + lead.strip()))
+            for i in items:
+                if re.match(r"\d\)\s", i):
+                    paras.append(("li", re.sub(r"^\d\)\s*", "", i).strip()))
+        else:
+            paras.append(("p", label + raw))
+    return paras
+
+
+LEVEL_WORDS = r"(high|medium|low|none|mixed|tailwind|threat)"
+
+
+def level_of(text):
+    """The level a red-flag cell opens with ("HIGH: ...", "Low-medium: ...", "Mixed: ...", "Tailwind"), and the rest."""
+    t = str(text or "").strip()
+    m = re.match(rf"^{LEVEL_WORDS}(?:\s*[-/]\s*{LEVEL_WORDS})?\b(?:\s*(?:and bet|\(.*?\)))?\s*[:.]?\s*", t, re.I)
+    if not m:
+        return None, t
+    words = [w.lower() for w in (m.group(1), m.group(2)) if w]
+    rest = t[m.end():].strip()
+    return "-".join(words), (rest[:1].upper() + rest[1:]) if rest else ""
+
+
+def level_colour(lv):
+    worst = {"high": 3, "threat": 3, "medium": 2, "mixed": 2, "low": 1, "none": 0, "tailwind": 0}
+    n = max((worst.get(w, -1) for w in (lv or "").split("-")), default=-1)
+    return {3: NEG, 2: AMBER, 1: POS, 0: POS}.get(n)
+
 
 def build(wb, ticker, out_dir):
     ss = getSampleStyleSheet()
-    body = ParagraphStyle("b", parent=ss["BodyText"], fontName="Helvetica", fontSize=8.2, leading=10.4, textColor=INK, alignment=TA_LEFT)
-    label = ParagraphStyle("l", parent=body, fontName="Helvetica-Bold", textColor=MUTED)
-    small = ParagraphStyle("s", parent=body, fontSize=6.8, leading=8.6)
-    h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=17, leading=20)
-    h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=10.5, leading=13, textColor=ACCENT, spaceBefore=8, spaceAfter=3, keepWithNext=1)
-    esc = lambda s: str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
+    body = ParagraphStyle("b", parent=ss["BodyText"], fontName="Helvetica", fontSize=9.3, leading=12.6, textColor=INK, alignment=TA_LEFT, spaceAfter=4)
+    bullet = ParagraphStyle("li", parent=body, leftIndent=12, bulletIndent=2, spaceAfter=2)
+    lead = ParagraphStyle("lead", parent=body, fontSize=10.5, leading=14.5)
+    small = ParagraphStyle("s", parent=body, fontSize=7.6, leading=9.8, textColor=MUTED, spaceAfter=3)
+    label = ParagraphStyle("l", parent=body, fontName="Helvetica-Bold", fontSize=7.4, leading=9, textColor=MUTED, spaceAfter=0)
+    value = ParagraphStyle("v", parent=body, fontName="Helvetica-Bold", fontSize=11.5, leading=13.5, spaceAfter=0)
+    h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=20, leading=23)
+    h2 = ParagraphStyle("h2", parent=body, fontName="Helvetica-Bold", fontSize=13.5, leading=16, textColor=ACCENT, spaceBefore=10, spaceAfter=5, keepWithNext=1)
+    h3 = ParagraphStyle("h3", parent=body, fontName="Helvetica-Bold", fontSize=9.8, leading=12, spaceBefore=5, spaceAfter=2, keepWithNext=1)
+    cell = ParagraphStyle("c", parent=body, fontSize=8.4, leading=10.8, spaceAfter=0)
+    cellb = ParagraphStyle("cb", parent=cell, fontName="Helvetica-Bold")
 
     secs = sections_for(wb, ticker)
-    alloc = dict(secs.get("Allocation", []))
+    get_ = lambda title: dict(secs.get(title, []))
+    alloc, research, moat, scores, screen = get_("Allocation"), get_("Research"), get_("Moat & red flags"), get_("Scores"), get_("Screen figures")
+    back = dict(secs.get("Backtest data", []))
+    val = next((dict(v) for k, v in secs.items() if k.startswith("Checks (v7): 1.")), {})
+    roe = next((dict(v) for k, v in secs.items() if k.startswith("Checks (v7): 3.")), {})
+    splits = next((dict(v) for k, v in secs.items() if k.startswith("Checks (v7): 5.")), {})
     name = alloc.get("Company", ticker)
     site, site_src = website(ticker)
     bars, first, last = weekly_bars(ticker)
     logo = get(f"https://financialmodelingprep.com/image-stock/{ticker}.png", binary=True)
 
     story = []
-    # Header: logo, name, ticker, website.
-    head = Table([[Image(io.BytesIO(logo), width=0.85 * inch, height=0.85 * inch, kind="proportional"),
-                   [Paragraph(esc(name), h1), Spacer(1, 3),
-                    Paragraph(f"<b>{ticker}</b> · {esc(alloc.get('Theme', ''))} · Role: {esc(alloc.get('Role (judgment)', ''))}", body),
-                    Paragraph(f'Website: <link href="https://{site}" color="#1f4e8c">{site}</link> <font color="#616e7c">(from its {site_src})</font>' if site else "Website: not found in its annual report", body)]]],
-                 colWidths=[1.0 * inch, 6.4 * inch])
+
+    def text_block(t, style=body):
+        out = []
+        for kind, p in tidy(t):
+            out.append(Paragraph(esc(p), bullet, bulletText="•") if kind == "li" else Paragraph(esc(p), style))
+        return out
+
+    def field(title, t):
+        if t:
+            story.append(Paragraph(esc(title), h3))
+            story.extend(text_block(t))
+
+    def table(rows, widths, header=True, zebra=False):
+        t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
+        style = [("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.3, RULE), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]
+        if header:
+            style.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eef2f6")))
+        t.setStyle(TableStyle(style))
+        return t
+
+    # ---- Page 1: who they are, at a glance, the chart.
+    head = Table([[Image(io.BytesIO(logo), width=0.9 * inch, height=0.9 * inch, kind="proportional"),
+                   [Paragraph(esc(name), h1), Spacer(1, 2),
+                    Paragraph(f"<b>{ticker}</b> &nbsp;·&nbsp; {esc(alloc.get('Theme', ''))}", body),
+                    Paragraph(f'<link href="https://{site}" color="#1f4e8c">{site}</link>' if site else "Website not found in its annual report", body)]]],
+                 colWidths=[1.05 * inch, 6.35 * inch])
     head.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-    story += [head, Spacer(1, 6)]
+    story += [head, Spacer(1, 4)]
+    what = tidy(research.get("1. How it makes money (plain terms)", ""))
+    if what:
+        full = " ".join(p for _, p in what)
+        # The research often ends with a plain two-sentence version ("Two sentences: '...'"): that is the summary.
+        m = re.search(r"Two sentences:\s*['\u2018\u201c\"](.+?)['\u2019\u201d\"](?:\s|$)", full)
+        summary = m.group(1) if m else " ".join(re.split(r"(?<=[.!?])\s+", re.sub(r"\s*Two sentences:.*$", "", what[0][1]))[:2])
+        story.append(Paragraph(esc(summary), lead))
 
-    # Key figures strip.
-    keys = [("Weight in use", alloc.get("Weight in use")), ("Equal weight", alloc.get("Equal weight (tested)")), ("Judgment weight", alloc.get("Judgment weight (untested)")),
-            ("Composite score", alloc.get("Composite score")), ("Valuation score", alloc.get("Valuation score")), ("Red-flag level", alloc.get("Red-flag level")),
-            ("Backtest rank", alloc.get("Backtest rank (QuantConnect)")), ("CEO", f"{alloc.get('CEO', '')} ({alloc.get('Founder or hire', '')}, {alloc.get('CEO age (28 Nov 2026)', '')})")]
-    strip = Table([[Paragraph(esc(k), label) for k, _ in keys[:4]], [Paragraph(esc(v or ""), body) for _, v in keys[:4]],
-                   [Paragraph(esc(k), label) for k, _ in keys[4:]], [Paragraph(esc(v or ""), body) for _, v in keys[4:]]], colWidths=[1.85 * inch] * 4)
-    strip.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 0.5, RULE), ("INNERGRID", (0, 0), (-1, -1), 0.25, RULE), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f4f6f8")),
-                               ("BACKGROUND", (0, 2), (-1, 2), colors.HexColor("#f4f6f8")), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    story += [strip, Spacer(1, 8)]
-    story += [Image(chart_png(ticker, bars, first, last), width=7.4 * inch, height=3.9 * inch), Paragraph(f"Weekly open, high, low and close from Nasdaq's daily history ({len(bars)} weeks; last daily bar {last:%d %b %Y}). Green: week closed up; red: down.", small)]
+    pe_next = f"{val.get('P/E on next-year consensus, low', '')}-{val.get('P/E on next-year consensus · High', '')}x" if val.get("P/E on next-year consensus, low") else "n/a"
+    glance = [("Weight in the portfolio", alloc.get("Weight in use", "")), ("Role", alloc.get("Role (judgment)", "")), ("Overall score (1-5)", alloc.get("Composite score", "")), ("Red-flag level", alloc.get("Red-flag level", "")),
+              ("Price, 27 Nov 2026", f"${val['Close 27 Nov 2026 (US listing, $)']}" if val.get("Close 27 Nov 2026 (US listing, $)") else "n/a"), ("P/E, last 12 months", f"{val.get('Trailing GAAP P/E', 'n/a')}x"),
+              (f"P/E on {val.get('Next fiscal year', 'next-year')} estimates", pe_next), ("Free-cash-flow yield", val.get("Free-cash-flow yield", "n/a"))]
+    lvl = (alloc.get("Red-flag level") or "").lower()
+    grid = [[Paragraph(esc(k), label) for k, _ in glance[:4]], [Paragraph(esc(v), value) for _, v in glance[:4]],
+            [Paragraph(esc(k), label) for k, _ in glance[4:]], [Paragraph(esc(v), value) for _, v in glance[4:]]]
+    g = Table(grid, colWidths=[1.85 * inch] * 4)
+    gs = [("BOX", (0, 0), (-1, -1), 0.6, RULE), ("LINEBELOW", (0, 1), (-1, 1), 0.4, RULE), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4), ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#f7f9fb"))]
+    if lvl in LEVEL_COLOUR:
+        gs.append(("TEXTCOLOR", (3, 1), (3, 1), colors.HexColor(LEVEL_COLOUR[lvl])))
+    g.setStyle(TableStyle(gs))
+    story += [Spacer(1, 4), g, Spacer(1, 4)]
+    if alloc.get("CEO"):
+        story.append(Paragraph(f"<b>CEO:</b> {esc(alloc['CEO'])} ({esc(alloc.get('Founder or hire', '').lower())}, age {esc(alloc.get('CEO age (28 Nov 2026)', ''))}, in the job since {esc(alloc.get('CEO since', ''))})", body))
+    story += [Image(chart_png(ticker, bars, first, last), width=7.4 * inch, height=3.9 * inch),
+              Paragraph(f"Five years of weekly bars from Nasdaq's daily prices, adjusted for splits ({len(bars)} weeks to {last:%d %b %Y}). Green: the week closed higher; red: lower.", small)]
 
-    # Every tab's information on the company.
-    order = ["Allocation", "Scores", "Research", "Moat & red flags", "Screen figures"]
-    keys_sorted = [k for k in order if k in secs] + [k for k in secs if k not in order]
-    for title in keys_sorted:
-        pairs = [(h, v) for h, v in secs[title] if h not in ("Company",)]
-        if not pairs:
-            continue
-        t = Table([[Paragraph(esc(h), label), Paragraph(esc(v), body)] for h, v in pairs], colWidths=[1.9 * inch, 5.5 * inch])
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE), ("TOPPADDING", (0, 0), (-1, -1), 2.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5)]))
-        story += [Paragraph(esc(title), h2), t]
+    # ---- 1. The business
+    story += [PageBreak(), Paragraph("1. The business", h2)]
+    field("How it makes money", research.get("1. How it makes money (plain terms)"))
+    field("Revenue mix", research.get("Revenue mix"))
+    field("Who the customers are", research.get("Customer concentration"))
 
-    src = sources_for(wb, ticker)
-    if src:
-        story += [PageBreak(), Paragraph(f"Sources and re-checks ({len(src)})", h2)]
-        t = Table([[Paragraph(x, label) for x in ("Type", "Kind", "Source or claim", "Re-check finding", "Re-check source")]] + [[Paragraph(esc(c), small) for c in r] for r in src],
-                  colWidths=[0.8 * inch, 0.65 * inch, 2.35 * inch, 2.1 * inch, 1.5 * inch], repeatRows=1)
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f4f6f8"))]))
-        story.append(t)
-    ch = changes_for(wb, ticker)
-    if ch:
-        story += [Spacer(1, 8), Paragraph(f"Workbook changes that touched {ticker} ({len(ch)})", h2)]
-        t = Table([[Paragraph(x, label) for x in ("Version", "Sheet", "Cell or section", "Change", "Why")]] + [[Paragraph(esc(c), small) for c in r] for r in ch],
-                  colWidths=[0.5 * inch, 0.85 * inch, 1.45 * inch, 2.5 * inch, 2.1 * inch], repeatRows=1)
-        t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f4f6f8"))]))
-        story.append(t)
-    story += [Spacer(1, 8), Paragraph("How the weights follow the great investors (the workbook's Principles tab)", h2)]
-    t = Table([[Paragraph(esc(c), small) for c in r] for r in principles(wb)], colWidths=[1.2 * inch, 2.9 * inch, 3.3 * inch])
-    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE)]))
-    story.append(t)
+    # ---- 2. Why it wins
+    story.append(Paragraph("2. Why it earns high returns", h2))
+    if moat.get("Moat (what protects it)"):
+        story.append(Paragraph(f"<b>In short:</b> {esc(moat['Moat (what protects it)'])}. <b>How lasting:</b> {esc(moat.get('How lasting', ''))}.", body))
+    field("The moat in detail", research.get("2. Why it earns high returns (moat)"))
+    field("Will it last 10 years?", research.get("Will it last 10 years?"))
+
+    # ---- 3. What could go wrong
+    story.append(Paragraph("3. What could go wrong", h2))
+    if research.get("Biggest single risk"):
+        box = Table([[[Paragraph("Biggest single risk", h3)] + text_block(research["Biggest single risk"])]], colWidths=[7.4 * inch])
+        box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#fff5f5")), ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#f2c4c4")), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 8)]))
+        story += [box, Spacer(1, 6)]
+    flags = [("Politics, regulation and geopolitics", "Politics, regulation & geopolitics"), ("AI: threat or tailwind", "AI: threat or tailwind"), ("Competition", "Competition"),
+             ("Customer or product concentration", "Customer / product concentration"), ("Key person and governance", "Key person & governance"), ("Cycle and balance sheet", "Cycle & balance sheet")]
+    rows = [[Paragraph("Red flag", cellb), Paragraph("Level", cellb), Paragraph("What it is", cellb)]]
+    style_rows = []
+    for i, (title, key) in enumerate(flags, start=1):
+        lv, rest = level_of(moat.get(key, ""))
+        rows.append([Paragraph(esc(title), cell), Paragraph(f"<b>{(lv or '-').replace('-', ' to ').capitalize()}</b>", cell), Paragraph(esc(rest or moat.get(key, "")), cell)])
+        if level_colour(lv):
+            style_rows.append(("TEXTCOLOR", (1, i), (1, i), colors.HexColor(level_colour(lv))))
+    t = table(rows, [1.9 * inch, 0.7 * inch, 4.8 * inch])
+    t.setStyle(TableStyle(style_rows))
+    story += [t, Spacer(1, 4)]
+    field("Strongest threat to the moat", moat.get("Strongest threat to the moat (research)"))
+    field("What could bring it down", moat.get("What could bring it down"))
+    field("What could break it", research.get("3. What could break it"))
+
+    # ---- 4. Management
+    story.append(Paragraph("4. Management", h2))
+    field("What management does with the cash", research.get("4. What management does with the cash"))
+    field("Is management straight with shareholders?", research.get("5. Is management straight with shareholders?"))
+    field("What they said against what happened", research.get("Examples: what they said vs what happened"))
+    field("About the CEO", alloc.get("CEO background and source"))
+
+    # ---- 5. Ownership and pay
+    story.append(Paragraph("5. Ownership and pay", h2))
+    field("How much insiders own", research.get("6. Insider ownership"))
+    field("Insider buying and selling", research.get("Insider buying/selling"))
+    field("CEO pay", research.get("CEO pay"))
+    field("What pay is tied to", research.get("What pay is tied to"))
+    field("Shareholders' vote on pay", research.get("Say-on-pay vote"))
+
+    # ---- 6. Valuation
+    story.append(Paragraph("6. Valuation", h2))
+    if val:
+        rows = [[Paragraph(x, cellb) for x in ("Measure", "Value")]]
+        for k, label_ in [("Close 27 Nov 2026 (US listing, $)", "Price, 27 Nov 2026 ($)"), ("Trailing GAAP P/E", "P/E on the last 12 months' earnings"),
+                          ("P/E on current-year consensus, low", f"P/E on {val.get('Current fiscal year', 'current-year')} estimates, low"), ("P/E on current-year consensus · High", f"P/E on {val.get('Current fiscal year', 'current-year')} estimates, high"),
+                          ("P/E on next-year consensus, low", f"P/E on {val.get('Next fiscal year', 'next-year')} estimates, low"), ("P/E on next-year consensus · High", f"P/E on {val.get('Next fiscal year', 'next-year')} estimates, high"),
+                          ("Free cash flow, last four quarters (millions)", f"Free cash flow, last four quarters ({val.get('Currency of cash flow', '')} millions)"), ("Market value (billions)", "Market value (billions)"), ("Free-cash-flow yield", "Free-cash-flow yield")]:
+            if val.get(k):
+                rows.append([Paragraph(esc(label_), cell), Paragraph(esc(val[k]), cell)])
+        story += [table(rows, [4.4 * inch, 3.0 * inch]), Spacer(1, 6)]
+    if back.get("Trailing now"):
+        rows = [[Paragraph(x, cellb) for x in ("P/E", "Now", "5-yr low", "5-yr median", "5-yr high", "10-yr median")]]
+        for g_, med in (("Trailing", "10-yr median trailing"), ("Forward", "10-yr median forward")):
+            rows.append([Paragraph(g_, cell)] + [Paragraph(esc(back.get(k, "")), cell) for k in (f"{g_} now", f"{g_} · 5-yr low", f"{g_} · 5-yr median", f"{g_} · 5-yr high", med)])
+        story += [Paragraph("P/E against its own history (Morningstar)", h3), table(rows, [1.4 * inch] + [1.2 * inch] * 5), Spacer(1, 4)]
+    field("Price, P/E and free-cash-flow yield against history", research.get("Valuation (price, P/E, FCF yield vs history)"))
+
+    # ---- 7. Scores
+    story.append(Paragraph("7. Scores (1 to 5, 5 is best)", h2))
+    sc = [("Easy to understand", "Understand-able"), ("Moat over 10 years", "Moat (10 yrs)"), ("Resilience", "Resilience"), ("Capital allocation", "Capital allocation"),
+          ("Candor", "Candor"), ("Alignment (ownership and pay)", "Alignment (ownership/pay)"), ("Valuation", "Valuation")]
+    rows = []
+    for title, key in sc:
+        try:
+            n = int(float(scores.get(key, 0)))
+        except ValueError:
+            n = 0
+        # Five small blocks, filled up to the score.
+        dots = Table([[""] * 5], colWidths=[0.22 * inch] * 5, rowHeights=[0.13 * inch])
+        dots.setStyle(TableStyle([("BACKGROUND", (i, 0), (i, 0), ACCENT if i < n else colors.HexColor("#d9dee4")) for i in range(5)] + [("LINEAFTER", (0, 0), (-1, -1), 2, colors.white)]))
+        rows.append([Paragraph(esc(title), cell), dots, Paragraph(str(n), cellb)])
+    rows.append([Paragraph("<b>Overall (weighted)</b>", cell), Paragraph("", cell), Paragraph(esc(scores.get("Composite (1-5)", "")), cellb)])
+    rows.append([Paragraph("Quality only (leaving out valuation)", cell), Paragraph("", cell), Paragraph(esc(scores.get("Quality only (excl. valuation)", "")), cell)])
+    story += [table(rows, [2.8 * inch, 1.6 * inch, 3.0 * inch], header=False), Spacer(1, 4)]
+    field("Why these scores", scores.get("Score notes"))
+
+    # ---- 8. The quality screen
+    story.append(Paragraph("8. The quality screen", h2))
+    rows = [[Paragraph(x, cellb) for x in ("Test", "Your dashboard", "Backtest (Morningstar)")]]
+    for title, dk, bk in [("Return on equity, last year (20% or more)", "ROE last year", "ROE last year (backtest)"), ("Return on equity, 5-year average (20% or more)", "ROE 5-yr avg", "ROE 5-yr avg (backtest)"),
+                          ("Net margin (15% or more)", "Net margin", "Net margin (backtest)"), ("Long-term debt to equity (0 to 0.5)", "LT debt ÷ equity", "LT debt ÷ equity (backtest)"), ("Profit growth over 5 years (above 0)", None, "5-yr profit growth (backtest)")]:
+        rows.append([Paragraph(esc(title), cell), Paragraph(esc(screen.get(dk, "") if dk else ""), cell), Paragraph(esc(back.get(bk, "")), cell)])
+    story += [table(rows, [3.4 * inch, 2.0 * inch, 2.0 * inch]), Spacer(1, 4)]
+    story.append(Paragraph(f"<b>Result:</b> {esc(screen.get('Screen result (dashboard)', ''))}. Backtest rank {esc(screen.get('Backtest rank (QuantConnect)', ''))}; dashboard and backtest agree: {esc(screen.get('Dashboard and backtest agree?', ''))}.", body))
+    if roe.get("ROE · Five-year average"):
+        yrs = ["Y-4", "Y-3", "Y-2", "Y-1", "Last year"]
+        rows = [[Paragraph("", cellb)] + [Paragraph(y.replace("Last year", "Last FY"), cellb) for y in yrs]]
+        rows.append([Paragraph("Profit (millions)", cell)] + [Paragraph(esc(roe.get(f"Profit · {y}", roe.get(f"Profit {y}", ""))), cell) for y in yrs])
+        rows.append([Paragraph("Return on equity", cell)] + [Paragraph(esc(roe.get(f"ROE · {y}", roe.get(f"ROE {y}", ""))), cell) for y in yrs])
+        story += [Paragraph(f"Return on equity from the company's own filings (fiscal year ending {esc(roe.get('Last fiscal year-end', ''))}; five-year average: {esc(roe.get('ROE · Five-year average', ''))})", h3), table(rows, [1.8 * inch] + [1.12 * inch] * 5)]
+    if splits.get("Splits"):
+        story.append(Paragraph(f"Stock splits since 2016: {esc(splits['Splits'])}.", small))
+
+    # ---- 9. Verdict
+    story.append(Paragraph("9. Verdict", h2))
+    field("For a 10-year owner", research.get("Verdict for a 10-year owner"))
+    field("What would make me sell", research.get("What would make me sell"))
+    field("Why this weight in the portfolio", alloc.get("Why this judgment weight"))
+
+    # ---- Notes on the data (the audit detail, kept short and small)
+    notes = [("How the research squares with the screen", research.get("Check against your screen")), ("Screen figures: research check", screen.get("Research check")),
+             ("Why the dashboard and backtest differ", screen.get("If not: why")), ("What the backtest figures show", back.get("What the backtest figures show")),
+             ("Like-for-like return on equity", back.get("Note")), ("Scores and unconfirmed claims", scores.get("Rests on unverified claim?"))]
+    notes = [(a, b) for a, b in notes if b]
+    if notes:
+        story += [PageBreak(), Paragraph("Notes on the data", h2)]
+        for a, b in notes:
+            story.append(Paragraph(esc(a), ParagraphStyle("nh", parent=small, fontName="Helvetica-Bold", textColor=INK)))
+            for kind, ptxt in tidy(b):
+                story.append(Paragraph(("• " if kind == "li" else "") + esc(ptxt), small))
 
     def frame(canvas, doc):
         canvas.saveState()
-        canvas.setFont("Helvetica", 6.8)
+        canvas.setFont("Helvetica", 7)
         canvas.setFillColor(MUTED)
-        canvas.drawString(0.55 * inch, 0.4 * inch, f"{name} ({ticker}) · Strict 25 research workbook v8 (28-29 Nov 2026) · Research, not personal financial advice.")
+        canvas.drawString(0.55 * inch, 0.4 * inch, f"{name} ({ticker})  ·  Strict 25 research, 28-29 Nov 2026  ·  Research, not personal financial advice.")
         canvas.drawRightString(letter[0] - 0.55 * inch, 0.4 * inch, f"Page {doc.page}")
         canvas.restoreState()
 
     path = os.path.join(out_dir, f"{ticker} - {re.sub(r'[^A-Za-z0-9 .&-]+', '', name).strip()}.pdf")
-    doc = SimpleDocTemplate(path, pagesize=letter, leftMargin=0.55 * inch, rightMargin=0.55 * inch, topMargin=0.5 * inch, bottomMargin=0.6 * inch, title=f"{name} ({ticker})", author="Trend scout research")
+    doc = SimpleDocTemplate(path, pagesize=letter, leftMargin=0.55 * inch, rightMargin=0.55 * inch, topMargin=0.55 * inch, bottomMargin=0.65 * inch, title=f"{name} ({ticker})", author="Trend scout research")
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return path
 
