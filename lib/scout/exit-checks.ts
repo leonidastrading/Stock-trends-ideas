@@ -1,7 +1,8 @@
 /**
  * Exits a machine can check. Every paper call ends by one written rule, decided when it opens:
- * - "time limit" (cards since 22 Nov 2026, EXIT_RULE "time_limit"): the first open at or after card date + the card's
- *   own time limit, or the day after an invalidation is marked;
+ * - "time limit" (cards since 22 Nov 2026): the first open at or after the card's own time limit, counted from the card
+ *   date (to 30 Nov 2026) or from the entry (from 1 Dec 2026, EXIT_RULE "time_limit_from_entry"), or the day after an
+ *   invalidation is marked;
  * - "catalyst (retired rule)": earlier cards ended at the earlier of the day after the catalyst and the time limit.
  * The holding period is the card's own time limit (decided 30 Nov 2026): it is what the card says the idea needs, and
  * the 3-day median of the calls closed so far comes from the retired catalyst rule, not from it.
@@ -26,7 +27,8 @@ export interface ExitCheck extends ExitCheckInput {
 const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400_000);
 
 export function exitRuleOf(x: ExitCheckInput): ExitRule {
-  return x.deadlineDate === addDays(x.cardDate, x.timeLimitDays) ? "time limit" : "catalyst (retired rule)";
+  // The time limit counts from the card date (cards to 30 Nov 2026) or from the entry (from 1 Dec 2026).
+  return x.deadlineDate === addDays(x.cardDate, x.timeLimitDays) || (!!x.entryDate && x.deadlineDate === addDays(x.entryDate, x.timeLimitDays)) ? "time limit" : "catalyst (retired rule)";
 }
 
 /** `today` is the ET date; `lastSession` the latest date with a daily bar (an exit is taken at the next open, so a due date today is not late yet). */
@@ -36,7 +38,7 @@ export function checkExit(x: ExitCheckInput, today: string, lastSession: string)
   if (!(x.timeLimitDays > 0)) problems.push("no time limit");
   if (x.timeLimitDays > 365) problems.push(`time limit of ${x.timeLimitDays} days is over a year`);
   const open = !x.exitDate;
-  if (open && x.entryDate && x.deadlineDate < lastSession) problems.push(`past its due date (${x.deadlineDate}) and still open: the tracker should have closed it`);
+  if (open && x.entryDate && x.deadlineDate < lastSession && !(x.deadlineDate <= x.entryDate && x.entryDate >= lastSession)) problems.push(`past its due date (${x.deadlineDate}) and still open: the tracker should have closed it`);
   if (open && !x.entryDate && x.deadlineDate <= today) problems.push("never entered and past its due date");
   if (!open && x.exitReason === "time_limit" && x.exitDate! < x.deadlineDate) problems.push(`closed on the time limit before its due date (${x.deadlineDate})`);
   if (open && x.catalystDate && x.catalystDate < today && rule === "time limit") notes.push(`catalyst ${x.catalystDate} has passed; held to the time limit by rule`);

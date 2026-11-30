@@ -9,6 +9,7 @@ import { SECTOR_KEYS, SECTORS } from "@/config/scout";
 import { UNIVERSE } from "@/config/universe";
 import type { MarketData } from "../alpaca";
 import { addDays, toEt } from "../time";
+import { DEADLINE_FROM_ENTRY_SINCE } from "./version";
 import { agree, entryVerdict, jumped, sanityBars, splitFactorSince, splitWords } from "./price-sanity";
 import * as store from "./store";
 import type { DailyBarRow, Track } from "./store";
@@ -151,8 +152,9 @@ export function findExit(t: Track, bars: DailyBarRow[] | undefined, invalidatedO
   if (invalidatedOn) options.push({ date: addDays(invalidatedOn, 1), reason: "invalidated" });
   options.sort((a, b) => a.date.localeCompare(b.date));
   for (const o of options) {
-    if (o.date <= t.entryDate) continue;
-    const bar = firstBarFrom(bars, o.date);
+    // A due date at or before the entry (old catalyst rule: a weekend card whose catalyst was the Friday before) has
+    // already passed: the trade ends at the first open after its entry, instead of never.
+    const bar = o.date <= t.entryDate ? firstBarAfter(bars, t.entryDate) : firstBarFrom(bars, o.date);
     if (bar) return { date: bar.date, price: bar.o, reason: o.reason };
   }
   return null;
@@ -222,8 +224,12 @@ export async function updateTracks(data: MarketData, now: Date): Promise<TrackRe
       const bar = entryBar(bars.get(t.symbol), t.cardDate, t.cardAt);
       if (!bar) continue;
       const e = { entryDate: bar.date, entryPrice: bar.o, spyEntry: barOn(bars.get("SPY"), bar.date)?.o ?? null, sectorEntry: barOn(bars.get(t.sectorEtf), bar.date)?.o ?? null };
-      await store.setEntry(t.cardId, e);
-      track = { ...t, ...e };
+      // EXIT_RULE "time_limit_from_entry": the time limit counts from the entry, not the day the card was written (a
+      // weekend card would otherwise lose up to three days).
+      const limit = cardById.get(t.cardId)?.timeLimitDays;
+      const deadlineDate = t.cardDate >= DEADLINE_FROM_ENTRY_SINCE && limit ? addDays(bar.date, limit) : undefined;
+      await store.setEntry(t.cardId, { ...e, deadlineDate });
+      track = { ...t, ...e, ...(deadlineDate ? { deadlineDate } : {}) };
       report.entered.push(t.cardId);
     }
     const sym = bars.get(t.symbol) ?? [];

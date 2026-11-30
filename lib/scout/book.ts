@@ -1,8 +1,9 @@
 /**
  * The paper book: the scout's scored calls offered, in entry order, to one paper account under config/book.ts.
- * Each call either opens a position (sized on the account's value at entry) or is logged with why it did not:
- * under the minimum price, already held the same way, a conflict with an open position the other way, or no room
- * under the gross cap. A position ends when its own call exits (the time limit or an invalidation). Recomputed
+ * Each call either opens a position (whole shares, sized on the account's value at entry) or is logged with why it did
+ * not: under the minimum price, already held the same way, a conflict with an open position the other way, or (only
+ * if a cap is set) no room. A position ends when its own call exits (the time limit or an invalidation). P&L is on the
+ * shares actually held, and also against SPY and against the sector fund (the market-adjusted result). Recomputed
  * from the tracks every time, so it is never out of step with them. Pure; nothing here talks to a broker.
  */
 import { BOOK } from "@/config/book";
@@ -13,35 +14,41 @@ export interface BookCall {
   symbol: string;
   direction: "long" | "short";
   entryDate: string;
-  entryPrice: number;           // as entered (before any later split), for the minimum-price rule and shares
+  entryPrice: number;           // as traded on the entry day (before any later split): shares are bought at this price
+  splitFactor?: number;         // today's prices are the entry-day prices times this (an 8-for-1 split: 0.125)
   exitDate: string | null;      // set when closed
   closed: boolean;
-  ret: number;                  // signed return to the exit, or to the latest close when open
+  ret: number;                  // signed return to the exit, or to the latest close when open (splits do not change it)
+  excessSpy?: number | null;    // signed return less SPY's over the same days
+  excessSector?: number | null; // signed return less the sector fund's
 }
 
 export type SkipReason = "under minimum price" | "already held the same way" | "conflict: opposite an open position" | "no room under the gross cap";
 
 export interface Position {
-  cardId: number; player: string; symbol: string; direction: "long" | "short"; entryDate: string; entryPrice: number;
-  accountValueAtEntry: number; dollars: number; shares: number; exitDate: string | null; closed: boolean; ret: number;
-  pnl: number; joined: number[]; conflicts: number[];
+  cardId: number; player: string; symbol: string; direction: "long" | "short"; entryDate: string;
+  entryPrice: number; entryPriceToday: number; splitFactor: number;
+  accountValueAtEntry: number; targetDollars: number; shares: number; sharesToday: number; dollars: number;
+  exitDate: string | null; closed: boolean; ret: number;
+  pnl: number; pnlVsSpy: number | null; pnlVsSector: number | null;
+  joined: number[]; conflicts: number[];
 }
 
 export interface Skip { cardId: number; player: string; symbol: string; direction: "long" | "short"; entryDate: string; reason: SkipReason; heldBy: number | null }
 
 export interface Book {
   start: number; realized: number; unrealized: number; value: number;
+  pnlVsSpy: number; pnlVsSector: number;                // the market-adjusted result, closed and open together
   longGross: number; shortGross: number; net: number;   // open positions at market value
   maxGrossPct: number;                                  // the highest gross exposure (at cost) reached, as a share of value
   positions: Position[]; skips: Skip[];
 }
 
-export interface BookRules { startValue: number; positionPct: number; grossCap: number; minPrice: number }
-type Rules = BookRules;
+export interface BookRules { startValue: number; positionPct: number; grossCap: number | null; minPrice: number }
 
-const pnlOf = (dollars: number, ret: number) => dollars * ret;
+const r2 = (x: number) => Math.round(x * 100) / 100;
 
-export function buildBook(calls: BookCall[], rules: Rules = BOOK): Book {
+export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
   const order = calls.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.cardId - b.cardId);
   const positions: Position[] = [];
   const skips: Skip[] = [];
@@ -61,11 +68,21 @@ export function buildBook(calls: BookCall[], rules: Rules = BOOK): Book {
       else { held.conflicts.push(c.cardId); skip("conflict: opposite an open position", held.cardId); }
       continue;
     }
-    const dollars = Math.round(value * rules.positionPct * 100) / 100;
+    const target = r2(value * rules.positionPct);
+    // Whole shares, the nearest to the target, at least one (a $1,104 stock is one share, not none).
+    const shares = Math.max(1, Math.round(target / c.entryPrice));
+    const dollars = r2(shares * c.entryPrice);
     const gross = [...open.values()].reduce((s, p) => s + p.dollars, 0);
-    if (gross + dollars > value * rules.grossCap + 1e-6) { skip("no room under the gross cap"); continue; }
-    const p: Position = { cardId: c.cardId, player: c.player, symbol: c.symbol, direction: c.direction, entryDate: c.entryDate, entryPrice: c.entryPrice, accountValueAtEntry: Math.round(value * 100) / 100,
-      dollars, shares: Math.floor(dollars / c.entryPrice), exitDate: c.exitDate, closed: c.closed, ret: c.ret, pnl: Math.round(pnlOf(dollars, c.ret) * 100) / 100, joined: [], conflicts: [] };
+    if (rules.grossCap !== null && gross + dollars > value * rules.grossCap + 1e-6) { skip("no room under the gross cap"); continue; }
+    const f = c.splitFactor && c.splitFactor > 0 ? c.splitFactor : 1;
+    const p: Position = {
+      cardId: c.cardId, player: c.player, symbol: c.symbol, direction: c.direction, entryDate: c.entryDate,
+      entryPrice: c.entryPrice, entryPriceToday: Math.round(c.entryPrice * f * 10000) / 10000, splitFactor: f,
+      accountValueAtEntry: r2(value), targetDollars: target, shares, sharesToday: Math.round((shares / f) * 1000) / 1000, dollars,
+      exitDate: c.exitDate, closed: c.closed, ret: c.ret,
+      pnl: r2(dollars * c.ret), pnlVsSpy: c.excessSpy === null || c.excessSpy === undefined ? null : r2(dollars * c.excessSpy), pnlVsSector: c.excessSector === null || c.excessSector === undefined ? null : r2(dollars * c.excessSector),
+      joined: [], conflicts: [],
+    };
     positions.push(p);
     open.set(c.symbol, p);
     maxGrossPct = Math.max(maxGrossPct, (gross + dollars) / value);
@@ -76,6 +93,10 @@ export function buildBook(calls: BookCall[], rules: Rules = BOOK): Book {
   // At market: a long is worth its cost plus its P&L; a short owes its proceeds less its P&L (ret is signed for the side).
   const longGross = live.filter((p) => p.direction === "long").reduce((s, p) => s + p.dollars + p.pnl, 0);
   const shortGross = live.filter((p) => p.direction === "short").reduce((s, p) => s + p.dollars - p.pnl, 0);
-  const r2 = (x: number) => Math.round(x * 100) / 100;
-  return { start: rules.startValue, realized: r2(realized), unrealized: r2(unrealized), value: r2(rules.startValue + realized + unrealized), longGross: r2(longGross), shortGross: r2(shortGross), net: r2(longGross - shortGross), maxGrossPct: Math.round(maxGrossPct * 10000) / 10000, positions, skips };
+  const sum = (k: "pnlVsSpy" | "pnlVsSector") => r2(positions.reduce((s, p) => s + (p[k] ?? 0), 0));
+  return {
+    start: rules.startValue, realized: r2(realized), unrealized: r2(unrealized), value: r2(rules.startValue + realized + unrealized),
+    pnlVsSpy: sum("pnlVsSpy"), pnlVsSector: sum("pnlVsSector"),
+    longGross: r2(longGross), shortGross: r2(shortGross), net: r2(longGross - shortGross), maxGrossPct: Math.round(maxGrossPct * 10000) / 10000, positions, skips,
+  };
 }

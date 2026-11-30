@@ -9,10 +9,14 @@ export const BOOK = {
   account: "Paper book",
   startValue: 100_000,
   startDate: "2026-11-13",
-  /** Each new position: this share of the account's value at entry (start value plus closed P&L so far). 1% = $1,000 at the start, the Scoreboard's stake. */
+  /** Each new position aims at this share of the account's value at entry (start value plus closed P&L so far): 1% = $1,000 at the start, the Scoreboard's stake; whole shares, rounded to the nearest, at least one. */
   positionPct: 0.01,
-  /** No new position once longs plus shorts (at cost) would pass this share of the account's value. */
-  grossCap: 1.0,
+  /**
+   * No limit on exposure (null): this is a test of the scout, not trading yet, so every scored call is taken and the
+   * book shows how far past the account's value longs plus shorts go (the margin a real account would need). A number
+   * here (1.0 = 100% of the account) would turn calls away once gross exposure would pass it.
+   */
+  grossCap: null as number | null,
   /** Calls entered under this price stay ideas only: no position (spreads, borrow and halts make paper fills unreal there). */
   minPrice: 5,
   /**

@@ -5,11 +5,13 @@
  * codeHash is the fingerprint of everything in code that shapes a card (lib/scout/version.ts, with the model and
  * effort left out because they come from Settings). tests/freeze.test.ts fails when the code changes it, so the rules
  * cannot drift by accident. To change them on purpose: update codeHash and `from` together (a new freeze starts and
- * the old one ends there), and say why in the commit. Changing the model or effort in Settings also makes a new
+ * the old one ends there), and say why in the commit.
+ *
+ * History: frozen 30 Nov 2026 (v1342); re-frozen from 1 Dec 2026 for the time limit counted from the entry. Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
-  from: "2026-11-30",
-  codeHash: "694e7431f651f5798f11de92065c7e115b3511fa0ee5e59cbdee774af496769b",
-  note: "Frozen 30 Nov 2026 after 34 versions in two weeks, so results belong to one set of rules (source tracker review, item 7).",
+  from: "2026-12-01",
+  codeHash: "5a67706abdac7a6e85af825621008f286956635fe7751916ea6bbbfcbffd61bb",
+  note: "Frozen again 1 Dec 2026: the time limit now counts from the entry, not the card date (EXIT_RULE time_limit_from_entry). The 30 Nov freeze (v1342) ended with no result yet on any of its calls.",
 } as const;

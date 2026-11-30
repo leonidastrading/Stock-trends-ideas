@@ -20,6 +20,10 @@ describe("paper tracking", () => {
     expect(findExit(track(), bars.get("HUBB"), "2026-11-12", null)).toEqual({ date: "2026-11-13", price: 99, reason: "invalidated" });
     expect(findExit(track({ entryDate: null }), bars.get("HUBB"), null, null)).toBeNull();
   });
+  it("a due date at or before the entry (old catalyst rule, weekend card) ends at the first open after the entry, not never", () => {
+    expect(findExit(track({ cardDate: "2026-11-08", deadlineDate: "2026-11-09", entryDate: "2026-11-11" }), bars.get("HUBB"), null, "2026-11-08")).toEqual({ date: "2026-11-12", price: 103, reason: "catalyst" });
+    expect(findExit(track({ deadlineDate: "2026-11-11" }), bars.get("HUBB"), null, null)).toEqual({ date: "2026-11-12", price: 103, reason: "time_limit" });
+  });
   it("drawdown is the worst intraday move against the position while held", () => {
     expect(maxDrawdownPct("long", 100, bars.get("HUBB")!, "2026-11-11", "2026-11-20")).toBe(-5);
     expect(maxDrawdownPct("short", 100, bars.get("HUBB")!, "2026-11-11", "2026-11-13")).toBeCloseTo(-5);

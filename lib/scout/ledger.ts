@@ -26,7 +26,7 @@ export interface LedgerRow {
   entryDate: string | null; entryPrice: number | null; exitDate: string | null; exitReason: string | null; closed: boolean;
   scored: boolean; notScoredBecause: string | null; storyOf: number | null;
   ret: number | null; sectorRet: number | null; spyRet: number | null; excessVsSector: number | null; excessVsSpy: number | null; pointsVsSector: number | null; pointsVsSpy: number | null;
-  account: string; accountValueAtEntry: number | null; positionDollars: number | null; shares: number | null; positionPnl: number | null;
+  account: string; accountValueAtEntry: number | null; positionDollars: number | null; shares: number | null; sharesToday: number | null; entryPriceToday: number | null; positionPnl: number | null; positionPnlVsSpy: number | null; positionPnlVsSector: number | null; borrow: string | null;
   bookStatus: string; heldBy: number | null;
   exitRule: string | null; dueDate: string | null; daysLeft: number | null; exitProblems: string;
   versionId: number; rules: string;
@@ -63,7 +63,8 @@ export async function loadLedger(): Promise<Ledger> {
   // The book takes exactly the scored calls, in entry order.
   const calls: BookCall[] = rounds.filter((r) => status.get(r.cardId)?.scored).map((r) => {
     const t = trackOf.get(r.cardId) as store.Track & { entryPriceRaw?: number | null };
-    return { cardId: r.cardId, player: PLAYER_LABEL[r.player], symbol: r.symbol, direction: r.direction, entryDate: r.entryDate, entryPrice: t?.entryPriceRaw ?? t?.entryPrice ?? 0, exitDate: r.exitDate, closed: r.closed, ret: r.ret };
+    return { cardId: r.cardId, player: PLAYER_LABEL[r.player], symbol: r.symbol, direction: r.direction, entryDate: r.entryDate, entryPrice: t?.entryPriceRaw ?? t?.entryPrice ?? 0, splitFactor: t?.splitFactor ?? 1,
+      exitDate: r.exitDate, closed: r.closed, ret: r.ret, excessSpy: r.excess, excessSector: r.excessSector };
   });
   const book = buildBook(calls, BOOK);
   const position = new Map(book.positions.map((p) => [p.cardId, p]));
@@ -92,7 +93,8 @@ export async function loadLedger(): Promise<Ledger> {
       entryDate: t?.entryDate ?? e?.entryDate ?? null, entryPrice: t?.entryPrice ?? e?.entryPrice ?? null, exitDate: t?.exitDate ?? null, exitReason: t?.exitReason ?? null, closed: !!t?.exitDate,
       scored: !!st?.scored, notScoredBecause: st?.scored ? null : why, storyOf: st?.storyOf ?? null,
       ret: r4(r?.ret), sectorRet: r4(r?.sectorRet), spyRet: r4(r?.spyRet), excessVsSector: r4(r?.excessSector), excessVsSpy: r4(r?.excess), pointsVsSector: r?.sectorPoints ?? null, pointsVsSpy: r?.points ?? null,
-      account: BOOK.account, accountValueAtEntry: p?.accountValueAtEntry ?? null, positionDollars: p?.dollars ?? null, shares: p?.shares ?? null, positionPnl: p?.pnl ?? null,
+      account: BOOK.account, accountValueAtEntry: p?.accountValueAtEntry ?? null, positionDollars: p?.dollars ?? null, shares: p?.shares ?? null, sharesToday: p ? p.sharesToday : null, entryPriceToday: p ? p.entryPriceToday : t?.entryPrice ?? null,
+      positionPnl: p?.pnl ?? null, positionPnlVsSpy: p?.pnlVsSpy ?? null, positionPnlVsSector: p?.pnlVsSector ?? null, borrow: t?.direction === "short" ? t?.borrow ?? "not recorded (before 26 Nov 2026)" : null,
       bookStatus, heldBy: s?.heldBy ?? null,
       exitRule: x?.rule ?? null, dueDate: t?.deadlineDate ?? null, daysLeft: x?.daysLeft ?? null, exitProblems: x?.problems.join("; ") ?? "",
       versionId: c.versionId, rules,
@@ -104,7 +106,7 @@ export async function loadLedger(): Promise<Ledger> {
 /** The ledger's columns, in order, for the CSV exports. */
 export const LEDGER_COLUMNS: Array<[string, (r: LedgerRow) => unknown]> = [
   ["scored", (r) => r.scored], ["not_scored_because", (r) => r.notScoredBecause ?? ""], ["story_of_card", (r) => r.storyOf ?? ""],
-  ["mode", (r) => r.mode], ["account", (r) => r.account], ["account_value_at_entry", (r) => r.accountValueAtEntry], ["position_dollars", (r) => r.positionDollars], ["shares", (r) => r.shares], ["position_pnl", (r) => r.positionPnl],
+  ["mode", (r) => r.mode], ["account", (r) => r.account], ["account_value_at_entry", (r) => r.accountValueAtEntry], ["position_dollars", (r) => r.positionDollars], ["shares", (r) => r.shares], ["shares_after_splits", (r) => r.sharesToday], ["entry_price_after_splits", (r) => r.entryPriceToday], ["position_pnl", (r) => r.positionPnl], ["position_pnl_vs_spy", (r) => r.positionPnlVsSpy], ["position_pnl_vs_sector", (r) => r.positionPnlVsSector], ["borrow_at_entry", (r) => r.borrow ?? ""],
   ["book_status", (r) => r.bookStatus], ["held_by_card", (r) => r.heldBy ?? ""],
   ["return", (r) => r.ret], ["sector_fund_return", (r) => r.sectorRet], ["spy_return", (r) => r.spyRet], ["excess_vs_sector", (r) => r.excessVsSector], ["excess_vs_spy", (r) => r.excessVsSpy], ["points_vs_sector", (r) => r.pointsVsSector], ["points_vs_spy", (r) => r.pointsVsSpy],
   ["exit_rule", (r) => r.exitRule ?? ""], ["due_date", (r) => r.dueDate ?? ""], ["days_left", (r) => r.daysLeft], ["exit_problems", (r) => r.exitProblems],

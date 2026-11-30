@@ -443,8 +443,8 @@ export async function getTrack(cardId: number): Promise<Track | null> {
   return rows[0] ? toTrack(rows[0]) : null;
 }
 
-export async function setEntry(cardId: number, e: { entryDate: string; entryPrice: number; spyEntry: number | null; sectorEntry: number | null }): Promise<void> {
-  await q(`UPDATE tracks SET entry_date = $2, entry_price = $3, spy_entry = $4, sector_entry = $5 WHERE card_id = $1 AND entry_date IS NULL`, [cardId, e.entryDate, e.entryPrice, e.spyEntry, e.sectorEntry]);
+export async function setEntry(cardId: number, e: { entryDate: string; entryPrice: number; spyEntry: number | null; sectorEntry: number | null; deadlineDate?: string }): Promise<void> {
+  await q(`UPDATE tracks SET entry_date = $2, entry_price = $3, spy_entry = $4, sector_entry = $5, deadline_date = coalesce($6::date, deadline_date) WHERE card_id = $1 AND entry_date IS NULL`, [cardId, e.entryDate, e.entryPrice, e.spyEntry, e.sectorEntry, e.deadlineDate ?? null]);
 }
 
 export async function setExit(cardId: number, x: { exitDate: string; exitPrice: number; spyExit: number | null; sectorExit: number | null; reason: string; maxDrawdownPct: number | null }): Promise<void> {

@@ -14,8 +14,14 @@ import { KNOWN_REVISION } from "./known";
 import { PRICE_CHECK_REVISION } from "./price-check";
 import { CALL_REVISION } from "./earnings-call";
 
-/** How a paper trade ends: at the card's time limit (or its invalidation). Before this, at the earlier of the day after the catalyst and the time limit. */
-export const EXIT_RULE = "time_limit";
+/**
+ * How a paper trade ends: at the card's time limit counted from the entry (or its invalidation). Cards before
+ * DEADLINE_FROM_ENTRY_SINCE count it from the card date ("time_limit"); before 22 Nov 2026, the earlier of the day after
+ * the catalyst and the time limit.
+ */
+export const EXIT_RULE = "time_limit_from_entry";
+/** Cards written from this ET date count their time limit from the entry. */
+export const DEADLINE_FROM_ENTRY_SINCE = "2026-12-01";
 /** How a paper trade starts: at the live price when the card is written while the market is open, else the next open. */
 export const ENTRY_RULE = "live_when_open";
 
