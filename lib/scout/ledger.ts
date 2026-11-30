@@ -1,0 +1,112 @@
+/**
+ * The call ledger: one row per card that has a price (a paper track, or a shadow entry for a held-back card), with
+ * everything the exports report, decided in one place so the cards file, the calls file, the Scoreboard and the Book
+ * cannot disagree:
+ * - scored or not, and why (lib/scout/scored.ts): one result per story, leaderboard only, a result to score;
+ * - the market-adjusted result: excess return against the sector fund and against SPY, and the points on $1,000;
+ * - the book (config/book.ts): paper mode, account, account value at entry, size, shares, and whether the call
+ *   became a position, joined one, was a conflict, was under the minimum price or found no room;
+ * - the exit rule, due date and any exit problem (lib/scout/exit-checks.ts);
+ * - the version, and whether it is the frozen one (config/freeze.ts).
+ * Server only.
+ */
+import { BOOK } from "@/config/book";
+import { toEt } from "@/lib/time";
+import { buildBook, type Book, type BookCall } from "./book";
+import { repeatCards } from "./dedupe";
+import { checkExit, type ExitCheck } from "./exit-checks";
+import { frozenVersion } from "./freeze";
+import { loadIdeas } from "./ideas-load";
+import { PLAYER_LABEL, playerOf, storiesOf, toRound, type Round } from "./scoreboard";
+import { notScoredBecause, roundStatus } from "./scored";
+import * as store from "./store";
+
+export interface LedgerRow {
+  cardId: number; player: string; board: string; mode: "paper"; symbol: string; direction: "long" | "short"; cardDate: string | null;
+  entryDate: string | null; entryPrice: number | null; exitDate: string | null; exitReason: string | null; closed: boolean;
+  scored: boolean; notScoredBecause: string | null; storyOf: number | null;
+  ret: number | null; sectorRet: number | null; spyRet: number | null; excessVsSector: number | null; excessVsSpy: number | null; pointsVsSector: number | null; pointsVsSpy: number | null;
+  account: string; accountValueAtEntry: number | null; positionDollars: number | null; shares: number | null; positionPnl: number | null;
+  bookStatus: string; heldBy: number | null;
+  exitRule: string | null; dueDate: string | null; daysLeft: number | null; exitProblems: string;
+  versionId: number; rules: string;
+}
+
+export interface Ledger { rows: Map<number, LedgerRow>; rounds: Round[]; book: Book; checks: ExitCheck[]; frozen: { versionId: number; frozenAt: string } | null }
+
+const r4 = (x: number | null | undefined) => (x === null || x === undefined ? null : Math.round(x * 10000) / 10000);
+
+/** Pure: the story each scorable round belongs to (its first card). */
+export function storyFirstOf(rounds: Round[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const s of storiesOf(rounds)) for (const id of s.cardIds) out.set(id, s.first.cardId);
+  return out;
+}
+
+export async function loadLedger(): Promise<Ledger> {
+  const today = toEt(new Date()).date;
+  const [cards, tracks, candidates, calibrated, entries, frozen] = await Promise.all([
+    store.allCards(), store.allTracks(), store.candidatesSince(3650), store.calibratedVersionIds(), store.callEntries().catch(() => [] as store.CallEntry[]), frozenVersion(),
+  ]);
+  const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
+  const cardById = new Map(cards.map((c) => [c.id, c]));
+  const trackOf = new Map(tracks.map((t) => [t.cardId, t]));
+  const entryOf = new Map(entries.map((e) => [e.cardId, e]));
+  const ideas = await loadIdeas(cards, tracks);
+  const rounds = ideas.map((i) => {
+    const c = cardById.get(i.cardId)!;
+    return toRound(i, playerOf(c.origin, termByCard.get(c.id)), typeof c.card.confidence === "number" ? c.card.confidence : null, calibrated.has(c.versionId), { versionId: c.versionId, term: termByCard.get(c.id) });
+  });
+  const status = roundStatus(rounds, (xs) => storyFirstOf(xs as Round[]));
+  const roundOf = new Map(rounds.map((r) => [r.cardId, r]));
+
+  // The book takes exactly the scored calls, in entry order.
+  const calls: BookCall[] = rounds.filter((r) => status.get(r.cardId)?.scored).map((r) => {
+    const t = trackOf.get(r.cardId) as store.Track & { entryPriceRaw?: number | null };
+    return { cardId: r.cardId, player: PLAYER_LABEL[r.player], symbol: r.symbol, direction: r.direction, entryDate: r.entryDate, entryPrice: t?.entryPriceRaw ?? t?.entryPrice ?? 0, exitDate: r.exitDate, closed: r.closed, ret: r.ret };
+  });
+  const book = buildBook(calls, BOOK);
+  const position = new Map(book.positions.map((p) => [p.cardId, p]));
+  const skip = new Map(book.skips.map((s) => [s.cardId, s]));
+
+  const lastSession = (await store.lastBarDate("SPY")) ?? today;
+  const checks = tracks.filter((t) => cardById.has(t.cardId) && !t.excluded).map((t) => {
+    const c = cardById.get(t.cardId)!;
+    return checkExit({ cardId: t.cardId, symbol: t.symbol, direction: t.direction, cardDate: t.cardDate, timeLimitDays: c.timeLimitDays, catalystDate: c.catalystDate, deadlineDate: t.deadlineDate, entryDate: t.entryDate, exitDate: t.exitDate, exitReason: t.exitReason }, today, lastSession);
+  });
+  const checkOf = new Map(checks.map((c) => [c.cardId, c]));
+  const repeats = repeatCards(cards, termByCard);
+
+  const rows = new Map<number, LedgerRow>();
+  for (const c of cards) {
+    const t = trackOf.get(c.id), e = entryOf.get(c.id), r = roundOf.get(c.id);
+    if (!t && !e) continue;
+    const st = r ? status.get(c.id)! : null;
+    const why = st ? st.reason : (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: repeats.get(c.id) ?? null }) ?? "no result yet (no price since entry)");
+    const p = position.get(c.id), s = skip.get(c.id), x = checkOf.get(c.id);
+    const bookStatus = p ? (p.closed ? "position, closed" : "position, open") : s ? `not traded: ${s.reason}` : st?.scored ? "not traded" : "not offered to the book (not scored)";
+    const rules = frozen ? (c.versionId === frozen.versionId ? `frozen version v${frozen.versionId}` : c.createdAt >= frozen.frozenAt ? "trial (a version after the freeze)" : "before the freeze (another version)") : "no freeze recorded yet";
+    rows.set(c.id, {
+      cardId: c.id, player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], board: r?.study ? `study only: ${r.study}` : r ? "leaderboard" : "not scored", mode: "paper",
+      symbol: t?.symbol ?? e?.symbol ?? c.primaryTicker, direction: t?.direction ?? e?.direction ?? c.direction, cardDate: t?.cardDate ?? null,
+      entryDate: t?.entryDate ?? e?.entryDate ?? null, entryPrice: t?.entryPrice ?? e?.entryPrice ?? null, exitDate: t?.exitDate ?? null, exitReason: t?.exitReason ?? null, closed: !!t?.exitDate,
+      scored: !!st?.scored, notScoredBecause: st?.scored ? null : why, storyOf: st?.storyOf ?? null,
+      ret: r4(r?.ret), sectorRet: r4(r?.sectorRet), spyRet: r4(r?.spyRet), excessVsSector: r4(r?.excessSector), excessVsSpy: r4(r?.excess), pointsVsSector: r?.sectorPoints ?? null, pointsVsSpy: r?.points ?? null,
+      account: BOOK.account, accountValueAtEntry: p?.accountValueAtEntry ?? null, positionDollars: p?.dollars ?? null, shares: p?.shares ?? null, positionPnl: p?.pnl ?? null,
+      bookStatus, heldBy: s?.heldBy ?? null,
+      exitRule: x?.rule ?? null, dueDate: t?.deadlineDate ?? null, daysLeft: x?.daysLeft ?? null, exitProblems: x?.problems.join("; ") ?? "",
+      versionId: c.versionId, rules,
+    });
+  }
+  return { rows, rounds, book, checks, frozen };
+}
+
+/** The ledger's columns, in order, for the CSV exports. */
+export const LEDGER_COLUMNS: Array<[string, (r: LedgerRow) => unknown]> = [
+  ["scored", (r) => r.scored], ["not_scored_because", (r) => r.notScoredBecause ?? ""], ["story_of_card", (r) => r.storyOf ?? ""],
+  ["mode", (r) => r.mode], ["account", (r) => r.account], ["account_value_at_entry", (r) => r.accountValueAtEntry], ["position_dollars", (r) => r.positionDollars], ["shares", (r) => r.shares], ["position_pnl", (r) => r.positionPnl],
+  ["book_status", (r) => r.bookStatus], ["held_by_card", (r) => r.heldBy ?? ""],
+  ["return", (r) => r.ret], ["sector_fund_return", (r) => r.sectorRet], ["spy_return", (r) => r.spyRet], ["excess_vs_sector", (r) => r.excessVsSector], ["excess_vs_spy", (r) => r.excessVsSpy], ["points_vs_sector", (r) => r.pointsVsSector], ["points_vs_spy", (r) => r.pointsVsSpy],
+  ["exit_rule", (r) => r.exitRule ?? ""], ["due_date", (r) => r.dueDate ?? ""], ["days_left", (r) => r.daysLeft], ["exit_problems", (r) => r.exitProblems],
+  ["version", (r) => r.versionId], ["rules", (r) => r.rules],
+];

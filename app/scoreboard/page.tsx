@@ -57,7 +57,7 @@ function LinesTable({ lines, empty }: { lines: Line[]; empty: string }) {
             return (
               <tr key={`${l.player}${l.side}`}>
                 <td>{first ? <b>{PLAYER_LABEL[l.player]}</b> : null}</td>
-                <td className={l.side === "long" ? "pos" : "neg"}>{l.side === "long" ? "▲ longs" : "▼ shorts"}<div className="small muted">{l.stories} {l.stories === 1 ? "story" : "stories"}{l.calls > l.stories ? ` from ${l.calls} calls` : ""} · {l.open} open</div></td>
+                <td className={l.side === "long" ? "pos" : "neg"}>{l.side === "long" ? "▲ longs" : "▼ shorts"}<div className="small muted">{l.stories} scored{l.calls > l.stories ? ` · ${l.calls - l.stories} ${l.calls - l.stories === 1 ? "repeat" : "repeats"} not scored` : ""} · {l.open} open</div></td>
                 <td className="num">{l.closed || "—"}</td>
                 <td className="num">{l.closed ? <>{pc(l.hitRate)}<div className="small muted">{l.wins} of {l.closed}</div></> : "—"}</td>
                 <td className={`num ${cls(l.median)}`}><b>{pts(l.median)}</b></td>
@@ -190,9 +190,9 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card">
         <h2>Leaderboard</h2>
-        <p className="small secondary">{stories.length} stories from {board.length} calls{view === "latest" ? " in the latest version" : view === "frozen" ? " under the frozen rules" : ""}. Players are ordered by their closed points, longs and shorts together.</p>
+        <p className="small secondary">{stories.length} scored calls{view === "latest" ? " in the latest version" : view === "frozen" ? " under the frozen rules" : ""}, one per story{(() => { const priced = board.filter((r) => score(r) !== null).length, rep = priced - stories.length, noPrice = board.length - priced; return [rep ? `; ${rep} ${rep === 1 ? "repeat" : "repeats"} of a story not scored` : "", noPrice ? `; ${noPrice} with no result yet` : "", study.length ? `; ${study.length} study-only (below)` : ""].join(""); })()}. The calls file (CSV below) lists every one with the reason. Players are ordered by their closed points, longs and shorts together.</p>
         <LinesTable lines={lines} empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
-        <p className="small"><a href={`/api/export/scoreboard?v=${view}`}>Download this leaderboard (CSV)</a> · <a href={`/api/export/scoreboard?rows=calls&v=${view}`}>every call behind it (CSV)</a> · <a href="/api/export">every card and track (CSV)</a></p>
+        <p className="small"><a href={`/api/export/scoreboard?v=${view}`}>Download this leaderboard (CSV)</a> · <a href={`/api/export/scoreboard?rows=calls&v=${view}`}>every call behind it (CSV)</a> · <a href="/api/export">every card and track (CSV)</a> · <a href="/api/export/book">the book: positions and fills (CSV)</a></p>
         <p className="small secondary">Points are against each call&apos;s sector fund (against SPY for the few cards with no sector fund price); the small figure under Banked is the same stories against SPY. Hit rate = closed stories that beat their sector fund. The luck check asks how often a coin flipped once per story would win at least as many; under 5% starts to look like skill, and it needs at least 10 closed stories to say anything.</p>
       </section>
 
