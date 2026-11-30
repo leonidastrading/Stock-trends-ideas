@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 
 export interface CurvePoint { date: string; value: number; spy: number | null; open: number }
 
-const W = 760, H = 240, L = 64, R = 92, T = 12, B = 26;
+const W = 760, H = 360, L = 64, R = 92, T = 12, B = 26;
 const money = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
