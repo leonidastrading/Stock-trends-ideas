@@ -13,3 +13,4 @@ next-env.d.ts
 
 # EDGAR helper's response cache
 research/edgar/cache/
+research/edgar/__pycache__/
