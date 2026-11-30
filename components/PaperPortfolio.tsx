@@ -99,7 +99,7 @@ export default function PaperPortfolio({ trades, marks, start, today }: { trades
       </details>
 
       {filtered ? <p className="small secondary" style={{ margin: "6px 0" }}>Filtered: {shown.length} trades ({openN} open), P&amp;L {money(Math.round(pnl))} on the ${start.toLocaleString("en-US")} account; the curve shows only these trades.</p> : null}
-      <EquityCurve points={curve} start={start} label={filtered ? "Filtered trades" : "Paper book"} />
+      <EquityCurve points={curve} start={start} label={filtered ? "Filtered trades" : "Scout"} />
 
       <div className="portfolio-table">
         <table className="small">
