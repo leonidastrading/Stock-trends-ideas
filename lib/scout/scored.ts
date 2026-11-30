@@ -48,3 +48,29 @@ export function roundStatus(rounds: Array<{ cardId: number; study?: string | nul
   }
   return out;
 }
+
+/**
+ * Pure: the repeats the loader leaves out before the Scoreboard sees them (desks not exempt from the repeat check,
+ * such as the inbox bot), counted the way the calls file lists them ("repeat of card #…": a track that entered, on
+ * the right security, prices verified), by `${player}|${side}|${board}`. The Scoreboard's own story grouping counts
+ * the exempt desks' repeats (the story desk's); the two together are its "repeats not scored".
+ */
+export function droppedRepeatCounts(
+  cards: Array<{ id: number; status: string; direction: "long" | "short" }>,
+  trackOf: Map<number, { entryDate: string | null; excluded?: string | null; priceCheck?: string | null; direction: "long" | "short" }>,
+  repeats: Map<number, number>,
+  keyOf: (cardId: number) => { player: string; board: "leaderboard" | "study" } | null,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const c of cards) {
+    const first = repeats.get(c.id);
+    if (first === undefined) continue;
+    const t = trackOf.get(c.id);
+    if (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: first }) !== `repeat of card #${first} (same player, stock and direction within the story window)`) continue;
+    const k = keyOf(c.id);
+    if (!k) continue;
+    const key = `${k.player}|${t!.direction}|${k.board}`;
+    out.set(key, (out.get(key) ?? 0) + 1);
+  }
+  return out;
+}

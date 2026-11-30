@@ -44,7 +44,16 @@ export async function GET(request: Request) {
   }
 
   const rounds = ledger.rounds.filter((r) => inView(r.versionId, r.cardId));
-  const line = (l: Line, board: string) => [board, PLAYER_LABEL[l.player], l.side, l.stories, l.calls - l.stories, l.open, l.closed, l.wins, r4(l.hitRate), l.median, l.trimmed, l.closed ? l.banked : null, l.closed ? l.bankedSpy : null, l.open ? l.inPlay : null, r4(l.luck),
+  // Repeats the loader left out (the calls file's "repeat of card #…" rows on the scored boards), plus the story grouping's.
+  const dropped = new Map<string, number>();
+  for (const r of ledger.rows.values()) {
+    if (!inView(r.versionId, r.cardId) || !(r.notScoredBecause ?? "").startsWith("repeat of card #") || r.board !== "not scored") continue;
+    const first = ledger.rows.get(r.storyOf ?? Number((r.notScoredBecause ?? "").match(/#(\d+)/)?.[1]));
+    const board = first?.board.startsWith("study") ? "study" : "leaderboard";
+    const key = `${r.player}|${r.direction}|${board}`;
+    dropped.set(key, (dropped.get(key) ?? 0) + 1);
+  }
+  const line = (l: Line, board: string) => [board, PLAYER_LABEL[l.player], l.side, l.stories, l.calls - l.stories + (dropped.get(`${PLAYER_LABEL[l.player]}|${l.side}|${board === "leaderboard" ? "leaderboard" : "study"}`) ?? 0), l.open, l.closed, l.wins, r4(l.hitRate), l.median, l.trimmed, l.closed ? l.banked : null, l.closed ? l.bankedSpy : null, l.open ? l.inPlay : null, r4(l.luck),
     l.best ? `${l.best.symbol} ${l.best.direction}` : "", l.best ? score(l.best) : null, l.worst ? `${l.worst.symbol} ${l.worst.direction}` : "", l.worst ? score(l.worst) : null];
   const header = ["board", "player", "side", "scored_calls", "repeats_not_scored", "open", "closed", "wins", "hit_rate", "median_points", "mean_without_best_and_worst", "banked_points_vs_sector", "banked_points_vs_spy", "in_play_points", "luck_p_value", "best", "best_points", "worst", "worst_points"];
   const rows = [...boardLines(rounds.filter((r) => !r.study)).map((l) => line(l, "leaderboard")), ...boardLines(rounds.filter((r) => r.study)).map((l) => line(l, "study only"))];

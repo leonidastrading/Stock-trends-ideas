@@ -5,7 +5,9 @@ import { KIND_LABEL, SCOUT, type Kind } from "@/config/scout";
 import { hasDatabase } from "@/lib/db";
 import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
-import { boardLines, byKind, byVerdict, calibration, PLAYER_LABEL, PLAYERS, playerOf, score, splitBy, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, toRound, verdictGroup, type Line, type Round, type SplitRow } from "@/lib/scout/scoreboard";
+import { droppedRepeatCounts } from "@/lib/scout/scored";
+import { repeatCards } from "@/lib/scout/dedupe";
+import { boardLines, byKind, byVerdict, calibration, PLAYER_LABEL, PLAYERS, playerOf, score, splitBy, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type Round, type SplitRow } from "@/lib/scout/scoreboard";
 import { ruleRows } from "@/lib/scout/rule-books";
 import { SIZE_GROUPS, sizeGroup } from "@/lib/scout/card";
 import type { RuleLine } from "@/lib/scout/rule-lines";
@@ -44,7 +46,7 @@ function Call({ r }: { r: Round }) {
   return <b className={r.direction === "long" ? "pos" : "neg"}>{r.direction === "long" ? "▲" : "▼"} {r.symbol}</b>;
 }
 
-function LinesTable({ lines, empty }: { lines: Line[]; empty: string }) {
+function LinesTable({ lines, empty, dropped, board }: { lines: Line[]; empty: string; dropped: Map<string, number>; board: "leaderboard" | "study" }) {
   const firstOf = new Set<string>();
   return (
     <div className="table-wrap">
@@ -57,7 +59,7 @@ function LinesTable({ lines, empty }: { lines: Line[]; empty: string }) {
             return (
               <tr key={`${l.player}${l.side}`}>
                 <td>{first ? <b>{PLAYER_LABEL[l.player]}</b> : null}</td>
-                <td className={l.side === "long" ? "pos" : "neg"}>{l.side === "long" ? "▲ longs" : "▼ shorts"}<div className="small muted">{l.stories} scored{l.calls > l.stories ? ` · ${l.calls - l.stories} ${l.calls - l.stories === 1 ? "repeat" : "repeats"} not scored` : ""} · {l.open} open</div></td>
+                <td className={l.side === "long" ? "pos" : "neg"}>{l.side === "long" ? "▲ longs" : "▼ shorts"}<div className="small muted">{l.stories} scored{(() => { const n = l.calls - l.stories + (dropped.get(`${l.player}|${l.side}|${board}`) ?? 0); return n ? ` · ${n} ${n === 1 ? "repeat" : "repeats"} not scored` : ""; })()} · {l.open} open</div></td>
                 <td className="num">{l.closed || "—"}</td>
                 <td className="num">{l.closed ? <>{pc(l.hitRate)}<div className="small muted">{l.wins} of {l.closed}</div></> : "—"}</td>
                 <td className={`num ${cls(l.median)}`}><b>{pts(l.median)}</b></td>
@@ -116,6 +118,15 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const trials = frozen ? everyRound.filter((r) => r.versionId !== frozen.versionId && cardById.get(r.cardId) && cardById.get(r.cardId)!.createdAt >= frozen.frozenAt).length : 0;
   const board = rounds.filter((r) => !r.study), study = rounds.filter((r) => r.study);
   const lines = boardLines(board), studyLines = boardLines(study);
+  // Repeats the loader leaves out before scoring (desks not exempt from the repeat check, such as the inbox bot),
+  // counted as the calls file lists them, in the same view: with the story grouping's repeats they are "not scored".
+  const inViewCard = (c: (typeof cards)[number]) => view === "all" || (view === "frozen" && frozen ? c.versionId === frozen.versionId && c.createdAt >= frozen.frozenAt : !latest || c.versionId === latest.id);
+  const dropped = droppedRepeatCounts(cards.filter(inViewCard), new Map(tracks.map((t) => [t.cardId, t])), repeatCards(cards, termByCard), (id) => {
+    const c = cardById.get(id); if (!c) return null;
+    const pl = playerOf(c.origin, termByCard.get(id));
+    return { player: pl, board: studyReason(pl, termByCard.get(id)) ? "study" : "leaderboard" };
+  });
+  const droppedOn = (b: "leaderboard" | "study") => [...dropped.entries()].filter(([k]) => k.endsWith(`|${b}`)).reduce((a, [, v]) => a + v, 0);
   const stories = storiesOf(board.filter((r) => score(r) !== null));
   const verdicts = byVerdict(board, (id) => reviews.get(id)?.verdict);
   const calib = calibration(rounds);
@@ -190,8 +201,8 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card">
         <h2>Leaderboard</h2>
-        <p className="small secondary">{stories.length} scored calls{view === "latest" ? " in the latest version" : view === "frozen" ? " under the frozen rules" : ""}, one per story{(() => { const priced = board.filter((r) => score(r) !== null).length, rep = priced - stories.length, noPrice = board.length - priced; return [rep ? `; ${rep} ${rep === 1 ? "repeat" : "repeats"} of a story not scored` : "", noPrice ? `; ${noPrice} with no result yet` : "", study.length ? `; ${study.length} study-only (below)` : ""].join(""); })()}. The calls file (CSV below) lists every one with the reason. Players are ordered by their closed points, longs and shorts together.</p>
-        <LinesTable lines={lines} empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
+        <p className="small secondary">{stories.length} scored calls{view === "latest" ? " in the latest version" : view === "frozen" ? " under the frozen rules" : ""}, one per story{(() => { const priced = board.filter((r) => score(r) !== null).length, rep = priced - stories.length + droppedOn("leaderboard"), noPrice = board.length - priced; return [rep ? `; ${rep} ${rep === 1 ? "repeat" : "repeats"} of a story not scored` : "", noPrice ? `; ${noPrice} with no result yet` : "", study.length ? `; ${study.length} study-only (below)` : ""].join(""); })()}. The calls file (CSV below) lists every one with the reason. Players are ordered by their closed points, longs and shorts together.</p>
+        <LinesTable lines={lines} dropped={dropped} board="leaderboard" empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
         <p className="small">Downloads (CSV): leaderboard <a href="/api/export/scoreboard?v=all">all versions</a> · <a href="/api/export/scoreboard?v=frozen">frozen rules</a>{view === "latest" ? <> · <a href="/api/export/scoreboard?v=latest">latest version</a></> : null}; every call behind it <a href="/api/export/scoreboard?rows=calls&v=all">all versions</a> · <a href="/api/export/scoreboard?rows=calls&v=frozen">frozen rules</a>; <a href="/api/export">every card and track</a>; <a href="/api/export/book">the book</a> · <a href="/api/export/book?table=daily">day by day</a>. The frozen files stay empty until the frozen version has results; the all-versions files are the history.</p>
         <p className="small secondary">Points are against each call&apos;s sector fund (against SPY for the few cards with no sector fund price); the small figure under Banked is the same stories against SPY. Hit rate = closed stories that beat their sector fund. The luck check asks how often a coin flipped once per story would win at least as many; under 5% starts to look like skill, and it needs at least 10 closed stories to say anything.</p>
       </section>
@@ -223,7 +234,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <section className="card" id="study">
           <h2>Study only, off the leaderboard for now</h2>
           <p className="small secondary">These desks had a flaw in how their calls were made, so their results are kept apart until the desk has results under the fixed rule: rumors ({STUDY_ONLY.scout_rumors}), themes ({STUDY_ONLY.scout_themes}), and Congress clusters (clusters were built from small trades reported months late). The calls stay tracked and are never deleted.</p>
-          <LinesTable lines={studyLines} empty="No study-only calls." />
+          <LinesTable lines={studyLines} dropped={dropped} board="study" empty="No study-only calls." />
         </section>
       )}
 
