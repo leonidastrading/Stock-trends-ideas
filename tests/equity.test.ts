@@ -92,3 +92,21 @@ describe("filter optimizer", () => {
     expect(found[0].accountRet).toBeCloseTo((30 * 30 + 5 * 500) / 100_000, 6);
   });
 });
+
+describe("optimizer depth", () => {
+  const T3 = "2026-11-30";
+  const r = (i: number, ret: number, keys: Record<string, string>) => ({ cardId: i, title: "", cardAt: "2026-11-20T13:00:00Z", cardAtEt: "", desk: "D", source: "S", symbol: `S${i}`, direction: "long" as const,
+    entryDate: `2026-11-${String(10 + (i % 15)).padStart(2, "0")}`, entryPrice: 10, entryPriceToday: 10, shares: 1, sharesToday: 1, dollars: 10, exitDate: null, exitPrice: null, exitReason: null, dueDate: null, closed: false, ret, pnl: ret * 10, pnlVsSpy: null, note: null, keys });
+  // Only trades matching four card traits at once win.
+  const rows = Array.from({ length: 160 }, (_, i) => { const k = { pub: i % 2 ? "pre" : "after", limit: i % 4 < 2 ? "lt15" : "61", cat: i % 8 < 4 ? "none" : "7", card: i % 16 < 8 ? "promoted" : "late" };
+    return r(i, k.pub === "pre" && k.limit === "lt15" && k.cat === "none" && k.card === "promoted" ? 0.05 : -0.01, k); });
+  const groups = tradeGroups(rows, { conf: [], cap: [], short: [], scores: [], kind: {} }, T3);
+  it("offers the publish-time groups and goes past three filters when asked (0 = no limit)", () => {
+    expect(groups.map((g) => g.param)).toEqual(expect.arrayContaining(["pub", "limit", "cat", "card"]));
+    const three = optimize(rows, groups, T3, 100_000, { objective: "avg", minTrades: 5, maxFilters: 3 }).found[0];
+    const any = optimize(rows, groups, T3, 100_000, { objective: "avg", minTrades: 5, maxFilters: 0 }).found[0];
+    expect(three.avgRet).toBeLessThan(0.05);
+    expect(any.avgRet).toBeCloseTo(0.05, 6);
+    expect(Object.keys(any.sel).length).toBeGreaterThanOrEqual(4);
+  });
+});

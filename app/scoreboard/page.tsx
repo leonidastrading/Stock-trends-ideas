@@ -9,6 +9,7 @@ import { FREEZE } from "@/config/freeze";
 import SetupNotice from "@/components/SetupNotice";
 import { KIND_LABEL, SCOUT, type Kind } from "@/config/scout";
 import { hasDatabase } from "@/lib/db";
+import { toEt } from "@/lib/time";
 import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
 import { droppedRepeatCounts } from "@/lib/scout/scored";
@@ -407,7 +408,12 @@ async function PaperCurve() {
     if (!c) return t;
     const pr = profiles.get(c.id);
     return { ...t, keys: {
-      card: c.status, sector: c.sector || "unknown", kind: c.kind, conf: band(CONF_BANDS, typeof c.card.confidence === "number" ? c.card.confidence : null),
+      card: c.status, sector: c.sector || "unknown", kind: c.kind,
+      // When it was published (ET), its own time limit, and how far off its catalyst was then: all known at publish.
+      ...(() => { const e = toEt(new Date(c.createdAt)); const d = e.date; const away = c.catalystDate ? Math.round((Date.parse(`${c.catalystDate}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86400_000) : null;
+        return { pub: e.weekday === 0 || e.weekday === 6 ? "weekend" : e.minutes < 570 ? "pre" : e.minutes < 960 ? "market" : "after", wd: String(e.weekday),
+          limit: c.timeLimitDays < 15 ? "lt15" : c.timeLimitDays <= 30 ? "15" : c.timeLimitDays <= 60 ? "31" : "61",
+          cat: away === null ? "none" : away < 0 ? "past" : away <= 7 ? "7" : away <= 30 ? "30" : "later" }; })(), conf: band(CONF_BANDS, typeof c.card.confidence === "number" ? c.card.confidence : null),
       cap: sizeKey(pr?.marketCap) ?? "unknown", short: band(SHORT_BANDS.filter((b) => b.key !== "unknown"), shortPct(pr)),
       ...Object.fromEntries(SCORE_FILTERS.map((f) => [f.param, band(SCORE_BANDS(f.param), f.get(c))])),
     } };

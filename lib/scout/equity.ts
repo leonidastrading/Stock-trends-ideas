@@ -81,6 +81,10 @@ export function tradeGroups(rows: TradeRow[], bands: { conf: Array<{ key: string
     seen("hchannel", "channel", "Hide channel", (v) => v, { exclude: true }),
     seen("sector", "sector", "Sector"),
     seen("kind", "kind", "Kind", (v) => bands.kind[v] ?? v),
+    fixed("pub", "pub", "Published", [["pre", "before the open"], ["market", "market hours"], ["after", "after the close"], ["weekend", "weekend"]]),
+    fixed("wd", "wd", "Weekday published", [["1", "Mon"], ["2", "Tue"], ["3", "Wed"], ["4", "Thu"], ["5", "Fri"], ["0", "Sun"], ["6", "Sat"]]),
+    fixed("limit", "limit", "Time limit", [["lt15", "under 15 days"], ["15", "15–30 days"], ["31", "31–60 days"], ["61", "over 60 days"]]),
+    fixed("cat", "cat", "Catalyst", [["7", "within 7 days"], ["30", "8–30 days"], ["later", "over 30 days"], ["past", "already past"], ["none", "no date"]]),
     fixed("status", "status", "Trade", [["open", "Open"], ["closed", "Closed"]], { outcome: true }),
     fixed("result", "result", "Result", [["up", "Making money"], ["down", "Losing money"]], { outcome: true }),
     fixed("ret", "ret", "Return", [["dn10", "down 10%+"], ["dn0", "down 0–10%"], ["up0", "up 0–10%"], ["up10", "up 10%+"]], { outcome: true }),
@@ -216,7 +220,8 @@ export function optimize(rows: TradeRow[], groups: GroupDef[], today: string, st
   const seen = new Set<string>();
   const results: Found[] = [];
   let level: Cand[] = [{ conds: [], key: "", rows }];
-  for (let depth = 1; depth <= Math.max(1, Math.min(4, o.maxFilters)); depth++) {
+  // maxFilters 0 means no limit: keep adding filters while any setting still keeps enough trades (at most 12).
+  for (let depth = 1; depth <= (o.maxFilters > 0 ? Math.min(12, o.maxFilters) : 12); depth++) {
     const next: Cand[] = [];
     for (const c of level) {
       const usedOf = new Set(c.conds.map((x) => x.g.of)), usedParam = new Set(c.conds.map((x) => x.g.param));

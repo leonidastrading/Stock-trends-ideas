@@ -30,7 +30,7 @@ export default function PortfolioOptimizer({ run, period, onUse, current }: { ru
     // Let the button repaint before the search runs.
     setTimeout(() => {
       const r = run({ objective, minTrades, maxFilters });
-      setOut({ ...r, ran: `${objective === "avg" ? "average return per trade" : "account return"}, at least ${minTrades} trades, up to ${maxFilters} filter${maxFilters === 1 ? "" : "s"}, entered: ${period.toLowerCase()}` });
+      setOut({ ...r, ran: `${objective === "avg" ? "average return per trade" : "account return"}, at least ${minTrades} trades, ${maxFilters ? `up to ${maxFilters} filter${maxFilters === 1 ? "" : "s"}` : "any number of filters"}, entered: ${period.toLowerCase()}` });
       setBusy(false);
     }, 10);
   };
@@ -46,11 +46,11 @@ export default function PortfolioOptimizer({ run, period, onUse, current }: { ru
         {[10, 20, 30, 50].map((n) => chip(minTrades, n, setMinTrades, `${n} trades`))}
       </span></div>
       <div className="toolbar"><span className="filter-links small"><span className="filter-title">Up to</span>
-        {[1, 2, 3].map((n) => chip(maxFilters, n, setMaxFilters, `${n} filter${n === 1 ? "" : "s"}`))}
+        {[1, 2, 3, 4, 5, 6].map((n) => chip(maxFilters, n, setMaxFilters, `${n} filter${n === 1 ? "" : "s"}`))}{chip(maxFilters, 0, setMaxFilters, "No limit")}
       </span></div>
       <div className="toolbar filters-actions">
         <button type="button" className="primary" onClick={find} disabled={busy}>{busy ? "Searching…" : "Find best filters"}</button>
-        <span className="small muted">Searches the trades entered in the period picked above ({period.toLowerCase()}), using only what is known when a card is published (side, card status, confidence, size, short interest, desk, channel, sector, kind, scores). Open trades count at today&apos;s mark.</span>
+        <span className="small muted">Searches the trades entered in the period picked above ({period.toLowerCase()}), using only what is known when a card is published (side, card status, confidence, size, short interest, desk, channel, sector, kind, when it was published, time limit, catalyst, scores). Open trades count at today&apos;s mark.</span>
       </div>
       {out ? (
         <>
