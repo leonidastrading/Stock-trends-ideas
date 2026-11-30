@@ -2,6 +2,9 @@ import { after } from "next/server";
 import { Suspense } from "react";
 import PaperPortfolio from "@/components/PaperPortfolio";
 import { loadBook } from "@/lib/scout/book-load";
+import { profilesForCards, shortPct, SIZE_KEYS, sizeKey } from "@/lib/scout/card-profiles";
+import { tradeGroups } from "@/lib/scout/equity";
+import { band, CONF_BANDS, SCORE_BANDS, SCORE_FILTERS, SHORT_BANDS } from "@/lib/scout/idea-bands";
 import { FREEZE } from "@/config/freeze";
 import SetupNotice from "@/components/SetupNotice";
 import { KIND_LABEL, SCOUT, type Kind } from "@/config/scout";
@@ -393,7 +396,23 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 async function PaperCurve() {
   const data = await loadBook().catch(() => null);
   if (!data) return <section className="card small muted">The paper book could not be loaded just now.</section>;
-  const { book, curve, measures, trades, marks, today } = data;
+  const { book, curve, measures, marks, today } = data;
+  // Each trade's card values for the filters, in the same bands as the Ideas filters.
+  const ids = new Set(data.trades.map((t) => t.cardId));
+  const cards = (await store.allCards().catch(() => [] as store.StoredCard[])).filter((c) => ids.has(c.id));
+  const cardOf = new Map(cards.map((c) => [c.id, c]));
+  const profiles = await profilesForCards(cards).catch(() => new Map());
+  const trades = data.trades.map((t) => {
+    const c = cardOf.get(t.cardId);
+    if (!c) return t;
+    const pr = profiles.get(c.id);
+    return { ...t, keys: {
+      sector: c.sector || "unknown", kind: c.kind, conf: band(CONF_BANDS, typeof c.card.confidence === "number" ? c.card.confidence : null),
+      cap: sizeKey(pr?.marketCap) ?? "unknown", short: band(SHORT_BANDS.filter((b) => b.key !== "unknown"), shortPct(pr)),
+      ...Object.fromEntries(SCORE_FILTERS.map((f) => [f.param, band(SCORE_BANDS(f.param), f.get(c))])),
+    } };
+  });
+  const groups = tradeGroups(trades, { conf: [...CONF_BANDS], cap: SIZE_KEYS.map((k) => ({ key: k.key, label: k.label })), short: [...SHORT_BANDS], scores: SCORE_FILTERS.map((f) => ({ param: f.param, label: f.label, bands: SCORE_BANDS(f.param) })), kind: KIND_LABEL }, today);
   const open = book.positions.filter((p) => !p.closed).length, closed = book.positions.length - open;
   const last = curve.at(-1);
   const pctOf = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
@@ -401,9 +420,9 @@ async function PaperCurve() {
     <section className="card">
       <h2 style={{ marginTop: 0 }}>Paper portfolio</h2>
       <p className="small secondary" style={{ marginTop: 0 }}>
-        Account value at each close: closed trades at their exit, the {open} open position{open === 1 ? "" : "s"} marked at that close ({closed} closed so far). Start ${book.start.toLocaleString("en-US")}; now ${book.value.toLocaleString("en-US")} ({pctOf(book.value / book.start - 1)}){last?.spy ? <>, against {pctOf(last.spy / book.start - 1)} for the same money in SPY from the first entry</> : null}. Per call: {measures.all.calls} scored, {measures.all.shareRight !== null ? `${Math.round(measures.all.shareRight * 100)}% right` : "none right yet"}. Paper only, no real orders; size and filters on the <a href="/book">Book</a>, the values as a table in the <a href="/api/export/book?table=daily">daily CSV</a>. The filters below drive both the curve and the trade table.
+        Account value at each close: closed trades at their exit, the {open} open position{open === 1 ? "" : "s"} marked at that close ({closed} closed so far). Start ${book.start.toLocaleString("en-US")}; now ${book.value.toLocaleString("en-US")} ({pctOf(book.value / book.start - 1)}){last?.spy ? <>, against {pctOf(last.spy / book.start - 1)} for the same money in SPY from the first entry</> : null}. Per call: {measures.all.calls} scored, {measures.all.shareRight !== null ? `${Math.round(measures.all.shareRight * 100)}% right` : "none right yet"}. Paper only, no real orders; size and filters on the <a href="/book">Book</a>, the values as a table in the <a href="/api/export/book?table=daily">daily CSV</a>. The filters below update the curve and the trade table as you click.
       </p>
-      <PaperPortfolio trades={trades} marks={marks} start={book.start} today={today} />
+      <PaperPortfolio trades={trades} marks={marks} start={book.start} today={today} groups={groups} />
     </section>
   );
 }

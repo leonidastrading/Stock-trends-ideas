@@ -16,6 +16,7 @@ import RememberFilters from "@/components/RememberFilters";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { isPennyShort } from "@/lib/scout/card";
 import { profilesForCards, shortPct, SIZE_KEYS, sizeKey } from "@/lib/scout/card-profiles";
+import { band, CONF_BANDS, SCORE_BANDS, SCORE_FILTERS, SHORT_BANDS, type ScoreParam } from "@/lib/scout/idea-bands";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,27 +36,6 @@ const OLD_SORTS: Record<string, string> = { oldest: "newest", confidence_low: "c
 const ALL_DAYS = 3650;
 const PERIODS = [7, 30, 90, 365, ALL_DAYS];
 const periodLabel = (d: number) => (d === ALL_DAYS ? "All dates" : d === 365 ? "1 year" : `${d} days`);
-/** Filter groups that do not overlap, so their counts add up to the total. */
-const CONF_BANDS = [
-  { key: "lt50", label: "Confidence under 50", lo: 0, hi: 50 }, { key: "50", label: "50–59", lo: 50, hi: 60 }, { key: "60", label: "60–69", lo: 60, hi: 70 },
-  { key: "70", label: "70–79", lo: 70, hi: 80 }, { key: "80", label: "80+", lo: 80, hi: Infinity },
-] as const;
-const SHORT_BANDS = [
-  { key: "lt5", label: "Short under 5% of float", lo: 0, hi: 5 }, { key: "5", label: "5–10%", lo: 5, hi: 10 }, { key: "10", label: "10–20%", lo: 10, hi: 20 },
-  { key: "20", label: "20%+", lo: 20, hi: Infinity }, { key: "unknown", label: "short interest unknown", lo: NaN, hi: NaN },
-] as const;
-/** The card's own scores as filters (in % as shown on the card): three bands each, so the counts add up. */
-const SCORE_FILTERS = [
-  { param: "nov", label: "novelty", get: (c: store.StoredCard) => c.card.scores.novelty * 10 },
-  { param: "mat", label: "materiality", get: (c: store.StoredCard) => c.card.scores.materiality * 10 },
-  { param: "evi", label: "evidence", get: (c: store.StoredCard) => c.card.scores.breadth_of_evidence * 10 },
-  { param: "early", label: "early", get: (c: store.StoredCard) => c.card.scores.lateness * 10 },
-  { param: "rank", label: "rank", get: (c: store.StoredCard) => c.rankScore },
-] as const;
-type ScoreParam = (typeof SCORE_FILTERS)[number]["param"];
-const SCORE_BANDS = (param: ScoreParam) => (param === "rank"
-  ? [{ key: "lt30", label: "under 30%", lo: 0, hi: 30 }, { key: "30", label: "30–49%", lo: 30, hi: 50 }, { key: "50", label: "50%+", lo: 50, hi: Infinity }]
-  : [{ key: "lt50", label: "under 50%", lo: 0, hi: 50 }, { key: "50", label: "50–69%", lo: 50, hi: 70 }, { key: "70", label: "70%+", lo: 70, hi: Infinity }]);
 const PAGE = 10;
 
 /** Where a card came from, in words: the desk or person, and the story / document / signal behind it. */
@@ -106,7 +86,6 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const sw = swingConfigured();
 
   // The filter groups: what each card's value is in that group, and the choices offered.
-  const band = (bands: ReadonlyArray<{ key: string; lo: number; hi: number }>, v: number | null) => (v === null ? "unknown" : bands.find((b) => v >= b.lo && v < b.hi)?.key ?? "");
   const GROUPS: Array<{ param: string; title: string; options: Array<{ value: string; label: string }>; keyOf: (c: store.StoredCard) => string; scores?: boolean; exclude?: boolean }> = [
     { param: "dir", title: "Side", options: [{ value: "long", label: "▲ Long" }, { value: "short", label: "▼ Short" }], keyOf: (c) => c.direction },
     { param: "status", title: "Status", options: [{ value: "promoted", label: "Promoted" }, { value: "late", label: "Late" }, { value: "not_promoted", label: "Not promoted" }], keyOf: (c) => c.status },

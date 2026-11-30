@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceCounts, equityCurve, filterTrades, filtersFromQuery, filtersToQuery, NO_FILTERS, type Marks, type TradeRow } from "../lib/scout/equity";
+import { choiceCounts, equityCurve, filterTrades, filtersFromQuery, filtersToQuery, isFiltered, NO_FILTERS, tradeGroups, type Marks, type TradeRow } from "../lib/scout/equity";
 
 const row = (o: Partial<TradeRow> & Pick<TradeRow, "cardId" | "symbol" | "entryDate">): TradeRow => ({
   title: "", cardAt: `${o.entryDate}T08:00:00Z`, cardAtEt: "", desk: "Scout", source: "News", direction: "long", entryPrice: 10, entryPriceToday: 10, shares: 100, sharesToday: 100, dollars: 1000,
@@ -8,24 +8,39 @@ const row = (o: Partial<TradeRow> & Pick<TradeRow, "cardId" | "symbol" | "entryD
 const trades = [
   row({ cardId: 1, symbol: "AAA", entryDate: "2026-11-16", exitDate: "2026-11-18", closed: true, pnl: 100, ret: 0.1, desk: "Inbox", source: "Insider buy" }),
   row({ cardId: 2, symbol: "BBB", entryDate: "2026-11-17", direction: "short", pnl: -50 }),
-  row({ cardId: 3, symbol: "CCC", entryDate: "2026-11-27", pnl: 20 }),
+  row({ cardId: 3, symbol: "CCC", entryDate: "2026-11-27", pnl: 20, keys: { mat: "70" } }),
 ];
 const marks: Marks = { sessions: ["2026-11-16", "2026-11-17", "2026-11-18"], closes: { AAA: [10.5, 11, 11], BBB: [null, 10, 10.5] }, spy: [500, 505, 510] };
 
+const bands = { conf: [{ key: "lt50", label: "Confidence under 50" }], cap: [], short: [], scores: [{ param: "mat", label: "materiality", bands: [{ key: "lt50", label: "under 50%" }, { key: "70", label: "70%+" }] }], kind: { consumer: "consumer" } };
+const T = "2026-11-30";
+
 describe("paper portfolio", () => {
-  it("lists the latest entry first, or the oldest when asked", () => {
-    expect(filterTrades(trades, NO_FILTERS, "2026-11-30").map((t) => t.cardId)).toEqual([3, 2, 1]);
-    expect(filterTrades(trades, { ...NO_FILTERS, order: "oldest" }, "2026-11-30").map((t) => t.cardId)).toEqual([1, 2, 3]);
+  const groups = tradeGroups(trades, bands, T);
+  const f = (sel: Record<string, string[]>, o: Partial<typeof NO_FILTERS> = {}) => filterTrades(trades, { ...NO_FILTERS, sel, ...o }, groups, T).map((t) => t.cardId);
+
+  it("offers only the choices that occur, with hide groups for desk and channel", () => {
+    expect(groups.find((g) => g.param === "status")!.options.map((o) => o.value)).toEqual(["open", "closed"]);
+    expect(groups.find((g) => g.param === "hchannel")).toMatchObject({ of: "channel", exclude: true });
+    expect(groups.find((g) => g.param === "mat")).toMatchObject({ scores: true, options: [{ value: "70", label: "70%+" }] });
   });
-  it("filters by period, status, side, desk, channel, result and symbol, with counts per choice", () => {
-    const f = (o: Partial<typeof NO_FILTERS>) => filterTrades(trades, { ...NO_FILTERS, ...o }, "2026-11-30").map((t) => t.cardId);
-    expect(f({ days: "7" })).toEqual([3]);
+  it("sorts by entry (latest first by default), return or P&L, either way", () => {
+    expect(f({})).toEqual([3, 2, 1]);
+    expect(f({}, { rev: true })).toEqual([1, 2, 3]);
+    expect(f({}, { sort: "pnl" })).toEqual([1, 3, 2]);
+  });
+  it("filters by period, the trade's own groups, the card's bands, hidden channels and symbol, with counts per choice", () => {
+    expect(f({}, { days: "7" })).toEqual([3]);
     expect(f({ status: ["closed"] })).toEqual([1]);
     expect(f({ side: ["short"] })).toEqual([2]);
-    expect(f({ source: ["Insider buy"] })).toEqual([1]);
     expect(f({ result: ["down"] })).toEqual([2]);
-    expect(f({ symbol: "cc" })).toEqual([3]);
-    expect(choiceCounts(trades, { ...NO_FILTERS, side: ["long"] }, "2026-11-30", "status")).toEqual([{ value: "closed", count: 1 }, { value: "open", count: 1 }]);
+    expect(f({ ret: ["up10"] })).toEqual([1]);
+    expect(f({ held: ["lt7"] })).toEqual([1, 3].reverse());
+    expect(f({ mat: ["70"] })).toEqual([3]);
+    expect(f({ hchannel: ["Insider buy"] })).toEqual([3, 2]);
+    expect(f({}, { symbol: "cc" })).toEqual([3]);
+    const status = groups.find((g) => g.param === "status")!;
+    expect(choiceCounts(trades, { ...NO_FILTERS, sel: { side: ["long"] } }, groups, status, T)).toEqual(new Map([["closed", 1], ["open", 1]]));
   });
   it("draws the curve for the trades kept: closed P&L from the exit, open ones marked at each close", () => {
     const c = equityCurve(trades, marks, 100_000);
@@ -35,9 +50,10 @@ describe("paper portfolio", () => {
     expect(equityCurve(trades.slice(1), marks, 100_000).map((p) => p.value)).toEqual([100_000, 100_000, 99_950]);
   });
   it("keeps the filters in the page address", () => {
-    const f = { ...NO_FILTERS, days: "30", side: ["short"], desk: ["Scout · news"], symbol: "nv", order: "oldest" as const };
-    const q = filtersToQuery(f, new URLSearchParams("v=frozen&pf_side=long"));
+    const want = { days: "30", sel: { side: ["short"], hchannel: ["Insider buy"] }, symbol: "nv", sort: "ret" as const, rev: true };
+    const q = filtersToQuery(want, new URLSearchParams("v=frozen&pf_side=long"));
     expect(q.get("v")).toBe("frozen");
-    expect(filtersFromQuery(q)).toEqual(f);
+    expect(filtersFromQuery(q, groups)).toEqual(want);
+    expect(isFiltered(NO_FILTERS)).toBe(false);
   });
 });

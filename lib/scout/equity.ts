@@ -1,7 +1,8 @@
 /**
  * The paper portfolio on the Scoreboard: one row per book position (open or closed), the filters the page applies to
- * them, and the equity curve of whatever the filters keep. Pure and free of server imports, so the page can filter
- * and redraw in the browser.
+ * them (the same groups and bands as the Ideas filters, plus the trade's own: status, result, return, days held, exit),
+ * and the equity curve of whatever the filters keep. Pure and free of server imports, so the page filters and redraws
+ * in the browser as each choice is ticked.
  */
 
 export interface TradeRow {
@@ -15,6 +16,8 @@ export interface TradeRow {
   entryPriceToday: number; shares: number; sharesToday: number; dollars: number;
   exitDate: string | null; exitPrice: number | null; exitReason: string | null; dueDate: string | null;
   closed: boolean; ret: number; pnl: number; pnlVsSpy: number | null; note: string | null;
+  /** The card's own filter values (filled by the page): sector, kind, and the Ideas bands (conf, cap, short, nov, mat, evi, early, rank). */
+  keys?: Record<string, string>;
 }
 
 /** Closes per session from the first entry: `closes[symbol][i]` is the close on `sessions[i]` (null: no bar). */
@@ -22,43 +25,95 @@ export interface Marks { sessions: string[]; closes: Record<string, Array<number
 
 export interface CurvePoint { date: string; value: number; spy: number | null; open: number }
 
-export interface TradeFilters {
-  days: string;            // entry within the last N days ("all": any)
-  status: string[];        // open | closed
-  side: string[];          // long | short
-  desk: string[];
-  source: string[];
-  result: string[];        // up | down
-  symbol: string;          // any part, any case
-  order: "latest" | "oldest";
-}
+/** A filter group: the trade value it reads (`of`), its choices, and whether ticked choices are kept or left out. */
+export interface GroupDef { param: string; of: string; title: string; options: Array<{ value: string; label: string }>; exclude?: boolean; scores?: boolean }
 
-export const NO_FILTERS: TradeFilters = { days: "all", status: [], side: [], desk: [], source: [], result: [], symbol: "", order: "latest" };
+export type SortKey = "entry" | "published" | "ret" | "pnl";
+export const SORTS: Array<{ value: SortKey; label: string; fwd: string; rev: string }> = [
+  { value: "entry", label: "Entry date", fwd: "Latest first", rev: "Oldest first" },
+  { value: "published", label: "Published", fwd: "Latest first", rev: "Oldest first" },
+  { value: "ret", label: "Return", fwd: "Best first", rev: "Worst first" },
+  { value: "pnl", label: "P&L", fwd: "Best first", rev: "Worst first" },
+];
+
+export interface TradeFilters { days: string; sel: Record<string, string[]>; symbol: string; sort: SortKey; rev: boolean }
+export const NO_FILTERS: TradeFilters = { days: "all", sel: {}, symbol: "", sort: "entry", rev: false };
+export const PERIODS: Array<[string, string]> = [["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["365", "1 year"], ["all", "All dates"]];
 
 const DAY = 86400_000;
-const valueOf = (t: TradeRow, group: keyof TradeFilters): string =>
-  group === "status" ? (t.closed ? "closed" : "open") : group === "side" ? t.direction : group === "desk" ? t.desk : group === "source" ? t.source : group === "result" ? (t.pnl >= 0 ? "up" : "down") : "";
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
+
+/** A trade's value for a filter (its own fields first, then the card's keys). */
+export function valueOf(t: TradeRow, of: string, today: string): string {
+  switch (of) {
+    case "status": return t.closed ? "closed" : "open";
+    case "side": return t.direction;
+    case "result": return t.pnl >= 0 ? "up" : "down";
+    case "ret": return t.ret <= -0.1 ? "dn10" : t.ret < 0 ? "dn0" : t.ret < 0.1 ? "up0" : "up10";
+    case "held": { const d = daysBetween(t.entryDate, t.exitDate ?? today); return d < 7 ? "lt7" : d < 15 ? "7" : d <= 30 ? "15" : "30"; }
+    case "exit": return t.closed ? t.exitReason ?? "unknown" : "open";
+    case "desk": return t.desk;
+    case "channel": return t.source || "unknown";
+    default: return t.keys?.[of] ?? "unknown";
+  }
+}
+
+/** The filter groups, in the order shown; a group's choices are the values that occur, in its own order. */
+export function tradeGroups(rows: TradeRow[], bands: { conf: Array<{ key: string; label: string }>; cap: Array<{ key: string; label: string }>; short: Array<{ key: string; label: string }>; scores: Array<{ param: string; label: string; bands: Array<{ key: string; label: string }> }>; kind: Record<string, string> }, today: string): GroupDef[] {
+  const present = (of: string) => new Set(rows.map((t) => valueOf(t, of, today)));
+  const fixed = (param: string, of: string, title: string, opts: Array<[string, string]>, extra: Partial<GroupDef> = {}): GroupDef => {
+    const p = present(of);
+    return { param, of, title, options: opts.filter(([v]) => p.has(v)).map(([value, label]) => ({ value, label })), ...extra };
+  };
+  const seen = (param: string, of: string, title: string, label: (v: string) => string = (v) => v, extra: Partial<GroupDef> = {}): GroupDef =>
+    ({ param, of, title, options: [...present(of)].sort((a, b) => label(a).localeCompare(label(b))).map((value) => ({ value, label: label(value) })), ...extra });
+  const exits = [...present("exit")].filter((v) => v !== "open").sort();
+  return [
+    fixed("status", "status", "Status", [["open", "Open"], ["closed", "Closed"]]),
+    fixed("side", "side", "Side", [["long", "▲ Long"], ["short", "▼ Short"]]),
+    fixed("result", "result", "Result", [["up", "Making money"], ["down", "Losing money"]]),
+    fixed("ret", "ret", "Return", [["dn10", "down 10%+"], ["dn0", "down 0–10%"], ["up0", "up 0–10%"], ["up10", "up 10%+"]]),
+    fixed("held", "held", "Days held", [["lt7", "under 7"], ["7", "7–14"], ["15", "15–30"], ["30", "over 30"]]),
+    fixed("exit", "exit", "Exit", [["open", "still open"], ...exits.map((v) => [v, v.replace(/_/g, " ")] as [string, string])]),
+    fixed("conf", "conf", "Confidence", [...bands.conf.map((b) => [b.key, b.label.replace(/^Confidence /, "")] as [string, string]), ["unknown", "unknown"]]),
+    fixed("cap", "cap", "Size", [...bands.cap.map((b) => [b.key, b.label] as [string, string]), ["unknown", "unknown"]]),
+    fixed("short", "short", "Short interest", bands.short.map((b) => [b.key, b.label.replace(/^Short /, "")] as [string, string])),
+    seen("sector", "sector", "Sector"),
+    seen("kind", "kind", "Kind", (v) => bands.kind[v] ?? v),
+    seen("desk", "desk", "Desk", (v) => v.replace(/^Scout · /, "")),
+    seen("hdesk", "desk", "Hide desk", (v) => v.replace(/^Scout · /, ""), { exclude: true }),
+    seen("channel", "channel", "Channel"),
+    seen("hchannel", "channel", "Hide channel", (v) => v, { exclude: true }),
+    ...bands.scores.map((s) => fixed(s.param, s.param, `${s.label[0].toUpperCase()}${s.label.slice(1)}`, s.bands.map((b) => [b.key, b.label] as [string, string]), { scores: true })),
+  ].filter((g) => g.options.length > 0);
+}
 
 /** Does a trade pass the filters, leaving one group out (for the counts beside that group's choices)? */
-function passes(t: TradeRow, f: TradeFilters, today: string, skip?: keyof TradeFilters): boolean {
-  if (skip !== "days" && f.days !== "all" && Date.parse(`${today}T12:00:00Z`) - Date.parse(`${t.entryDate}T12:00:00Z`) > Number(f.days) * DAY) return false;
-  for (const g of ["status", "side", "desk", "source", "result"] as const) if (g !== skip && f[g].length && !f[g].includes(valueOf(t, g))) return false;
+function passes(t: TradeRow, f: TradeFilters, groups: GroupDef[], today: string, skip?: string): boolean {
+  if (skip !== "days" && f.days !== "all" && daysBetween(t.entryDate, today) > Number(f.days)) return false;
+  for (const g of groups) {
+    const s = f.sel[g.param];
+    if (g.param === skip || !s?.length) continue;
+    const hit = s.includes(valueOf(t, g.of, today));
+    if (g.exclude ? hit : !hit) return false;
+  }
   if (skip !== "symbol" && f.symbol.trim() && !t.symbol.toLowerCase().includes(f.symbol.trim().toLowerCase())) return false;
   return true;
 }
 
-/** The trades the filters keep, latest (or oldest) entry first, then the latest-published card first. */
-export function filterTrades(rows: TradeRow[], f: TradeFilters, today: string): TradeRow[] {
-  const out = rows.filter((t) => passes(t, f, today));
-  const sign = f.order === "oldest" ? -1 : 1;
-  return out.sort((a, b) => sign * (b.entryDate.localeCompare(a.entryDate) || b.cardAt.localeCompare(a.cardAt) || b.cardId - a.cardId));
+/** The trades the filters keep, in the chosen order (ties: latest entry, then latest-published card first). */
+export function filterTrades(rows: TradeRow[], f: TradeFilters, groups: GroupDef[], today: string): TradeRow[] {
+  const by = (a: TradeRow, b: TradeRow) =>
+    f.sort === "published" ? b.cardAt.localeCompare(a.cardAt) : f.sort === "ret" ? b.ret - a.ret : f.sort === "pnl" ? b.pnl - a.pnl : b.entryDate.localeCompare(a.entryDate);
+  const tie = (a: TradeRow, b: TradeRow) => b.entryDate.localeCompare(a.entryDate) || b.cardAt.localeCompare(a.cardAt) || b.cardId - a.cardId;
+  return rows.filter((t) => passes(t, f, groups, today)).sort((a, b) => (f.rev ? -1 : 1) * (by(a, b) || tie(a, b)));
 }
 
-/** Each choice in a group with how many trades it would show, given the other groups' filters. */
-export function choiceCounts(rows: TradeRow[], f: TradeFilters, today: string, group: "status" | "side" | "desk" | "source" | "result"): Array<{ value: string; count: number }> {
-  const all = [...new Set(rows.map((t) => valueOf(t, group)))].sort();
-  const kept = rows.filter((t) => passes(t, f, today, group));
-  return all.map((value) => ({ value, count: kept.filter((t) => valueOf(t, group) === value).length }));
+/** How many trades each choice in a group would show, given every other group's filters. */
+export function choiceCounts(rows: TradeRow[], f: TradeFilters, groups: GroupDef[], g: GroupDef, today: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of rows) if (passes(t, f, groups, today, g.param)) { const v = valueOf(t, g.of, today); out.set(v, (out.get(v) ?? 0) + 1); }
+  return out;
 }
 
 /**
@@ -85,17 +140,23 @@ export function equityCurve(trades: TradeRow[], marks: Marks, start: number): Cu
 }
 
 /** Filters to and from the page address (pf_ prefix, so they do not collide with the Scoreboard's own). */
-export function filtersFromQuery(q: URLSearchParams): TradeFilters {
-  const list = (k: string) => (q.get(k) ?? "").split(",").filter((x) => x);
+export function filtersFromQuery(q: URLSearchParams, groups: GroupDef[]): TradeFilters {
   const days = q.get("pf_days") ?? "all";
-  return { days: ["7", "30", "90", "365"].includes(days) ? days : "all", status: list("pf_status"), side: list("pf_side"), desk: list("pf_desk"), source: list("pf_source"), result: list("pf_result"), symbol: q.get("pf_symbol") ?? "", order: q.get("pf_order") === "oldest" ? "oldest" : "latest" };
+  const sort = SORTS.find((s) => s.value === q.get("pf_sort"))?.value ?? "entry";
+  const sel: Record<string, string[]> = {};
+  for (const g of groups) { const v = (q.get(`pf_${g.param}`) ?? "").split(",").filter((x) => x && g.options.some((o) => o.value === x)); if (v.length) sel[g.param] = v; }
+  return { days: PERIODS.some(([d]) => d === days) ? days : "all", sel, symbol: q.get("pf_symbol") ?? "", sort, rev: q.get("pf_rev") === "1" };
 }
 
 export function filtersToQuery(f: TradeFilters, q: URLSearchParams): URLSearchParams {
   for (const k of [...q.keys()]) if (k.startsWith("pf_")) q.delete(k);
   if (f.days !== "all") q.set("pf_days", f.days);
-  for (const g of ["status", "side", "desk", "source", "result"] as const) if (f[g].length) q.set(`pf_${g}`, f[g].join(","));
+  for (const [k, v] of Object.entries(f.sel)) if (v.length) q.set(`pf_${k}`, v.join(","));
   if (f.symbol.trim()) q.set("pf_symbol", f.symbol.trim());
-  if (f.order === "oldest") q.set("pf_order", "oldest");
+  if (f.sort !== "entry") q.set("pf_sort", f.sort);
+  if (f.rev) q.set("pf_rev", "1");
   return q;
 }
+
+/** Is anything filtered (the order alone does not count)? */
+export const isFiltered = (f: TradeFilters) => f.days !== "all" || !!f.symbol.trim() || Object.values(f.sel).some((v) => v.length);
