@@ -1,0 +1,71 @@
+import SetupNotice from "@/components/SetupNotice";
+import { hasDatabase } from "@/lib/db";
+import { loadStudies, oddsBands } from "@/lib/scout/signal-studies";
+import { etLabel } from "@/lib/time";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+const pct = (x: unknown, d = 0) => (x === null || x === undefined ? "" : `${(Number(x) * 100).toFixed(d)}%`);
+const pts = (x: unknown) => (x === null || x === undefined ? "" : `${Number(x) >= 0 ? "+" : ""}${Number(x).toFixed(1)}`);
+const list = (x: unknown) => (Array.isArray(x) ? x.join(", ") : "");
+
+/** Signal studies: four logs kept beside the scout, never read by it (lib/scout/signal-studies.ts). */
+export default async function SignalsPage() {
+  if (!hasDatabase()) return <SetupNotice />;
+  const { odds, swings, fedreg, bluesky } = await loadStudies(150);
+  const bands = oddsBands(odds.map((r) => ({ p10: r.p_10 === null ? null : Number(r.p_10), heldPct: r.held_pct === null ? null : Number(r.held_pct) })));
+  return (
+    <>
+      <h1>Signal studies</h1>
+      <section className="card notice small">
+        Four logs kept beside the scout and <b>never read by it</b>: no card, rule or score depends on them, so the frozen rules are untouched. Each one asks whether a source leads prices. Only one that does would be proposed as an input at a planned re-freeze, and only with your go-ahead. Paper and read-only; free public sources. CSV:{" "}
+        <a href="/api/export/signals?table=odds">options odds</a> · <a href="/api/export/signals?table=swings">prediction-market swings</a> · <a href="/api/export/signals?table=prices">prediction-market prices</a> · <a href="/api/export/signals?table=fedreg">Federal Register</a> · <a href="/api/export/signals?table=bluesky">Bluesky</a>.
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Options-implied odds of each card&apos;s move</h2>
+        <p className="small secondary">Read minutes after each card is written: what the options market gave as the chance of the stock moving at least 0%, 5%, 10% or 20% the card&apos;s way by its time limit (each strike&apos;s own implied volatility, so the skew counts). The question: do cards the options market doubted do worse, or does the scout find moves the options market is not pricing? Results are held to the latest close, as in the never-exit study.</p>
+        <div className="table-wrap"><table className="small">
+          <thead><tr><th>Options gave a 10% move</th><th className="num">Cards</th><th className="num">With a result</th><th className="num">Average since (held)</th><th className="num">Share up</th></tr></thead>
+          <tbody>{bands.map((b) => <tr key={b.key}><td>{b.label}</td><td className="num">{b.cards}</td><td className="num">{b.withResult}</td><td className="num">{b.avgHeldPct === null ? "" : `${b.avgHeldPct >= 0 ? "+" : ""}${b.avgHeldPct.toFixed(2)}%`}</td><td className="num">{b.shareUp === null ? "" : pct(b.shareUp)}</td></tr>)}</tbody>
+        </table></div>
+        <div className="portfolio-table"><table className="small">
+          <thead><tr><th>Card</th><th>Stock</th><th>Side</th><th>Read</th><th className="num">Days</th><th className="num">1 s.d. move</th><th className="num">P(0%)</th><th className="num">P(5%)</th><th className="num">P(10%)</th><th className="num">P(20%)</th><th className="num">Held since</th><th>Note</th></tr></thead>
+          <tbody>{odds.map((r) => <tr key={r.card_id}><td><a href={`/cards/${r.card_id}`}>#{r.card_id}</a></td><td>{r.symbol}</td><td>{r.direction}</td><td>{r.read_at ? etLabel(r.read_at) : ""}</td><td className="num">{r.days_to_expiry ?? ""}</td><td className="num">{pct(r.sd_move_pct, 1)}</td><td className="num">{pct(r.p_0)}</td><td className="num">{pct(r.p_5)}</td><td className="num">{pct(r.p_10)}</td><td className="num">{pct(r.p_20)}</td><td className="num">{r.held_pct === null ? "" : `${Number(r.held_pct) >= 0 ? "+" : ""}${Number(r.held_pct).toFixed(2)}%`}</td><td className="muted">{r.note ?? ""}</td></tr>)}
+            {!odds.length ? <tr><td colSpan={12} className="muted">No cards read yet: the first appear within minutes of the next card.</td></tr> : null}</tbody>
+        </table></div>
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Prediction-market swings</h2>
+        <p className="small secondary">Kalshi and Polymarket prices read hourly (traded markets only; sports left out). Logged here: markets whose yes price moved 10 points or more in a day, tagged to the stocks they name and the sectors their topic moves (rates, tariffs, oil, crypto, drugs, chips and so on). The question: do these swings come before the stocks move?</p>
+        <div className="portfolio-table"><table className="small">
+          <thead><tr><th>Seen</th><th>Venue</th><th>Market</th><th className="num">Yes now</th><th className="num">Day move (pts)</th><th>Stocks</th><th>Sectors</th></tr></thead>
+          <tbody>{swings.map((r) => <tr key={r.id}><td>{etLabel(r.at)}</td><td>{r.venue}</td><td style={{ whiteSpace: "normal", minWidth: 260 }}><a href={r.url} target="_blank" rel="noreferrer">{r.title}</a></td><td className="num">{pct(r.to_yes)}</td><td className="num">{pts(r.change_pts)}</td><td>{list(r.symbols)}</td><td>{list(r.sectors).replace(/_/g, " ")}</td></tr>)}
+            {!swings.length ? <tr><td colSpan={7} className="muted">No swings logged yet: the first read runs within the hour.</td></tr> : null}</tbody>
+        </table></div>
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Federal Register</h2>
+        <p className="small secondary">Executive orders, rules, proposed rules and notices, logged the first time they are seen: often on the public-inspection list a day before they are published. Shown here: those that name a company or come from an agency that moves a sector.</p>
+        <div className="portfolio-table"><table className="small">
+          <thead><tr><th>First seen</th><th>Stage</th><th>Type</th><th>Title</th><th>Agencies</th><th>Stocks</th><th>Sectors</th></tr></thead>
+          <tbody>{fedreg.map((r) => <tr key={r.document_number}><td>{etLabel(r.first_seen)}</td><td>{r.stage}</td><td>{r.type}</td><td style={{ whiteSpace: "normal", minWidth: 260 }}><a href={r.url} target="_blank" rel="noreferrer">{r.title}</a></td><td style={{ whiteSpace: "normal" }}>{list(r.agencies)}</td><td>{list(r.symbols)}</td><td>{list(r.sectors).replace(/_/g, " ")}</td></tr>)}
+            {!fedreg.length ? <tr><td colSpan={7} className="muted">Nothing logged yet: the first read runs within the hour.</td></tr> : null}</tbody>
+        </table></div>
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Bluesky</h2>
+        <p className="small secondary">Posts in the last 24 hours on each open card&apos;s stock (as a cashtag and by company name) and on the trend desk&apos;s active terms, counted once a day, up to 500 a term. The question: do spikes come before price moves or story-desk cards, and does Bluesky add anything Stocktwits does not?</p>
+        <div className="portfolio-table"><table className="small">
+          <thead><tr><th>Day</th><th>Term</th><th>Kind</th><th>Stock</th><th className="num">Posts</th><th className="num">Week before (avg)</th></tr></thead>
+          <tbody>{bluesky.map((r) => <tr key={`${r.day}|${r.term}`}><td>{String(r.day).slice(0, 10)}</td><td>{r.term}</td><td>{r.kind}</td><td>{r.symbol ?? ""}</td><td className="num">{r.posts}{r.capped ? "+" : ""}</td><td className="num">{r.week_avg === null ? "" : Number(r.week_avg).toFixed(0)}</td></tr>)}
+            {!bluesky.length ? <tr><td colSpan={6} className="muted">Nothing counted yet: the first counts run within half an hour.</td></tr> : null}</tbody>
+        </table></div>
+      </section>
+    </>
+  );
+}

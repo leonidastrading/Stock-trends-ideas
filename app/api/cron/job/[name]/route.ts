@@ -50,6 +50,10 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "cardfiles": result = await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then(async (r) => `${r}; ${await import("@/lib/scout/inbox-ideas").then(({ backfillInboxIdeas }) => backfillInboxIdeas(Date.now() + 200_000))}`); break;
       case "pricecheck": result = deps.data ? await import("@/lib/scout/tracking").then(({ runPriceCheck }) => runPriceCheck(deps.data!, deps.now)) : "price check: waiting for market data (Alpaca keys)"; break;
       case "preearnings": result = await import("@/lib/scout/pre-earnings").then(({ runPreEarnings }) => runPreEarnings(deps)); break;
+      case "studyodds": result = await import("@/lib/scout/signal-studies").then(({ runOptionOdds }) => runOptionOdds(deps.now)); break;
+      case "studypm": result = await import("@/lib/scout/signal-studies").then(({ runPmOdds }) => runPmOdds(deps.now)); break;
+      case "studyfedreg": result = await import("@/lib/scout/signal-studies").then(({ runFedReg }) => runFedReg(deps.now)); break;
+      case "studybluesky": result = await import("@/lib/scout/signal-studies").then(({ runBluesky }) => runBluesky(deps.now)); break;
       case "ratingstudy": {
         const r = await import("@/lib/scout/rating-study").then(({ runRatingStudy }) => runRatingStudy(deps.data ?? null));
         result = r.line;

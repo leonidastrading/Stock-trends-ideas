@@ -1326,6 +1326,30 @@ ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_10d double precision;
 ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_30d double precision;
 ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_60d double precision;
 ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS ret_90d double precision;
+
+-- Signal studies (lib/scout/signal-studies.ts): logs kept beside the scout, never read by it (no card, rule or score
+-- depends on them). Append-only.
+CREATE TABLE IF NOT EXISTS study_option_odds (
+  card_id int PRIMARY KEY, symbol text NOT NULL, direction text NOT NULL, card_at timestamptz, read_at timestamptz NOT NULL DEFAULT now(),
+  chain_as_of text, spot double precision, expiry date, days_to_expiry int, horizon_days int, atm_iv double precision, sd_move_pct double precision,
+  p_0 double precision, p_5 double precision, p_10 double precision, p_20 double precision, note text
+);
+CREATE TABLE IF NOT EXISTS study_pm_prices (
+  venue text NOT NULL, market_id text NOT NULL, read_at timestamptz NOT NULL, title text, category text, url text,
+  yes double precision, bid double precision, ask double precision, volume_24h double precision, PRIMARY KEY (venue, market_id, read_at)
+);
+CREATE INDEX IF NOT EXISTS study_pm_prices_read ON study_pm_prices (read_at);
+CREATE TABLE IF NOT EXISTS study_pm_swings (
+  id bigserial PRIMARY KEY, venue text NOT NULL, market_id text NOT NULL, day date NOT NULL, at timestamptz NOT NULL DEFAULT now(), title text, category text, url text,
+  from_yes double precision, to_yes double precision, change_pts double precision, volume_24h double precision, symbols text[], sectors text[], UNIQUE (venue, market_id, day)
+);
+CREATE TABLE IF NOT EXISTS study_fedreg (
+  document_number text PRIMARY KEY, first_seen timestamptz NOT NULL DEFAULT now(), stage text, filed_at timestamptz, publication_date date, type text,
+  title text, agencies text[], url text, abstract text, significant boolean, symbols text[], sectors text[]
+);
+CREATE TABLE IF NOT EXISTS study_bluesky (
+  day date NOT NULL, term text NOT NULL, kind text, symbol text, read_at timestamptz NOT NULL DEFAULT now(), posts int, capped boolean, PRIMARY KEY (day, term)
+);
 `;
 
 /** Split into statements the Neon HTTP driver can run one at a time ($fn$ bodies kept whole). */

@@ -31,6 +31,10 @@ export const JOBS = {
   pricecheck: { everyMin: 60, about: "Scoreboard: splits since each paper entry, and entries or closes that fail the price check (\"price unverified\")" },
   excursions: { everyMin: 60, about: "every call as if it never exited: its entry recorded once (a shadow entry at the next open for a held-back card), and the best and worst since, through the latest close" },
   cardfiles: { everyMin: 60, about: "every card's source (the exact inbox file from the import log, else the card's own record), and the ideas and outcomes of inbox files read before ideas were kept" },
+  studyodds: { everyMin: 10, about: "Signal studies: the options market's odds of each new card's move (0, 5, 10, 20% by its time limit), read minutes after the card; never used by the scout" },
+  studypm: { everyMin: 60, about: "Signal studies: Kalshi and Polymarket prices hourly, and one-day swings of 10+ points tagged to stocks and sectors; never used by the scout" },
+  studyfedreg: { everyMin: 60, about: "Signal studies: Federal Register documents (public inspection a day early, and published) tagged to companies and sectors; never used by the scout" },
+  studybluesky: { everyMin: 30, about: "Signal studies: Bluesky posts a day on each open card's stock and the trend desk's terms; never used by the scout" },
   ratingstudy: { everyMin: 5, about: "the downgrade study (2019 to mid-2025): reads the news history in 4-minute passes until done, then does nothing" },
 } as const satisfies Record<string, { everyMin: number; about: string; rev?: number }>;
 export type JobName = keyof typeof JOBS;
