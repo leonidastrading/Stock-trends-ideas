@@ -85,8 +85,16 @@ export function parseNasdaqChain(json: unknown, symbol: string, now = new Date()
   return { symbol, spot, asOf, contracts };
 }
 
+/** Pure: Nasdaq's reply says the symbol is not in that asset class (an ETF asked as a stock answers "Symbol not exists"). */
+export const notInClass = (json: unknown) => ((json as { status?: { bCodeMessage?: Array<{ errorMessage?: string }> } })?.status?.bCodeMessage ?? []).some((m) => /symbol not exists/i.test(m.errorMessage ?? ""));
+
+/** A stock's chain, else (for a fund such as USO or XLE) the same symbol asked as an ETF. */
 export async function nasdaqChain(symbol: string, fetchImpl?: typeof fetch, now = new Date()): Promise<Chain | null> {
-  const url = `https://api.nasdaq.com/api/quote/${encodeURIComponent(symbol)}/option-chain?assetclass=stocks&limit=10000&fromdate=all&todate=undefined&excode=oprac&callput=callput&money=all&type=all`;
-  const body = await getText(url, { headers: BROWSER, fetchImpl, cacheMs: 0, minIntervalMs: 400, timeoutMs: 30000 });
-  return parseNasdaqChain(JSON.parse(body), symbol, now);
+  let json: unknown = null;
+  for (const assetclass of ["stocks", "etf"]) {
+    const url = `https://api.nasdaq.com/api/quote/${encodeURIComponent(symbol)}/option-chain?assetclass=${assetclass}&limit=10000&fromdate=all&todate=undefined&excode=oprac&callput=callput&money=all&type=all`;
+    json = JSON.parse(await getText(url, { headers: BROWSER, fetchImpl, cacheMs: 0, minIntervalMs: 400, timeoutMs: 30000 }));
+    if (!notInClass(json)) break;
+  }
+  return parseNasdaqChain(json, symbol, now);
 }

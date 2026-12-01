@@ -79,3 +79,16 @@ describe("Federal Register and Bluesky", () => {
     expect(countPage({ posts: [] }, since).reachedOlder).toBe(true);
   });
 });
+
+describe("Nasdaq option chains for funds", () => {
+  it("asks again as an ETF when Nasdaq says the symbol is not a stock", async () => {
+    const { nasdaqChain, notInClass } = await import("../lib/sources/nasdaq-options");
+    const notStock = { data: null, status: { bCodeMessage: [{ code: 1001, errorMessage: "Symbol not exists." }] } };
+    expect(notInClass(notStock)).toBe(true);
+    expect(notInClass({ data: { table: { rows: [] } }, status: { bCodeMessage: null } })).toBe(false);
+    const asked: string[] = [];
+    const fetchImpl = (async (url: string) => { asked.push(new URL(url).searchParams.get("assetclass") ?? ""); return new Response(JSON.stringify(asked.length === 1 ? notStock : { data: null, status: {} })); }) as unknown as typeof fetch;
+    await nasdaqChain("USO", fetchImpl).catch(() => null);
+    expect(asked).toEqual(["stocks", "etf"]);
+  });
+});
