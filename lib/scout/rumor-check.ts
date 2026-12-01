@@ -175,7 +175,7 @@ export async function checkRumors(deps: { data: MarketData | null; callModel: Ca
     const { pushConfigured, sendPush } = await import("../notify");
     if (pushConfigured(deps.env ?? process.env)) {
       for (const c of confirmedNow.slice(0, 3)) {
-        await sendPush({ title: `Rumor came true${c.r.tickers.length ? `: ${c.r.tickers.join(", ")}` : ""}`, message: `${c.r.claim.slice(0, 180)}\n${c.note || c.ev[0]?.headline || ""}`, click: `${(process.env.DASHBOARD_URL ?? "").replace(/\/$/, "")}/rumors?status=confirmed`, tags: ["white_check_mark"], priority: 4 }, deps.env ?? process.env).catch(() => undefined);
+        await sendPush({ category: "rumors", title: `Rumor came true${c.r.tickers.length ? `: ${c.r.tickers.join(", ")}` : ""}`, message: `${c.r.claim.slice(0, 180)}\n${c.note || c.ev[0]?.headline || ""}`, click: `${(process.env.DASHBOARD_URL ?? "").replace(/\/$/, "")}/rumors?status=confirmed`, tags: ["white_check_mark"], priority: 4 }, deps.env ?? process.env).catch(() => undefined);
       }
     }
   }

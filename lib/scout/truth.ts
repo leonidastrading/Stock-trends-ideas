@@ -67,7 +67,7 @@ export async function pollTruth(deps: ResearchDeps, fetchImpl?: typeof fetch, op
       if (room <= 0) break;
       if (!(await store.claimNotification(`truth:${today}:${p.id}`, r.summary.slice(0, 80)))) continue;
       room--;
-      await sendPush({ title: `Trump post${r.tickers.length ? ` · ${r.tickers.slice(0, 3).join(", ")}` : ""} (${r.direction})`, message: `${r.summary}\n\n"${p.text.slice(0, 400)}"`, tags: ["loudspeaker"], priority: r.urgency >= 5 ? 4 : 3, click: p.url }, deps.env).catch(() => undefined);
+      await sendPush({ category: "trump", title: `Trump post${r.tickers.length ? ` · ${r.tickers.slice(0, 3).join(", ")}` : ""} (${r.direction})`, message: `${r.summary}\n\n"${p.text.slice(0, 400)}"`, tags: ["loudspeaker"], priority: r.urgency >= 5 ? 4 : 3, click: p.url }, deps.env).catch(() => undefined);
       pushed++;
     }
   }

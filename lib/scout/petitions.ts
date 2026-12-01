@@ -90,7 +90,7 @@ async function alerts(prev: PetitionWatch | null, now: PetitionWatch, env: NodeJ
   let n = 0;
   const send = async (key: string, title: string, message: string, url: string) => {
     if (!(await store.claimNotification(key, title))) return;
-    await sendPush({ title, message: message.slice(0, 450), tags: ["scales"], priority: 3, click: base ? `${base}/pharma#petitions` : url }, env, fetchImpl);
+    await sendPush({ category: "pharma", title, message: message.slice(0, 450), tags: ["scales"], priority: 3, click: base ? `${base}/pharma#petitions` : url }, env, fetchImpl);
     n++;
   };
   for (const p of [...now.recent, ...now.shortSellers]) {

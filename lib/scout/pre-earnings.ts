@@ -364,7 +364,7 @@ async function alerts(flagged: Array<Pick<PreEarningsRow, "symbol" | "name" | "r
     if (sent >= PRE_EARNINGS.pushPerDay) break;
     const title = `${f.symbol} reports ${f.reportDate.slice(5)} with ${f.legs.length} warning signs${mine.has(f.symbol) ? " (your stock)" : ""}`;
     if (!(await store.claimNotification(`pre-earnings:${f.symbol}:${f.reportDate}`, title))) continue;
-    await sendPush({ title, message: `${f.name ? `${f.name}. ` : ""}${f.legs.map((l) => l.text).join("; ")}. A reason to look, not a call: the screen is new and unproven.`.slice(0, 480), tags: ["warning"], priority: mine.has(f.symbol) ? 4 : 3, click: base ? `${base}/calendar#pre-earnings` : undefined }, env, fetchImpl);
+    await sendPush({ category: "preearnings", title, message: `${f.name ? `${f.name}. ` : ""}${f.legs.map((l) => l.text).join("; ")}. A reason to look, not a call: the screen is new and unproven.`.slice(0, 480), tags: ["warning"], priority: mine.has(f.symbol) ? 4 : 3, click: base ? `${base}/calendar#pre-earnings` : undefined }, env, fetchImpl);
     await store.cachePut(countKey, { n: ++sent }).catch(() => undefined);
     n++;
   }

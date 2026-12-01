@@ -5,7 +5,11 @@
  * is long and random. NTFY_SERVER and NTFY_TOKEN are for a self-hosted or
  * protected server.
  */
+import type { PushCategory } from "./push-categories";
+
 export interface Push {
+  /** The kind of alert (Settings → Phone alerts): a kind switched off there is not sent. */
+  category?: PushCategory;
   title: string;
   message: string;
   /** ntfy emoji tags, e.g. chart_with_upwards_trend */
@@ -23,6 +27,7 @@ export function pushConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
 export async function sendPush(p: Push, env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof fetch = fetch): Promise<void> {
   const topic = env.NTFY_TOPIC?.trim();
   if (!topic) throw new Error("NTFY_TOPIC is not set");
+  if (p.category && !(await import("./scout/push-prefs").then(({ pushOn }) => pushOn(p.category!)))) return;
   const server = (env.NTFY_SERVER?.trim() || "https://ntfy.sh").replace(/\/$/, "");
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (env.NTFY_TOKEN) headers.authorization = `Bearer ${env.NTFY_TOKEN}`;

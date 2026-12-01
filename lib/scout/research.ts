@@ -22,7 +22,7 @@ export const CREDIT_OUT = /credit balance is too low|insufficient[_ ]credit|bill
 export async function alertCreditOut(env: NodeJS.ProcessEnv, etDate: string): Promise<void> {
   const { pushConfigured, sendPush } = await import("../notify");
   if (!pushConfigured(env) || !(await store.claimNotification(`credit-out:${etDate}`, "Anthropic API credit empty"))) return;
-  await sendPush({ title: "Trend scout: Anthropic API credit is empty", message: "Every AI call is failing (research, investigations, Dots…). Ideas wait in the catch-up queue. Add credit at console.anthropic.com → Plans & Billing (this is separate from your Claude Max plan).", tags: ["warning"], priority: 4, click: "https://console.anthropic.com/settings/billing" }, env);
+  await sendPush({ category: "system", title: "Trend scout: Anthropic API credit is empty", message: "Every AI call is failing (research, investigations, Dots…). Ideas wait in the catch-up queue. Add credit at console.anthropic.com → Plans & Billing (this is separate from your Claude Max plan).", tags: ["warning"], priority: 4, click: "https://console.anthropic.com/settings/billing" }, env);
 }
 
 export interface ResearchDeps {

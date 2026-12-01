@@ -142,7 +142,7 @@ async function pushTopFlags(flags: OptionsFlag[], now: Date): Promise<number> {
     if (room <= 0) break;
     if (!(await store.claimNotification(`options:${f.date}:${f.symbol}:${f.expiry}:${f.type}`, `${f.symbol} ${f.type}s`))) continue;
     room--;
-    await sendPush({ title: `Options: new ${f.symbol} ${f.type} position`, message: `${describeFlag(f)}. Open interest does not show who bought or sold.`, tags: [f.type === "put" ? "chart_with_downwards_trend" : "chart_with_upwards_trend"], click: process.env.DASHBOARD_URL ? `${process.env.DASHBOARD_URL.replace(/\/$/, "")}/filings#options` : undefined });
+    await sendPush({ category: "options", title: `Options: new ${f.symbol} ${f.type} position`, message: `${describeFlag(f)}. Open interest does not show who bought or sold.`, tags: [f.type === "put" ? "chart_with_downwards_trend" : "chart_with_upwards_trend"], click: process.env.DASHBOARD_URL ? `${process.env.DASHBOARD_URL.replace(/\/$/, "")}/filings#options` : undefined });
     sent++;
   }
   return sent;

@@ -10,7 +10,10 @@ import { allSources } from "@/lib/sources";
 import * as store from "@/lib/scout/store";
 import { etLabelAgo, toEt } from "@/lib/time";
 import RunButtons from "./RunButtons";
+import PushSettings from "./PushSettings";
 import SettingsForm from "./SettingsForm";
+import { loadPushPrefs } from "@/lib/scout/push-prefs";
+import { pushConfigured } from "@/lib/notify";
 import SitesEditor from "./SitesEditor";
 import SchwabPanel from "./SchwabPanel";
 import { schwabConfig, schwabStatus, sharedConfig } from "@/lib/sources/schwab";
@@ -48,6 +51,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     <>
       <h1>Settings</h1>
       <section className="card"><h2>Scout</h2><SettingsForm initial={settings} /></section>
+      <section className="card" id="alerts"><h2>Phone alerts (ntfy)</h2><PushSettings initialOff={(await loadPushPrefs().catch(() => ({ off: [] }))).off} configured={pushConfigured()} /></section>
       <section className="card">
         <h2>LLM spend</h2>
         <p>Today: <b>${(todaySpend?.cost ?? 0).toFixed(2)}</b> of ${settings.dailyCapUsd} cap over {todaySpend?.calls ?? 0} calls.</p>

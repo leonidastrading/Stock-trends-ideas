@@ -1,5 +1,6 @@
 /** What gets pushed to the phone, once each: new promoted cards, new story trades, catalyst reviews, failed jobs. */
 import { pushConfigured, sendPush, type Push } from "../notify";
+import { pushOn } from "./push-prefs";
 import * as store from "./store";
 import type { StoredCard } from "./store";
 
@@ -37,12 +38,12 @@ export function cardPushes(cards: Array<StoredCard & { story: boolean }>, env: N
 /** Push cards created in the last two days that the settings ask for and that were not pushed yet. */
 export async function pushNewCards(env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch): Promise<number> {
   if (!pushConfigured(env)) return 0;
-  const settings = await store.loadSettings();
+  const [wantCards, wantStories] = await Promise.all([pushOn("cards"), pushOn("stories")]);
   const [cards, candidates] = await Promise.all([store.cardsSince(2), store.candidatesSince(2)]);
   const termBy = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
   const wanted = cards
     .map((c) => ({ ...c, story: (termBy.get(c.id) ?? "").startsWith("story:") }))
-    .filter((c) => c.origin === "scout" && ((settings.notifyPromoted && c.status === "promoted") || (settings.notifyStories && c.story && c.status !== "not_promoted")));
+    .filter((c) => c.origin === "scout" && ((wantCards && !c.story && c.status === "promoted") || (wantStories && c.story && c.status !== "not_promoted")));
   const fresh: typeof wanted = [];
   for (const c of wanted.reverse()) if (await store.claimNotification(`card:${c.id}`, c.card.title)) fresh.push(c);
   for (const p of cardPushes(fresh, env)) await sendPush(p, env, fetchImpl);
@@ -50,7 +51,7 @@ export async function pushNewCards(env: NodeJS.ProcessEnv = process.env, fetchIm
 }
 
 export async function pushReviews(reviews: Array<{ cardId: number; verdict?: string }>, env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch): Promise<number> {
-  if (!pushConfigured(env) || !(await store.loadSettings()).notifyReviews) return 0;
+  if (!pushConfigured(env) || !(await pushOn("reviews"))) return 0;
   let n = 0;
   for (const r of reviews) {
     if (!r.verdict) continue;
@@ -73,7 +74,7 @@ export async function pushFailure(job: string, message: string, env: NodeJS.Proc
   if (!pushConfigured(env)) return;
   const key = `fail:${job}:${new Date().toISOString().slice(0, 10)}`;
   try {
-    if (await store.claimNotification(key, message.slice(0, 200))) await sendPush({ title: `Trend scout: ${job} job failed`, message: message.slice(0, 500), tags: ["warning"], priority: 4 }, env);
+    if (await store.claimNotification(key, message.slice(0, 200))) await sendPush({ category: "system", title: `Trend scout: ${job} job failed`, message: message.slice(0, 500), tags: ["warning"], priority: 4 }, env);
   } catch {
     /* never let alerting break a job */
   }

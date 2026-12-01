@@ -56,7 +56,7 @@ async function alerts(prev: FdaLetterWatch | null, letters: ListedLetter[], env:
   for (const l of fresh.filter((x) => mine.has(x.symbol!))) {
     const title = `FDA's rejection letter to ${l.symbol} is public: ${l.verdict === "fixable" ? "manufacturing, fixable" : l.verdict === "clinical" ? "clinical evidence" : l.verdict === "studies" ? "more studies" : "see the letter"}`;
     if (!(await store.claimNotification(`fda-letter:${l.key}`, title))) continue;
-    await sendPush({ title, message: letterLine(l).slice(0, 450), tags: ["page_facing_up"], priority: 3, click: base ? `${base}/pharma#fda-letters` : "https://open.fda.gov/apis/transparency/completeresponseletters/" }, env, fetchImpl);
+    await sendPush({ category: "pharma", title, message: letterLine(l).slice(0, 450), tags: ["page_facing_up"], priority: 3, click: base ? `${base}/pharma#fda-letters` : "https://open.fda.gov/apis/transparency/completeresponseletters/" }, env, fetchImpl);
     n++;
   }
   return n;

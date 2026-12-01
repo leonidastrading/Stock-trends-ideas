@@ -129,7 +129,7 @@ async function alertRedFlag(d: FilingDiff, env: NodeJS.ProcessEnv): Promise<void
   const { pushConfigured, sendPush } = await import("../notify");
   if (!pushConfigured(env) || !(await store.claimNotification(`filingdiff:${d.accession}`, `${d.ticker} filing change`))) return;
   const base = env.DASHBOARD_URL?.replace(/\/$/, "");
-  await sendPush({ title: `Filing change: ${d.ticker} (open card #${open.cardId})`, message: diffLine(d).slice(0, 450), tags: ["page_facing_up"], priority: 3, ...(base ? { click: `${base}/filings?changes=1#diff-${d.accession}` } : {}) }, env);
+  await sendPush({ category: "filingdiff", title: `Filing change: ${d.ticker} (open card #${open.cardId})`, message: diffLine(d).slice(0, 450), tags: ["page_facing_up"], priority: 3, ...(base ? { click: `${base}/filings?changes=1#diff-${d.accession}` } : {}) }, env);
 }
 
 /** One run: a few card stocks checked for new filings, then this week's small caps. Returns a log line. */

@@ -164,7 +164,7 @@ export async function runFilingWatch(deps: { now: Date; ua: string; env?: NodeJS
     const env = deps.env ?? process.env;
     if (pushConfigured(env)) {
       const base = (env.DASHBOARD_URL ?? "").replace(/\/$/, "");
-      for (const f of flagged.slice(0, 4)) await sendPush({ title: f.resolved ? `${f.symbol}: report filed` : `${f.symbol}: ${WATCH_LABEL[f.s.status]}`, message: f.s.message, click: `${base}/filings#watch`, tags: ["warning"], priority: f.resolved ? 3 : f.s.status === "red_flag" || f.s.status === "past_due" ? 5 : 4 }, env, deps.fetchImpl).catch(() => undefined);
+      for (const f of flagged.slice(0, 4)) await sendPush({ category: "filingwatch", title: f.resolved ? `${f.symbol}: report filed` : `${f.symbol}: ${WATCH_LABEL[f.s.status]}`, message: f.s.message, click: `${base}/filings#watch`, tags: ["warning"], priority: f.resolved ? 3 : f.s.status === "red_flag" || f.s.status === "past_due" ? 5 : 4 }, env, deps.fetchImpl).catch(() => undefined);
     }
   }
   return `${checked} checked${flagged.length ? `, ${flagged.length} changed (${flagged.map((f) => `${f.symbol} ${f.s.status}`).join(", ")})` : ""}`;
