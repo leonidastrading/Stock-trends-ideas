@@ -8,7 +8,6 @@
  * Scoring counts these with the late cards, not the promoted ones (they were not promoted when written).
  */
 import { SCOUT, SECTORS, type Sector } from "@/config/scout";
-import { tradeDays } from "./time-limit";
 import type { DailyBar, MarketData } from "../alpaca";
 import { addDays, toEt } from "../time";
 import { sizeVerdict } from "./card";
@@ -68,7 +67,7 @@ export async function runListingWatch(data: MarketData | null, now: Date): Promi
       out.push(`#${c.id} ${sym}: listed, not followed (${why})`);
       continue;
     }
-    const deadline = addDays(c.createdAt.slice(0, 10), tradeDays(c.createdAt.slice(0, 10), c.timeLimitDays));
+    const deadline = addDays(c.createdAt.slice(0, 10), c.timeLimitDays);
     if (deadline <= today) { out.push(`#${c.id} ${sym}: listed after its time limit`); continue; }
     const sectorEtf = SECTORS[c.sector as Sector] ?? "SPY";
     await store.insertTrack({ cardId: c.id, symbol: sym, sectorEtf, direction: c.direction, cardDate: today, deadlineDate: deadline });

@@ -3,22 +3,20 @@ import { buildBook, type BookCall } from "../lib/scout/book";
 import { bookSettings, settingsQuery } from "../lib/scout/book-settings";
 import { exitRuleOf } from "../lib/scout/exit-checks";
 import { excursion } from "../lib/scout/excursion";
-import { tradeDays, TIME_LIMIT_CAP_DAYS } from "../lib/scout/time-limit";
 import type { DailyBarRow } from "../lib/scout/store";
 
-describe("30-day cap on the time limit", () => {
-  it("caps cards written from 1 Dec 2026 and keeps a shorter limit of their own", () => {
-    expect(TIME_LIMIT_CAP_DAYS).toBe(30);
-    expect(tradeDays("2026-12-01", 90)).toBe(30);
-    expect(tradeDays("2026-12-03", 21)).toBe(21);
-    // Cards written before keep the limit they started with.
-    expect(tradeDays("2026-11-30", 90)).toBe(90);
-  });
-  it("recognises a capped due date as the time-limit rule", () => {
+describe("no cap on the time limit (removed before the 1 Dec freeze)", () => {
+  it("runs a card to its own time limit from the entry, however long", () => {
     const base = { cardId: 1, symbol: "AAA", direction: "long" as const, cardDate: "2026-12-02", timeLimitDays: 90, catalystDate: null, entryDate: "2026-12-03", exitDate: null, exitReason: null };
-    expect(exitRuleOf({ ...base, deadlineDate: "2027-01-02" })).toBe("time limit");
     expect(exitRuleOf({ ...base, deadlineDate: "2027-03-03" })).toBe("time limit");
-    expect(exitRuleOf({ ...base, deadlineDate: "2027-01-20" })).toBe("catalyst (retired rule)");
+    // A 30-day due date on a 90-day card is no longer the rule.
+    expect(exitRuleOf({ ...base, deadlineDate: "2027-01-02" })).toBe("catalyst (retired rule)");
+  });
+  it("the version spec and the prompt carry no cap", async () => {
+    const { versionSpec } = await import("../lib/scout/version");
+    const spec = versionSpec("m", "e") as Record<string, unknown>;
+    expect(spec.timeLimitCap).toBeUndefined();
+    expect(String(spec.systemPrompt)).not.toMatch(/never longer than/);
   });
 });
 
