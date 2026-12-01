@@ -85,22 +85,26 @@ export function optionOdds(chain: Chain, direction: "long" | "short", horizonDay
 /** Cards written in the last three days with a paper track and no reading yet: read their options, 12 a run. */
 export async function runOptionOdds(now: Date, deadline = Date.now() + 200_000): Promise<string> {
   const rows = await q(`SELECT c.id, c.primary_ticker, c.direction, c.time_limit_days, c.created_at FROM cards c JOIN tracks t ON t.card_id = c.id
-    WHERE c.created_at >= now() - interval '3 days' AND NOT EXISTS (SELECT 1 FROM study_option_odds o WHERE o.card_id = c.id) ORDER BY c.id LIMIT 12`);
+    WHERE c.created_at >= now() - interval '3 days' AND NOT EXISTS (SELECT 1 FROM study_option_odds o WHERE o.card_id = c.id) ORDER BY c.id DESC LIMIT 12`);
   if (!rows.length) return "signal studies, options odds: nothing new";
   const { optionChain } = await import("../sources/cboe-options");
-  let done = 0, none = 0, failed = 0;
+  let done = 0, none = 0, failed = 0, gaveUp = 0, lastError = "";
   for (const c of rows) {
     if (Date.now() > deadline) break;
     let chain: Chain | null = null;
-    try { chain = await optionChain(String(c.primary_ticker)); } catch { failed++; continue; }
+    let readError: string | null = null;
+    try { chain = await optionChain(String(c.primary_ticker)); } catch (e) { readError = e instanceof Error ? e.message.slice(0, 160) : String(e); lastError = readError; }
+    // Tried for three hours (about 18 runs) and still unreadable: recorded with the reason, so it no longer blocks newer cards.
+    if (readError && Date.now() - new Date(c.created_at).getTime() < 3 * 3600_000) { failed++; continue; }
+    if (readError) gaveUp++;
     const o = chain ? optionOdds(chain, c.direction, Number(c.time_limit_days), now) : null;
     await q(`INSERT INTO study_option_odds (card_id, symbol, direction, card_at, chain_as_of, spot, expiry, days_to_expiry, horizon_days, atm_iv, sd_move_pct, p_0, p_5, p_10, p_20, note)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) ON CONFLICT (card_id) DO NOTHING`,
     [c.id, c.primary_ticker, c.direction, c.created_at, chain?.asOf ?? null, chain?.spot ?? null, o?.expiry ?? null, o?.daysToExpiry ?? null, Number(c.time_limit_days), o?.atmIv ?? null, o?.sdMovePct ?? null, o?.p["0"] ?? null, o?.p["5"] ?? null, o?.p["10"] ?? null, o?.p["20"] ?? null,
-      o ? null : chain ? "option chain too thin to read" : "no listed options"]);
-    if (o) done++; else none++;
+      o ? null : readError ? `option chain could not be read: ${readError}` : chain ? "option chain too thin to read" : "no listed options"]);
+    if (o) done++; else if (!readError) none++;
   }
-  return `signal studies, options odds: ${done} cards read, ${none} without usable options${failed ? `, ${failed} failed (tried again next run)` : ""}`;
+  return `signal studies, options odds: ${done} cards read, ${none} without usable options${failed ? `, ${failed} not read yet (tried again next run: ${lastError})` : ""}${gaveUp ? `, ${gaveUp} recorded as unreadable after three hours` : ""}`;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -306,8 +310,10 @@ export async function runFedReg(now: Date, fetchImpl?: typeof fetch): Promise<st
 /* 4. Bluesky                                                                                                     */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-/** At most this many posts are counted per term per day (5 pages of 100); a capped count reads "500+". */
-export const BLUESKY_CAP = 500;
+/** At most this many posts are counted per term per day (3 pages of 100); a capped count reads "300+". */
+export const BLUESKY_CAP = 300;
+/** Terms a run: Bluesky refuses a cloud address that asks too fast, so runs are small and every half hour (48 a day). */
+export const BLUESKY_PER_RUN = 25;
 
 /** Pure: posts in a page made at or after `since`, and whether the page reached older posts (so no more pages are needed). */
 export function countPage(json: unknown, since: string): { n: number; reachedOlder: boolean; cursor: string | null } {
@@ -339,7 +345,7 @@ export async function runBluesky(now: Date, deadline = Date.now() + 200_000, fet
   const day = now.toISOString().slice(0, 10);
   const terms = await blueskyTerms();
   const done = new Set((await q(`SELECT term FROM study_bluesky WHERE day = $1`, [day])).map((r) => String(r.term)));
-  const todo = terms.filter((t, i) => !done.has(t.term) && terms.findIndex((x) => x.term === t.term) === i).slice(0, 40);
+  const todo = terms.filter((t, i) => !done.has(t.term) && terms.findIndex((x) => x.term === t.term) === i).slice(0, BLUESKY_PER_RUN);
   if (!todo.length) return `signal studies, Bluesky: all ${terms.length} terms counted today`;
   const since = new Date(now.getTime() - DAY_MS).toISOString();
   let counted = 0, failed = 0, lastError = "";
@@ -348,17 +354,22 @@ export async function runBluesky(now: Date, deadline = Date.now() + 200_000, fet
     let n = 0, cursor: string | null = null, capped = false;
     try {
       for (let page = 0; page < BLUESKY_CAP / 100; page++) {
-        const j = await getJson(`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(t.term)}&sort=latest&limit=100&since=${encodeURIComponent(since)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { fetchImpl, cacheMs: 0, minIntervalMs: 300 });
+        const j = await getJson(`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(t.term)}&sort=latest&limit=100&since=${encodeURIComponent(since)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { fetchImpl, cacheMs: 0, minIntervalMs: 1500 });
         const c = countPage(j, since);
         n += c.n; cursor = c.cursor;
         if (c.reachedOlder || !cursor) break;
         if (page === BLUESKY_CAP / 100 - 1) capped = true;
       }
-    } catch (e) { failed++; lastError = e instanceof Error ? e.message.slice(0, 100) : String(e); continue; }
+    } catch (e) {
+      failed++; lastError = e instanceof Error ? e.message.slice(0, 100) : String(e);
+      // Refused: stop here; the next run continues (asking again at once only prolongs the block).
+      if (/\b(403|429)\b/.test(lastError)) break;
+      continue;
+    }
     await q(`INSERT INTO study_bluesky (day, term, kind, symbol, posts, capped) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (day, term) DO NOTHING`, [day, t.term, t.kind, t.symbol, n, capped]);
     counted++;
   }
-  return `signal studies, Bluesky: ${counted} terms counted (${done.size + counted} of ${terms.length} today)${failed ? `, ${failed} failed (${lastError})` : ""}`;
+  return `signal studies, Bluesky: ${counted} terms counted (${done.size + counted} of ${terms.length} today)${failed ? `, stopped after a refusal (${lastError}); the next run continues` : ""}`;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */

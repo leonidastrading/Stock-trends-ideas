@@ -59,7 +59,7 @@ export default async function SignalsPage() {
 
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Bluesky</h2>
-        <p className="small secondary">Posts in the last 24 hours on each open card&apos;s stock (as a cashtag and by company name) and on the trend desk&apos;s active terms, counted once a day, up to 500 a term. The question: do spikes come before price moves or story-desk cards, and does Bluesky add anything Stocktwits does not?</p>
+        <p className="small secondary">Posts in the last 24 hours on each open card&apos;s stock (as a cashtag and by company name) and on the trend desk&apos;s active terms, counted once a day, up to 300 a term. The question: do spikes come before price moves or story-desk cards, and does Bluesky add anything Stocktwits does not?</p>
         <div className="portfolio-table"><table className="small">
           <thead><tr><th>Day</th><th>Term</th><th>Kind</th><th>Stock</th><th className="num">Posts</th><th className="num">Week before (avg)</th></tr></thead>
           <tbody>{bluesky.map((r) => <tr key={`${r.day}|${r.term}`}><td>{String(r.day).slice(0, 10)}</td><td>{r.term}</td><td>{r.kind}</td><td>{r.symbol ?? ""}</td><td className="num">{r.posts}{r.capped ? "+" : ""}</td><td className="num">{r.week_avg === null ? "" : Number(r.week_avg).toFixed(0)}</td></tr>)}
