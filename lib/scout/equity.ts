@@ -206,7 +206,7 @@ export function optimize(rows: TradeRow[], groups: GroupDef[], today: string, st
   const beam = o.beam ?? 25, top = o.top ?? 10;
   const value = new Map(groups.map((g) => [g.param, new Map(rows.map((t) => [t.cardId, valueOf(t, g.of, today)]))]));
   // Only what is known when the card is published: never the trade's own outcome (that would pick the winners by hindsight).
-  const conds = groups.filter((g) => !g.outcome).flatMap((g) => g.options.map((op) => ({ g, v: op.value, label: `${g.exclude ? `hide ${op.label}` : `${g.title}: ${op.label}`}` })));
+  const conds = groups.filter((g) => !g.outcome).flatMap((g) => g.options.map((op) => ({ g, v: op.value, label: `${g.title}: ${op.label}` })));
   type Cand = { conds: typeof conds; key: string; rows: TradeRow[] };
   const score = (m: ReturnType<typeof measure>) => (o.objective === "avg" ? m.avgRet : m.accountRet);
   const toFound = (c: Cand): Found => {

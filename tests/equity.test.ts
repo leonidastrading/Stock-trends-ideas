@@ -75,7 +75,7 @@ describe("filter optimizer", () => {
     const { base, found } = optimize(rows, groups, T2, 100_000, { objective: "avg", minTrades: 20, maxFilters: 1 });
     expect(base.trades).toBe(65);
     // The tiny desk alone does best but keeps only 5 trades, under the floor; hiding the bad desk keeps 35.
-    expect(found[0]).toMatchObject({ label: "hide Bad desk", trades: 35, sel: { hdesk: ["Bad desk"] } });
+    expect(found[0]).toMatchObject({ label: "Hide desk: Bad desk", trades: 35, sel: { hdesk: ["Bad desk"] } });
     expect(found.some((f) => f.label === "Desk: Tiny desk")).toBe(false);
     expect(found.some((f) => f.label === "Desk: Good desk")).toBe(true);
     expect(found.every((f) => f.trades >= 20)).toBe(true);
@@ -88,7 +88,7 @@ describe("filter optimizer", () => {
   });
   it("ranks by account return when asked, and lets a hide count as a filter", () => {
     const { found } = optimize(rows, groups, T2, 100_000, { objective: "account", minTrades: 20, maxFilters: 1 });
-    expect(found[0].label).toBe("hide Bad desk");
+    expect(found[0].label).toBe("Hide desk: Bad desk");
     expect(found[0].accountRet).toBeCloseTo((30 * 30 + 5 * 500) / 100_000, 6);
   });
 });
