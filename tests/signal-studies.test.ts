@@ -92,3 +92,24 @@ describe("Nasdaq option chains for funds", () => {
     expect(asked).toEqual(["stocks", "etf"]);
   });
 });
+
+describe("Bluesky login", () => {
+  it("uses the public route without an app password, and the account's own server with one", async () => {
+    const { blueskyRoute, pdsOf } = await import("../lib/scout/signal-studies");
+    expect(await blueskyRoute({} as NodeJS.ProcessEnv)).toEqual({ base: "https://api.bsky.app", headers: {}, loggedIn: false });
+    expect(pdsOf({ didDoc: { service: [{ id: "#atproto_pds", serviceEndpoint: "https://morel.us-east.host.bsky.network/" }] } })).toBe("https://morel.us-east.host.bsky.network");
+    expect(pdsOf({})).toBe("https://bsky.social");
+    const sent: Array<{ url: string; body: string }> = [];
+    const ok = (async (url: string, init: RequestInit) => { sent.push({ url, body: String(init.body) }); return new Response(JSON.stringify({ accessJwt: "jwt", didDoc: { service: [{ id: "#atproto_pds", serviceEndpoint: "https://pds.example" }] } })); }) as unknown as typeof fetch;
+    const r = await blueskyRoute({ BLUESKY_HANDLE: "@me.bsky.social", BLUESKY_APP_PASSWORD: "abcd-efgh" } as unknown as NodeJS.ProcessEnv, ok);
+    expect(r).toEqual({ base: "https://pds.example", headers: { authorization: "Bearer jwt", "atproto-proxy": "did:web:api.bsky.app#bsky_appview" }, loggedIn: true });
+    expect(JSON.parse(sent[0].body)).toEqual({ identifier: "me.bsky.social", password: "abcd-efgh" });
+  });
+  it("says a refused login plainly, without the password", async () => {
+    const { blueskyRoute } = await import("../lib/scout/signal-studies");
+    const no = (async () => new Response(JSON.stringify({ error: "AuthenticationRequired", message: "Invalid identifier or password" }), { status: 401 })) as unknown as typeof fetch;
+    const err = await blueskyRoute({ BLUESKY_HANDLE: "me", BLUESKY_APP_PASSWORD: "secret-pass" } as unknown as NodeJS.ProcessEnv, no).catch((e: Error) => e.message);
+    expect(err).toContain("Bluesky login refused (401: AuthenticationRequired Invalid identifier or password)");
+    expect(err).not.toContain("secret-pass");
+  });
+});

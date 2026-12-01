@@ -340,7 +340,33 @@ async function blueskyTerms(): Promise<Array<{ term: string; kind: "cashtag" | "
   return out;
 }
 
-/** Count the day's posts for terms not counted yet today, about 40 a run (public Bluesky search, no key). */
+/** Where Bluesky searches go: through the account (an app password, read-only use) when one is set, else the public route. */
+export interface BlueskyRoute { base: string; headers: Record<string, string>; loggedIn: boolean }
+
+/** Pure: the account's own server from a createSession reply (its DID document), else Bluesky's main one. */
+export function pdsOf(session: { didDoc?: { service?: Array<{ id?: string; serviceEndpoint?: string }> } }): string {
+  const s = session.didDoc?.service?.find((x) => x.id === "#atproto_pds" || x.id?.endsWith("#atproto_pds"));
+  return (s?.serviceEndpoint ?? "https://bsky.social").replace(/\/$/, "");
+}
+
+/**
+ * Log in with BLUESKY_HANDLE and BLUESKY_APP_PASSWORD (an app password: it can be revoked any time and is only used to
+ * search; nothing is posted). Logged in, searches go through the account's own server, which Bluesky does not refuse the
+ * way it refuses anonymous searches from cloud addresses. The password never appears in a log or an error.
+ */
+export async function blueskyRoute(env: NodeJS.ProcessEnv, fetchImpl: typeof fetch = fetch): Promise<BlueskyRoute> {
+  const identifier = env.BLUESKY_HANDLE?.trim().replace(/^@/, ""), password = env.BLUESKY_APP_PASSWORD?.trim();
+  if (!identifier || !password) return { base: "https://api.bsky.app", headers: {}, loggedIn: false };
+  const res = await fetchImpl("https://bsky.social/xrpc/com.atproto.server.createSession", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ identifier, password }) });
+  if (!res.ok) {
+    const why = await res.json().then((j: { error?: string; message?: string }) => `${j.error ?? ""} ${j.message ?? ""}`.trim()).catch(() => "");
+    throw new Error(`Bluesky login refused (${res.status}${why ? `: ${why.slice(0, 120)}` : ""}); check BLUESKY_HANDLE and BLUESKY_APP_PASSWORD`);
+  }
+  const session = await res.json() as { accessJwt: string; didDoc?: { service?: Array<{ id?: string; serviceEndpoint?: string }> } };
+  return { base: pdsOf(session), headers: { authorization: `Bearer ${session.accessJwt}`, "atproto-proxy": "did:web:api.bsky.app#bsky_appview" }, loggedIn: true };
+}
+
+/** Count the day's posts for terms not counted yet today, a few dozen a run (logged in when an app password is set). */
 export async function runBluesky(now: Date, deadline = Date.now() + 200_000, fetchImpl?: typeof fetch): Promise<string> {
   const day = now.toISOString().slice(0, 10);
   const terms = await blueskyTerms();
@@ -348,13 +374,15 @@ export async function runBluesky(now: Date, deadline = Date.now() + 200_000, fet
   const todo = terms.filter((t, i) => !done.has(t.term) && terms.findIndex((x) => x.term === t.term) === i).slice(0, BLUESKY_PER_RUN);
   if (!todo.length) return `signal studies, Bluesky: all ${terms.length} terms counted today`;
   const since = new Date(now.getTime() - DAY_MS).toISOString();
+  let route: BlueskyRoute;
+  try { route = await blueskyRoute(process.env, fetchImpl); } catch (e) { return `signal studies, Bluesky: failed: ${e instanceof Error ? e.message : String(e)}`; }
   let counted = 0, failed = 0, lastError = "";
   for (const t of todo) {
     if (Date.now() > deadline) break;
     let n = 0, cursor: string | null = null, capped = false;
     try {
       for (let page = 0; page < BLUESKY_CAP / 100; page++) {
-        const j = await getJson(`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(t.term)}&sort=latest&limit=100&since=${encodeURIComponent(since)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { fetchImpl, cacheMs: 0, minIntervalMs: 1500 });
+        const j = await getJson(`${route.base}/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(t.term)}&sort=latest&limit=100&since=${encodeURIComponent(since)}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`, { fetchImpl, cacheMs: 0, minIntervalMs: route.loggedIn ? 600 : 1500, headers: route.headers });
         const c = countPage(j, since);
         n += c.n; cursor = c.cursor;
         if (c.reachedOlder || !cursor) break;
@@ -369,7 +397,7 @@ export async function runBluesky(now: Date, deadline = Date.now() + 200_000, fet
     await q(`INSERT INTO study_bluesky (day, term, kind, symbol, posts, capped) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (day, term) DO NOTHING`, [day, t.term, t.kind, t.symbol, n, capped]);
     counted++;
   }
-  return `signal studies, Bluesky: ${counted} terms counted (${done.size + counted} of ${terms.length} today)${failed ? `, stopped after a refusal (${lastError}); the next run continues` : ""}`;
+  return `signal studies, Bluesky (${route.loggedIn ? "logged in" : "public search"}): ${counted} terms counted (${done.size + counted} of ${terms.length} today)${failed ? `, stopped after a refusal (${lastError}); the next run continues` : ""}`;
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
