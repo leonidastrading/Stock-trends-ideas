@@ -314,6 +314,8 @@ export async function runFedReg(now: Date, fetchImpl?: typeof fetch): Promise<st
 export const BLUESKY_CAP = 300;
 /** Terms a run: Bluesky refuses a cloud address that asks too fast, so runs are small and every half hour (48 a day). */
 export const BLUESKY_PER_RUN = 25;
+/** Logged in (no refusals): 50 a run, so all of the about 620 terms are counted within about seven hours of the day starting. */
+export const BLUESKY_PER_RUN_LOGGED_IN = 50;
 
 /** Pure: posts in a page made at or after `since`, and whether the page reached older posts (so no more pages are needed). */
 export function countPage(json: unknown, since: string): { n: number; reachedOlder: boolean; cursor: string | null } {
@@ -371,11 +373,12 @@ export async function runBluesky(now: Date, deadline = Date.now() + 200_000, fet
   const day = now.toISOString().slice(0, 10);
   const terms = await blueskyTerms();
   const done = new Set((await q(`SELECT term FROM study_bluesky WHERE day = $1`, [day])).map((r) => String(r.term)));
-  const todo = terms.filter((t, i) => !done.has(t.term) && terms.findIndex((x) => x.term === t.term) === i).slice(0, BLUESKY_PER_RUN);
-  if (!todo.length) return `signal studies, Bluesky: all ${terms.length} terms counted today`;
+  const pending = terms.filter((t, i) => !done.has(t.term) && terms.findIndex((x) => x.term === t.term) === i);
+  if (!pending.length) return `signal studies, Bluesky: all ${terms.length} terms counted today`;
   const since = new Date(now.getTime() - DAY_MS).toISOString();
   let route: BlueskyRoute;
   try { route = await blueskyRoute(process.env, fetchImpl); } catch (e) { return `signal studies, Bluesky: failed: ${e instanceof Error ? e.message : String(e)}`; }
+  const todo = pending.slice(0, route.loggedIn ? BLUESKY_PER_RUN_LOGGED_IN : BLUESKY_PER_RUN);
   let counted = 0, failed = 0, lastError = "";
   for (const t of todo) {
     if (Date.now() > deadline) break;
