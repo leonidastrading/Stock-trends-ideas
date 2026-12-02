@@ -39,8 +39,14 @@ export async function GET(request: Request) {
   const row = (o: Record<string, unknown>) => head.map((h) => (h in o ? o[h] : ""));
   const lines: unknown[][] = [head];
   // The per-call measures lead: average gain per call, share right, and against SPY and the sector fund.
-  for (const [k, m] of [["per call, all scored", measures.all], ["per call, closed only", measures.closed]] as const)
-    lines.push(row({ mode: "paper", account: BOOK.account, row: k, status: `calls ${m.calls}; right ${m.right} (${m.shareRight ?? ""}); average gain ${m.avgGain ?? ""}; average vs SPY ${m.avgVsSpy ?? ""}; average vs sector fund ${m.avgVsSector ?? ""}` }));
+  // Each line says which calls it covers in its own text: every scored call the book was offered (including calls that
+  // joined a position, were opposite one, were under $5 or could not be borrowed), so the counts are calls, not positions.
+  const groups = [
+    ["per call, all scored", "all scored calls, open and closed (open ones marked at the latest close)", measures.all],
+    ["per call, closed only", "scored calls whose paper trade has closed (exit taken)", measures.closed],
+  ] as const;
+  for (const [k, what, m] of groups)
+    lines.push(row({ mode: "paper", account: BOOK.account, row: k, status: `${what}: ${m.calls} calls; right ${m.right} (${m.shareRight ?? ""}); average gain ${m.avgGain ?? ""}; average vs SPY ${m.avgVsSpy ?? ""}; average vs sector fund ${m.avgVsSector ?? ""}. Calls, not positions: a call that joined a position or was not traded counts here too` }));
   const grossX = (book.longGross + book.shortGross) / book.value, maxX = Math.max(book.maxGrossPct, ...days.map((d) => d.grossMultiple));
   const ret = book.value / book.start - 1;
   lines.push(row({ mode: "paper", account: BOOK.account, row: "account summary", entry_date: BOOK.startDate, account_value_at_entry: book.start,

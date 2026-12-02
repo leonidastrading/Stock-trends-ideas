@@ -65,7 +65,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         <p className="small secondary">These lead because they do not depend on size or leverage. Every scored call (the Scoreboard&apos;s one per story), open calls at the latest close.</p>
         <div className="table-wrap"><table>
           <thead><tr><th>Calls</th><th className="num">Count</th><th className="num">Right (made money)</th><th className="num">Average gain per call</th><th className="num">Average vs SPY</th><th className="num">Average vs sector fund</th></tr></thead>
-          <tbody>{([["All scored", measures.all], ["Closed only", measures.closed]] as const).map(([k, m]) => <tr key={k}><td>{k}</td><td className="num">{m.calls}</td><td className="num">{m.shareRight === null ? "—" : `${pct(m.shareRight)} (${m.right})`}</td><td className={`num ${cls(m.avgGain)}`}>{pct(m.avgGain, true)}</td><td className={`num ${cls(m.avgVsSpy)}`}>{pct(m.avgVsSpy, true)}</td><td className={`num ${cls(m.avgVsSector)}`}>{pct(m.avgVsSector, true)}</td></tr>)}</tbody>
+          <tbody>{([["All scored calls (open ones marked at the latest close)", measures.all], ["Closed calls only (exit taken)", measures.closed]] as const).map(([k, m]) => <tr key={k}><td>{k}</td><td className="num">{m.calls}</td><td className="num">{m.shareRight === null ? "—" : `${pct(m.shareRight)} (${m.right})`}</td><td className={`num ${cls(m.avgGain)}`}>{pct(m.avgGain, true)}</td><td className={`num ${cls(m.avgVsSpy)}`}>{pct(m.avgVsSpy, true)}</td><td className={`num ${cls(m.avgVsSector)}`}>{pct(m.avgVsSector, true)}</td></tr>)}</tbody>
         </table></div>
       </section>
 
