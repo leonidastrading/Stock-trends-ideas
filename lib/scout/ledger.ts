@@ -30,6 +30,8 @@ export interface LedgerRow {
   cardAt: string; title: string; source: string; exitPrice: number | null;
   /** When and how it entered (lib/scout/live-entry.ts entryTimeOf), and a live entry's bid, ask and trade age. */
   entryTime: string | null; entryTimeEt: string | null; entryBasis: string | null; entryBid: number | null; entryAsk: number | null; entryTradeAgeS: number | null;
+  /** Whose quote entryBid/entryAsk are (Schwab, or IEX's own book), Schwab's last trade, and the whole market's quote at that minute. */
+  entryQuoteSource: string | null; entryBrokerLast: number | null; entryNbboBid: number | null; entryNbboAsk: number | null; borrowDetail: string | null;
   entryDate: string | null; entryPrice: number | null; exitDate: string | null; exitReason: string | null; closed: boolean;
   scored: boolean; notScoredBecause: string | null; storyOf: number | null;
   ret: number | null; sectorRet: number | null; spyRet: number | null; excessVsSector: number | null; excessVsSpy: number | null; pointsVsSector: number | null; pointsVsSpy: number | null;
@@ -118,7 +120,8 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
     rows.set(c.id, {
       cardId: c.id, player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], cardAt: c.createdAt, title: c.title, exitPrice: t?.exitPrice ?? null,
       ...(() => { const w = entryTimeOf({ entryDate: t?.entryDate ?? e?.entryDate ?? null, entryAt: t?.entryAt, entryBasis: t?.entryBasis, cardAt: c.createdAt });
-        return { entryTime: w?.at ?? null, entryTimeEt: w?.label ?? null, entryBasis: w ? (t ? w.basis : `${w.basis} (untracked card: ${e?.basis ?? "shadow entry"})`) : null, entryBid: t?.entryBid ?? null, entryAsk: t?.entryAsk ?? null, entryTradeAgeS: t?.entryTradeAgeS ?? null }; })(),
+        return { entryTime: w?.at ?? null, entryTimeEt: w?.label ?? null, entryBasis: w ? (t ? w.basis : `${w.basis} (untracked card: ${e?.basis ?? "shadow entry"})`) : null, entryBid: t?.entryBid ?? null, entryAsk: t?.entryAsk ?? null, entryTradeAgeS: t?.entryTradeAgeS ?? null,
+          entryQuoteSource: t?.entryQuoteSource ?? null, entryBrokerLast: t?.entryBrokerLast ?? null, entryNbboBid: t?.entryNbboBid ?? null, entryNbboAsk: t?.entryNbboAsk ?? null, borrowDetail: t?.borrowDetail ?? null }; })(),
       source: (() => { const k = candOf.get(c.id); return originLink(c.origin, k?.term, k?.observation, k ? { label: k.sourceLabel ?? null, url: k.sourceUrl ?? null } : null).tag; })(), board: r?.study ? `study only: ${r.study}` : r ? "leaderboard" : "not scored", mode: "paper",
       symbol: t?.symbol ?? e?.symbol ?? c.primaryTicker, direction: t?.direction ?? e?.direction ?? c.direction, cardDate: t?.cardDate ?? null,
       entryDate: t?.entryDate ?? e?.entryDate ?? null, entryPrice: t?.entryPrice ?? e?.entryPrice ?? null, exitDate: t?.exitDate ?? null, exitReason: t?.exitReason ?? null, closed: !!t?.exitDate,
@@ -136,9 +139,9 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
 
 /** The ledger's columns, in order, for the CSV exports. */
 export const LEDGER_COLUMNS: Array<[string, (r: LedgerRow) => unknown]> = [
-  ["entry_time", (r) => r.entryTimeEt ?? ""], ["entry_time_utc", (r) => r.entryTime ?? ""], ["entry_basis", (r) => r.entryBasis ?? ""], ["entry_bid", (r) => r.entryBid], ["entry_ask", (r) => r.entryAsk], ["entry_trade_age_s", (r) => r.entryTradeAgeS],
+  ["entry_time", (r) => r.entryTimeEt ?? ""], ["entry_time_utc", (r) => r.entryTime ?? ""], ["entry_basis", (r) => r.entryBasis ?? ""], ["entry_bid", (r) => r.entryBid], ["entry_ask", (r) => r.entryAsk], ["entry_quote_source", (r) => r.entryQuoteSource ?? ""], ["entry_trade_age_s", (r) => r.entryTradeAgeS], ["entry_broker_last", (r) => r.entryBrokerLast], ["entry_market_bid", (r) => r.entryNbboBid], ["entry_market_ask", (r) => r.entryNbboAsk],
   ["scored", (r) => r.scored], ["not_scored_because", (r) => r.notScoredBecause ?? ""], ["story_of_card", (r) => r.storyOf ?? ""],
-  ["mode", (r) => r.mode], ["account", (r) => r.account], ["account_value_at_entry", (r) => r.accountValueAtEntry], ["position_dollars", (r) => r.positionDollars], ["shares", (r) => r.shares], ["shares_after_splits", (r) => r.sharesToday], ["entry_price_after_splits", (r) => r.entryPriceToday], ["position_pnl", (r) => r.positionPnl], ["position_pnl_vs_spy", (r) => r.positionPnlVsSpy], ["position_pnl_vs_sector", (r) => r.positionPnlVsSector], ["borrow_at_entry", (r) => r.borrow ?? ""],
+  ["mode", (r) => r.mode], ["account", (r) => r.account], ["account_value_at_entry", (r) => r.accountValueAtEntry], ["position_dollars", (r) => r.positionDollars], ["shares", (r) => r.shares], ["shares_after_splits", (r) => r.sharesToday], ["entry_price_after_splits", (r) => r.entryPriceToday], ["position_pnl", (r) => r.positionPnl], ["position_pnl_vs_spy", (r) => r.positionPnlVsSpy], ["position_pnl_vs_sector", (r) => r.positionPnlVsSector], ["borrow_at_entry", (r) => r.borrow ?? ""], ["borrow_source", (r) => r.borrowDetail ?? ""],
   ["book_status", (r) => r.bookStatus], ["held_by_card", (r) => r.heldBy ?? ""],
   ["return", (r) => r.ret], ["sector_fund_return", (r) => r.sectorRet], ["spy_return", (r) => r.spyRet], ["excess_vs_sector", (r) => r.excessVsSector], ["excess_vs_spy", (r) => r.excessVsSpy], ["points_vs_sector", (r) => r.pointsVsSector], ["points_vs_spy", (r) => r.pointsVsSpy],
   ["exit_rule", (r) => r.exitRule ?? ""], ["due_date", (r) => r.dueDate ?? ""], ["days_left", (r) => r.daysLeft], ["exit_problems", (r) => r.exitProblems],

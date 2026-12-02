@@ -83,8 +83,9 @@ export function logLiveMiss(cardId: number, symbol: string, r: LiveResult): void
 }
 
 /** The track fields a live entry records beside the price: the moment, how it was priced, the bid, ask and trade age. */
-export function liveEntryFields(r: Extract<LiveResult, { ok: true }>): { entryAt: string; entryBasis: string; entryBid: number | null; entryAsk: number | null; entryTradeAgeS: number | null } {
-  return { entryAt: r.at, entryBasis: `live: ${r.quote.basis}`, entryBid: r.quote.bid, entryAsk: r.quote.ask, entryTradeAgeS: r.quote.ageSeconds };
+export function liveEntryFields(r: Extract<LiveResult, { ok: true }>): { entryAt: string; entryBasis: string; entryBid: number | null; entryAsk: number | null; entryTradeAgeS: number | null; entryQuoteSource: string } {
+  // The snapshot's quote is IEX's own book (the free feed): one exchange, often far wider than the whole market.
+  return { entryAt: r.at, entryBasis: `live: ${r.quote.basis}`, entryBid: r.quote.bid, entryAsk: r.quote.ask, entryTradeAgeS: r.quote.ageSeconds, entryQuoteSource: "IEX" };
 }
 
 /**
@@ -102,4 +103,21 @@ export function entryTimeOf(t: { entryDate: string | null; entryAt?: string | nu
   }
   const open = etToIso(t.entryDate, "09:30");
   return { at: open, basis: "open", label: `${t.entryDate} 09:30 ET` };
+}
+
+/**
+ * The quote at the broker Vadim trades with (Schwab, real time: the whole market's best bid and offer), read at the
+ * moment of a live entry, replacing IEX's own book in the recorded bid and ask, with Schwab's last trade beside the
+ * price used. The price used is not changed (the frozen entry rule: the IEX last trade). Null when Schwab is not
+ * connected or sends no quote; the whole market's quote at that minute is then filled in later from Alpaca.
+ */
+export async function brokerQuoteFields(symbol: string): Promise<{ entryBid: number | null; entryAsk: number | null; entryQuoteSource: string; entryBrokerLast: number | null } | null> {
+  try {
+    const { schwabQuotes } = await import("../sources/schwab");
+    const q = (await schwabQuotes([symbol])).get(symbol);
+    if (!q || (q.bid === null && q.ask === null)) return null;
+    return { entryBid: q.bid, entryAsk: q.ask, entryQuoteSource: "Schwab", entryBrokerLast: q.last };
+  } catch {
+    return null;
+  }
 }

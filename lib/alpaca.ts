@@ -11,7 +11,7 @@ export const TRADING_HOST = "https://api.alpaca.markets";
 export const PAPER_TRADING_HOST = "https://paper-api.alpaca.markets";
 
 const ALLOWED: Record<string, RegExp[]> = {
-  [DATA_HOST]: [/^\/v2\/stocks\/bars$/, /^\/v2\/stocks\/snapshots$/, /^\/v1beta1\/screener\/stocks\/movers$/, /^\/v1beta1\/news$/, /^\/v1beta1\/options\/snapshots\/[A-Z][A-Z.]{0,9}$/],
+  [DATA_HOST]: [/^\/v2\/stocks\/bars$/, /^\/v2\/stocks\/quotes$/, /^\/v2\/stocks\/snapshots$/, /^\/v1beta1\/screener\/stocks\/movers$/, /^\/v1beta1\/news$/, /^\/v1beta1\/options\/snapshots\/[A-Z][A-Z.]{0,9}$/],
   // Calendar and asset metadata (what a symbol currently is; the list of stocks for the search box) only: never orders, positions or the account.
   [TRADING_HOST]: [/^\/v2\/calendar$/, /^\/v2\/assets$/, /^\/v2\/assets\/[A-Z][A-Z.]{0,9}$/],
   [PAPER_TRADING_HOST]: [/^\/v2\/calendar$/, /^\/v2\/assets$/, /^\/v2\/assets\/[A-Z][A-Z.]{0,9}$/],
@@ -61,6 +61,13 @@ export function staleSymbols(snaps: Record<string, Snapshot>, now: Date): string
   const mins = et.getHours() * 60 + et.getMinutes(), dow = et.getDay();
   if (dow === 0 || dow === 6 || mins < 9 * 60 + 46 || mins > 16 * 60 + 15) return [];
   return Object.entries(snaps).filter(([, s]) => !s.at || now.getTime() - Date.parse(s.at) > 20 * 60000).map(([sym]) => sym);
+}
+
+/** Pure: the last quote at or before `at` with a real bid and ask (both above zero, ask not below bid). */
+export function lastQuoteBefore(quotes: Array<{ t: string; bp: number; ap: number }>, at: Date): { bid: number; ask: number; t: string } | null {
+  let best: { bid: number; ask: number; t: string } | null = null;
+  for (const q of quotes) if (Date.parse(q.t) <= at.getTime() && q.bp > 0 && q.ap > 0 && q.ap >= q.bp && (!best || q.t >= best.t)) best = { bid: q.bp, ask: q.ap, t: q.t };
+  return best;
 }
 
 /** Pure: take each symbol's last whole-market bar when it is newer than its IEX trade. */
@@ -204,6 +211,15 @@ export class AlpacaClient {
   }
 
   /** One stock's 1-minute bars (extended hours included) in [start, end]; free data is the IEX feed. */
+  /**
+   * The whole market's best bid and offer (SIP) in force at a moment: the last quote at or before `at`, read from the
+   * minute before it. Free accounts can read SIP quotes once they are 15 minutes old. Null when there is none.
+   */
+  async getQuoteAt(symbol: string, at: Date): Promise<{ bid: number; ask: number; t: string } | null> {
+    const r = await this.get<{ quotes?: Record<string, Array<{ t: string; bp: number; ap: number }>> }>(DATA_HOST, "/v2/stocks/quotes", { symbols: symbol, start: new Date(at.getTime() - 60_000).toISOString(), end: at.toISOString(), feed: "sip", limit: 10000, sort: "asc" });
+    return lastQuoteBefore(r.quotes?.[symbol] ?? [], at);
+  }
+
   async getMinuteBars(symbol: string, start: Date, end: Date, feed: "iex" | "sip" = "iex"): Promise<MinuteBar[]> {
     const out: MinuteBar[] = [];
     let pageToken: string | undefined;
@@ -347,6 +363,7 @@ export interface MarketData {
   getNewsPage?(symbols: string[], start: Date, end: Date, pageToken?: string | null): Promise<{ items: NewsItem[]; next: string | null }>;
   /** Optional: one stock's 1-minute bars (market data only). */
   getMinuteBars?(symbol: string, start: Date, end: Date, feed?: "iex" | "sip"): Promise<MinuteBar[]>;
+  getQuoteAt?(symbol: string, at: Date): Promise<{ bid: number; ask: number; t: string } | null>;
   getCalendar(start: string, end: string): Promise<Session[]>;
   /** Optional: what a symbol currently is (asset metadata). */
   getAsset?(symbol: string): Promise<Asset | null>;

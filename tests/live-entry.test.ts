@@ -33,7 +33,7 @@ describe("live entry detail: the quote beside the price, and why not", () => {
   it("uses the last trade (not the midpoint) and records the bid, the ask and the trade's age", async () => {
     const r = await liveEntryDetail({ getCalendar: async () => cal, getSnapshots: async () => snaps } as never, ["ABC", "SPY"], now);
     expect(r).toMatchObject({ ok: true, prices: { ABC: 12.5, SPY: 600 }, quote: { price: 12.5, bid: 12.48, ask: 12.52, ageSeconds: 42, basis: "last trade" } });
-    if (r.ok) expect(liveEntryFields(r)).toEqual({ entryAt: now.toISOString(), entryBasis: "live: last trade", entryBid: 12.48, entryAsk: 12.52, entryTradeAgeS: 42 });
+    if (r.ok) expect(liveEntryFields(r)).toEqual({ entryAt: now.toISOString(), entryBasis: "live: last trade", entryBid: 12.48, entryAsk: 12.52, entryTradeAgeS: 42, entryQuoteSource: "IEX" });
   });
   it("says why for each of the four ways it returns nothing, and tells a closed market apart", async () => {
     const ok = { getCalendar: async () => cal, getSnapshots: async () => snaps };

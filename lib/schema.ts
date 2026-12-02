@@ -1347,6 +1347,26 @@ CREATE TABLE IF NOT EXISTS study_fedreg (
   document_number text PRIMARY KEY, first_seen timestamptz NOT NULL DEFAULT now(), stage text, filed_at timestamptz, publication_date date, type text,
   title text, agencies text[], url text, abstract text, significant boolean, symbols text[], sectors text[]
 );
+-- A live entry's quote: entry_bid/entry_ask are IEX's own book (one exchange, often thin); the whole market's best bid
+-- and offer at that minute (SIP, free once 15 minutes old) is filled in afterwards. Measurements: the price used stays
+-- the last trade.
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_quote_source text;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_nbbo_bid numeric;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_nbbo_ask numeric;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_nbbo_at timestamptz;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_nbbo_note text;
+-- Schwab's last trade at a live entry, beside the price used (the IEX last trade, by the frozen entry rule).
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS entry_broker_last numeric;
+-- The borrow reading's source fields as the broker gave them, and when.
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS borrow_detail text;
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS borrow_at timestamptz;
+-- Each open short's borrow, read again once a day (a log: never changes the reading kept from the entry day).
+CREATE TABLE IF NOT EXISTS borrow_readings (day date NOT NULL, symbol text NOT NULL, read_at timestamptz NOT NULL DEFAULT now(), reading text, detail text, PRIMARY KEY (day, symbol));
+-- Each card's scored / not-scored verdict, logged when it first appears and again only when it changes, so a past
+-- verdict that moves is visible with its date (append-only).
+CREATE TABLE IF NOT EXISTS verdict_log (card_id int NOT NULL, at timestamptz NOT NULL DEFAULT now(), scored boolean, reason text, board text, story_of int, version_id int, PRIMARY KEY (card_id, at));
+CREATE INDEX IF NOT EXISTS verdict_log_card ON verdict_log (card_id, at DESC);
+
 CREATE TABLE IF NOT EXISTS study_bluesky (
   day date NOT NULL, term text NOT NULL, kind text, symbol text, read_at timestamptz NOT NULL DEFAULT now(), posts int, capped boolean, PRIMARY KEY (day, term)
 );

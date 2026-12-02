@@ -312,9 +312,9 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     const sectorEtf = SECTORS[stored.sector as Sector];
     await store.insertTrack({ cardId: stored.id, symbol: stored.primaryTicker, sectorEtf, direction: stored.direction, cardDate: et.date, deadlineDate: deadline });
     // The entry moment is when the card is written (now), not when this run began.
-    const { liveEntryDetail, logLiveMiss, liveEntryFields } = await import("./live-entry");
+    const { liveEntryDetail, logLiveMiss, liveEntryFields, brokerQuoteFields } = await import("./live-entry");
     const live = await liveEntryDetail(deps.data, [stored.primaryTicker, "SPY", sectorEtf], new Date());
-    if (live.ok) await store.setEntry(stored.id, { entryDate: toEt(new Date(live.at)).date, entryPrice: live.prices[stored.primaryTicker], spyEntry: live.prices.SPY ?? null, sectorEntry: live.prices[sectorEtf] ?? null, ...liveEntryFields(live) });
+    if (live.ok) await store.setEntry(stored.id, { entryDate: toEt(new Date(live.at)).date, entryPrice: live.prices[stored.primaryTicker], spyEntry: live.prices.SPY ?? null, sectorEntry: live.prices[sectorEtf] ?? null, ...liveEntryFields(live), ...(await brokerQuoteFields(stored.primaryTicker)) });
     else logLiveMiss(stored.id, stored.primaryTicker, live);
   }
 

@@ -114,22 +114,49 @@ export function borrowOf(a: { shortable?: boolean; easyToBorrow?: boolean; borro
   return null;
 }
 
+/** Pure: the Alpaca fields behind a reading, as they came. */
+export const alpacaDetail = (a: { shortable?: boolean; easyToBorrow?: boolean; borrowStatus?: string } | null | undefined) =>
+  a ? `Alpaca: shortable=${a.shortable ?? "?"}, borrow_status=${a.borrowStatus ?? "?"}, easy_to_borrow=${a.easyToBorrow ?? "?"}` : "Alpaca: no asset record";
+
+/**
+ * Borrow readings for these symbols: Schwab first (the broker Vadim trades with: its quote's shortable and
+ * hard-to-borrow flags), Alpaca's asset record when Schwab is not connected or sends no flag. Each comes with the
+ * fields behind it, so a surprising reading can be traced to its source.
+ */
+export async function borrowReadings(data: MarketData, symbols: string[]): Promise<Map<string, { reading: Borrow; detail: string } | null>> {
+  const out = new Map<string, { reading: Borrow; detail: string } | null>();
+  if (!symbols.length) return out;
+  const { schwabQuotes, schwabBorrow } = await import("../sources/schwab");
+  const schwab = await schwabQuotes(symbols).catch(() => new Map());
+  for (const sym of symbols) {
+    const s = schwabBorrow(schwab.get(sym));
+    if (s) { out.set(sym, s); continue; }
+    const a = data.getAsset ? await data.getAsset(sym).catch(() => null) : null;
+    const b = borrowOf(a);
+    out.set(sym, b ? { reading: b, detail: alpacaDetail(a) } : null);
+  }
+  return out;
+}
+
 /**
  * Paper shorts ignore whether the shares could be borrowed. For each short entered today or yesterday with no
- * reading yet, the broker's record is kept beside it: on the easy-to-borrow list, shortable but hard to borrow, or
- * not shortable. It is a reading from the day of the entry, never filled in later for older shorts. Card shorts and
- * the Drift list's shorts both.
+ * reading yet, the broker's reading is kept beside it (easy, hard, or not shortable), with its source and fields:
+ * a reading from the day of the entry, never filled in later for older shorts. Card shorts and the Drift list's
+ * shorts both. Once a day every open card short is read again into borrow_readings (a log; the entry-day reading is
+ * never changed).
  */
 export async function recordBorrow(data: MarketData, today: string): Promise<string> {
-  if (!data.getAsset) return "borrow: no asset data";
   const since = new Date(Date.parse(`${today}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);
   const cards = await q(`SELECT card_id, symbol FROM tracks WHERE direction = 'short' AND borrow IS NULL AND entry_date >= $1`, [since]);
   const list = await q(`SELECT symbol, event_date::text AS k FROM drift_list WHERE borrow IS NULL AND entry_date >= $1`, [since]);
-  const seen = new Map<string, Borrow | null>();
-  const read = async (sym: string) => { if (!seen.has(sym)) seen.set(sym, borrowOf(await data.getAsset!(sym).catch(() => null))); return seen.get(sym)!; };
+  const reRead = (await q(`SELECT count(*)::int AS n FROM borrow_readings WHERE day = $1`, [today]).catch(() => [{ n: 1 }]))[0]?.n === 0;
+  const open = reRead ? (await q(`SELECT DISTINCT symbol FROM tracks WHERE direction = 'short' AND exit_date IS NULL AND entry_date IS NOT NULL`)).map((r) => String(r.symbol)) : [];
+  const syms = [...new Set([...cards.map((r) => String(r.symbol)), ...list.map((r) => String(r.symbol)), ...open])];
+  const got = await borrowReadings(data, syms);
   let n = 0;
-  for (const r of cards) { const b = await read(String(r.symbol)); if (b) { await q(`UPDATE tracks SET borrow = $2 WHERE card_id = $1 AND borrow IS NULL`, [r.card_id, b]); n++; } }
-  for (const r of list) { const b = await read(String(r.symbol)); if (b) { await q(`UPDATE drift_list SET borrow = $3 WHERE symbol = $1 AND event_date = $2 AND borrow IS NULL`, [r.symbol, String(r.k).slice(0, 10), b]); n++; } }
-  const hard = [...seen].filter(([, b]) => b && b !== "easy").map(([s, b]) => `${s} ${b}`);
-  return `borrow: ${n} new short${n === 1 ? "" : "s"} read${hard.length ? ` (${hard.join(", ")})` : ""}`;
+  for (const r of cards) { const b = got.get(String(r.symbol)); if (b) { await q(`UPDATE tracks SET borrow = $2, borrow_detail = $3, borrow_at = now() WHERE card_id = $1 AND borrow IS NULL`, [r.card_id, b.reading, b.detail]); n++; } }
+  for (const r of list) { const b = got.get(String(r.symbol)); if (b) { await q(`UPDATE drift_list SET borrow = $3 WHERE symbol = $1 AND event_date = $2 AND borrow IS NULL`, [r.symbol, String(r.k).slice(0, 10), b.reading]); n++; } }
+  for (const sym of open) { const b = got.get(sym); await q(`INSERT INTO borrow_readings (day, symbol, reading, detail) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, [today, sym, b?.reading ?? null, b?.detail ?? "no reading"]); }
+  const hard = [...got].filter(([, b]) => b && b.reading !== "easy").map(([s, b]) => `${s} ${b!.reading} (${b!.detail.split(":")[0]})`);
+  return `borrow: ${n} new short${n === 1 ? "" : "s"} read${open.length ? `, ${open.length} open shorts read again` : ""}${hard.length ? ` (${hard.join(", ")})` : ""}`;
 }

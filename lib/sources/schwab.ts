@@ -271,3 +271,47 @@ export function squeezeRisk(s: ShortInterest | undefined): "high" | "elevated" |
   const p = s.pctFloat ?? 0, d = s.daysToCover ?? 0;
   return p >= 20 || d >= 8 ? "high" : p >= 10 || d >= 5 ? "elevated" : "normal";
 }
+
+// ------------------------------------------------------------ quotes and borrow (the broker Vadim trades with)
+
+export interface SchwabQuote {
+  symbol: string; bid: number | null; ask: number | null; last: number | null; quoteTime: string | null;
+  /** Borrow, from the quote's reference block (field names matched loosely; null when Schwab sends none). */
+  shortable: boolean | null; hardToBorrow: boolean | null; htbRate: number | null;
+  /** The reference fields about borrowing as Schwab sent them, kept beside the reading. */
+  borrowFields: Record<string, unknown>;
+}
+
+const numOrNull = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
+const boolOf = (o: Record<string, unknown>, re: RegExp): boolean | null => { const e = Object.entries(o).find(([k, v]) => re.test(k) && typeof v === "boolean"); return e ? (e[1] as boolean) : null; };
+
+/** Pure: one symbol's entry in Schwab's /quotes reply ({ quote: { bidPrice, askPrice, lastPrice, quoteTime }, reference: {...} }). */
+export function readSchwabQuote(symbol: string, entry: unknown): SchwabQuote | null {
+  const e = entry as { quote?: Record<string, unknown>; reference?: Record<string, unknown> } | undefined;
+  if (!e?.quote) return null;
+  const q = e.quote, ref = e.reference ?? {};
+  const qt = typeof q.quoteTime === "number" ? new Date(q.quoteTime).toISOString() : null;
+  const borrowFields = Object.fromEntries(Object.entries(ref).filter(([k]) => /shortable|borrow|htb/i.test(k)));
+  return {
+    symbol, bid: numOrNull(q.bidPrice), ask: numOrNull(q.askPrice), last: numOrNull(q.lastPrice), quoteTime: qt,
+    shortable: boolOf(ref, /^isShortable$|shortable/i), hardToBorrow: boolOf(ref, /^isHardToBorrow$|hardtoborrow/i),
+    htbRate: typeof ref.htbRate === "number" && Number.isFinite(ref.htbRate) ? ref.htbRate : null, borrowFields,
+  };
+}
+
+/** Real-time quotes (and borrow flags) for up to 100 symbols from Schwab's market data. */
+export async function schwabQuotes(symbols: string[], fetchImpl: typeof fetch = fetch): Promise<Map<string, SchwabQuote>> {
+  const out = new Map<string, SchwabQuote>();
+  for (let i = 0; i < symbols.length; i += 100) {
+    const r = await schwabGet<Record<string, unknown>>("/quotes", { symbols: symbols.slice(i, i + 100).join(","), fields: "quote,reference" }, fetchImpl);
+    for (const [sym, entry] of Object.entries(r ?? {})) { const q = readSchwabQuote(sym, entry); if (q) out.set(sym, q); }
+  }
+  return out;
+}
+
+/** Pure: Schwab's borrow reading as the scout records it, with the fields behind it. Null when Schwab sends no flag. */
+export function schwabBorrow(q: SchwabQuote | undefined): { reading: "easy" | "hard" | "not shortable"; detail: string } | null {
+  if (!q || q.shortable === null) return null;
+  const reading = !q.shortable ? "not shortable" : q.hardToBorrow ? "hard" : "easy";
+  return { reading, detail: `Schwab: ${Object.entries(q.borrowFields).map(([k, v]) => `${k}=${v}`).join(", ") || "no borrow fields"}` };
+}
