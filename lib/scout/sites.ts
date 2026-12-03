@@ -8,6 +8,7 @@
  */
 import { articleOutcomes, pickArticles } from "./site-pick";
 import { articleText, cleanSiteUrl, readSite, type Article } from "../sources/site";
+import { isPolymarketUrl, PM_BREAKING } from "../sources/polymarket-breaking";
 import type { ImportItem } from "./importer";
 import type { ResearchDeps } from "./research";
 import * as store from "./store";
@@ -34,7 +35,9 @@ export async function addSite(raw: string, label: string | undefined, fetchImpl?
   if (existing.some((s) => s.url === url)) throw new Error("that site is already on the list");
   if (existing.length >= SITES.maxSites) throw new Error(`at most ${SITES.maxSites} sites`);
   const read = await readSite(url, null, fetchImpl).catch((err) => { throw new Error(friendlyError(err)); });
-  const detail = `${read.articles.length} articles via ${read.via === "feed" ? `its feed (${read.feedUrl})` : "the links on the page"}; new ones are read from the next daily check`;
+  const detail = isPolymarketUrl(url)
+    ? `${read.articles.length} events whose odds moved ${PM_BREAKING.minMovePts} points or more in a day (Polymarket's data feed; sports and bets on a quoted price left out); read every ${PM_BREAKING.everyHours} hours`
+    : `${read.articles.length} articles via ${read.via === "feed" ? `its feed (${read.feedUrl})` : "the links on the page"}; new ones are read from the next daily check`;
   const site = await store.insertSite({ url, label: label?.trim().slice(0, 60) || host(url), kind, feedUrl: read.feedUrl, via: read.via, status: "ok", detail });
   await store.addSiteArticles(site.id, read.articles, true);
   return { site, found: read.articles.length };
@@ -59,6 +62,9 @@ export function articlesDocument(label: string, articles: Array<Article & { text
     ...articles.map((a, i) => `--- Article ${i + 1}: ${a.title}\nURL: ${a.url}${a.published ? `\nPublished: ${a.published.slice(0, 10)}` : ""}\n${(a.text || a.summary).slice(0, 3000)}`),
   ].join("\n\n");
 }
+
+/** Pure: hours between reads of a site. Polymarket's odds move through the day, so it is read more often. */
+export const hoursBetweenReads = (url: string) => (isPolymarketUrl(url) ? PM_BREAKING.everyHours : SITES.everyHours);
 
 export interface SiteCheck { site: string; status: string; newArticles?: number; read?: number; ideas?: number; sent?: string; error?: string }
 
@@ -167,7 +173,7 @@ export async function readLatest(site: store.Site, deps: ResearchDeps, deliver: 
 
 /** The daily pass, from housekeeping: each active site not read in the last `everyHours`, until the deadline. */
 export async function checkSites(deps: ResearchDeps, deadline: number, deliver: (items: ImportItem[], label: string) => Promise<string>, fetchImpl?: typeof fetch): Promise<SiteCheck[] | string> {
-  const due = (await store.listSites(true)).filter((s) => !s.checkedAt || deps.now.getTime() - Date.parse(s.checkedAt) > SITES.everyHours * 3600_000);
+  const due = (await store.listSites(true)).filter((s) => !s.checkedAt || deps.now.getTime() - Date.parse(s.checkedAt) > hoursBetweenReads(s.url) * 3600_000);
   if (!due.length) return "nothing due";
   const out: SiteCheck[] = [];
   for (const s of due) {

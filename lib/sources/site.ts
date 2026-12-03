@@ -145,6 +145,13 @@ export function reportLinks(html: string, base: string, max = 40): Article[] {
 /** Fetch a site's newest articles: feed first, then the page's links. Throws when nothing readable comes back. */
 export async function readSite(url: string, feedUrl: string | null = null, fetchImpl?: typeof fetch): Promise<SiteRead> {
   const get = (u: string) => getText(u, { headers: UA, cacheMs: 0, retries: 1, timeoutMs: 20_000, fetchImpl });
+  // Polymarket draws its pages with scripts (no links in the plain page): its biggest movers are read from its public data feed.
+  const pm = await import("./polymarket-breaking");
+  if (pm.isPolymarketUrl(url)) {
+    const articles = await pm.readPolymarketBreaking(new Date(), fetchImpl);
+    if (!articles.length) throw new Error("Polymarket answered, but no market moved 5 points or more in the last day on enough money (sports and price bets left out); the scout will look again later");
+    return { feedUrl: null, via: "feed", articles };
+  }
   if (feedUrl) {
     const items = parseFeed(await get(feedUrl), feedUrl);
     if (items.length) return { feedUrl, via: "feed", articles: items };
@@ -178,6 +185,9 @@ export async function articleText(url: string, max = 3000, fetchImpl?: typeof fe
     const o = await openDocument(url, fetchImpl, max).catch(() => null);
     return o && (o.kind === "pdf" || o.kind === "text" || o.kind === "html") ? o.text : "";
   }
+  // A Polymarket event: its odds from the data feed (the page is drawn by scripts and holds no text).
+  const pm = await import("./polymarket-breaking");
+  if (pm.isPolymarketUrl(url)) return pm.polymarketEventText(url, max, fetchImpl);
   try {
     const html = await getText(url, { headers: UA, cacheMs: 0, retries: 0, timeoutMs: 12_000, fetchImpl });
     const body = html.match(/<article\b[\s\S]*?<\/article>/i)?.[0] ?? html.match(/<main\b[\s\S]*?<\/main>/i)?.[0] ?? html;
