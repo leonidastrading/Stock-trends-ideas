@@ -3,7 +3,7 @@
  * evening or the next morning, and researches the large reactions into cards before the next open.
  *
  * Why: the drift desk (earnings.ts) is a study of the full next-day reaction, so it reads an after-the-close report a
- * day later, covers only $1B to $200B, and logs a beat that is sold off as a paper short. Dell (24 Nov 2026, about
+ * day later, covered only $1B to $200B until 3 Dec 2026, and logs a beat that is sold off as a paper short. Dell (24 Nov 2026, about
  * $227B) beat, was sold after hours, then rose about 30% in a week; the scout's only card came a day later from
  * Themes and was marked late. This desk has no upper size limit and leaves the direction to research.
  *

@@ -20,15 +20,15 @@ export default async function FilingChanges() {
     <section className="card" id="changes">
       <h2>Filing changes: this year&apos;s 10-K / 10-Q vs last year&apos;s</h2>
       <p className="small muted">
-        For every stock on a card, and a weekly batch of 10 small caps (public float $300M–$2B) that just filed, the scout compares the new report with the same one a year earlier: risk factors, legal proceedings and MD&amp;A, paragraph by paragraph (numbers ignored),
-        plus words like capacity, backlog, allocation, going concern, and customers named as a share of revenue. When something changed, the AI reads the changes and flags them. A red flag on a stock with an open card is pushed to your phone; a specific, material small-cap change goes to research (at most 3 a week).
+        For every stock on a card, and a weekly batch of 10 companies (public float $300M or more, no upper limit) that just filed, the scout compares the new report with the same one a year earlier: risk factors, legal proceedings and MD&amp;A, paragraph by paragraph (numbers ignored),
+        plus words like capacity, backlog, allocation, going concern, and customers named as a share of revenue. When something changed, the AI reads the changes and flags them. A red flag on a stock with an open card is pushed to your phone; a specific, material change in the weekly batch goes to research (at most 3 a week).
         The research behind it (&quot;Lazy Prices&quot;) has weakened in recent tests, so this is a red-flag tool, not a buy or sell signal.
       </p>
       {notable.length === 0 && <p className="small muted">{diffs.length ? "Nothing notable yet: the filings read so far changed little." : "Nothing read yet: the reader runs every half hour and works through card stocks first."}</p>}
       {notable.map((d) => (
         <div key={d.accession} id={`diff-${d.accession}`} className="small" style={{ borderTop: "1px solid var(--border)", padding: "8px 0" }}>
           <span className={`tag ${FLAG[d.flag]?.[1] ?? ""}`}>{FLAG[d.flag]?.[0] ?? d.flag}</span> {d.ticker ? <Ticker symbol={d.ticker} /> : null} <b>{d.company}</b> · <a href={d.url} target="_blank" rel="noreferrer">{d.form} filed {day(d.filed)}</a> vs <a href={d.priorUrl ?? "#"} target="_blank" rel="noreferrer">{d.form} filed {day(d.priorFiled)}</a>
-          <span className="muted"> · {d.source === "smallcap" ? "small-cap batch" : "card stock"} · risk-factor similarity {d.similarity ?? "?"} · {d.added} paragraphs added, {d.removed} removed · read {fmtEtAgo(d.createdAt)}</span>
+          <span className="muted"> · {d.source === "smallcap" ? "weekly batch" : "card stock"} · risk-factor similarity {d.similarity ?? "?"} · {d.added} paragraphs added, {d.removed} removed · read {fmtEtAgo(d.createdAt)}</span>
           <div><b>{d.read!.headline}</b></div>
           {d.read!.findings.length > 0 && <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>{d.read!.findings.map((f, i) => <li key={i}><span className={f.direction === "negative" ? "neg" : f.direction === "positive" ? "pos" : "muted"}>{f.type.replace("_", " ")}</span> · {f.why} <span className="muted history-note">“{f.quote}”</span></li>)}</ul>}
           <div>{cardsOn(d.ticker).length ? <>Scout cards on {d.ticker}: <CardChips cards={cardsOn(d.ticker)} max={8} symbol={d.ticker} /></> : <span className="muted">No scout cards on {d.ticker ?? "this company"} yet.</span>}</div>

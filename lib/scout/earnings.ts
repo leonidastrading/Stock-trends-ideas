@@ -32,10 +32,9 @@ import * as store from "./store";
 export const EARN = {
   minPrice: 5,
   minCap: 1e9,
-  maxCap: 200e9,
   /** Alpaca's free feed is IEX only (a few % of all trading): $0.3M a day on IEX stands in for ~$10M consolidated. */
   minIexDollarVolume: 300_000,
-  capGroups: [{ key: "small", label: "under $2B", lo: 0, hi: 2e9 }, { key: "mid", label: "$2-10B", lo: 2e9, hi: 10e9 }, { key: "large", label: "$10-200B", lo: 10e9, hi: 200e9 }],
+  capGroups: [{ key: "small", label: "under $2B", lo: 0, hi: 2e9 }, { key: "mid", label: "$2-10B", lo: 2e9, hi: 10e9 }, { key: "large", label: "$10B and up", lo: 10e9, hi: Infinity }],
   topRank: 80,
   /** Top third of run-ups. */
   runupRank: 66.7,
@@ -89,7 +88,7 @@ export function classify(n: Numbers): { setup: Setup | null; reason: string | nu
   if (n.consensus_source !== "snapshot") return { setup: null, reason: "no consensus snapshot from before the report (benchmark only)" };
   if (n.sector && DEFENSIVE.test(n.sector)) return { setup: null, reason: `defensive sector (${n.sector})` };
   const miss = n.eps_actual < n.eps_consensus;
-  if (miss && n.reaction_pct > EARN.gapPct && n.market_cap_b < 10) return { setup: "B", reason: null };
+  if (miss && n.reaction_pct > EARN.gapPct) return { setup: "B", reason: null };
   if (n.year_ago_eps !== null && n.eps_actual < n.year_ago_eps && n.reaction_pct < -EARN.gapPct && n.market_cap_b >= 10) return { setup: "C", reason: null };
   if (n.surprise_pct_rank === null) return { setup: null, reason: `not enough surprise history in the ${n.cap_group} group yet (${n.rank_basis} reports)` };
   if (n.surprise_pct_rank < EARN.topRank) return { setup: null, reason: `surprise rank ${n.surprise_pct_rank} (needs ${EARN.topRank}+)` };
@@ -316,7 +315,7 @@ export async function backfillHistory(data: MarketData, now: Date, deadline: num
   while (d >= state.floor && deadline - Date.now() > 20_000 && done < 8) {
     const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
     if (dow !== 0 && dow !== 6) {
-      const rows = (await calendarDay(d, fetchImpl).catch(() => [] as EarningsReport[])).filter((r) => r.epsActual !== null && r.epsEstimate !== null && r.marketCap !== null && r.marketCap >= EARN.minCap && r.marketCap < EARN.maxCap);
+      const rows = (await calendarDay(d, fetchImpl).catch(() => [] as EarningsReport[])).filter((r) => r.epsActual !== null && r.epsEstimate !== null && r.marketCap !== null && r.marketCap >= EARN.minCap);
       if (rows.length) {
         const bars = await data.getDailyBars(["SPY", ...rows.map((r) => r.symbol)], addDays(d, -25), addDays(d, 1)).catch(() => [] as DailyBar[]);
         const by = new Map<string, DailyBar[]>();
@@ -415,7 +414,7 @@ export async function scanEarnings(data: MarketData, now: Date, fetchImpl?: type
   const done = new Set((await q(`SELECT symbol || '|' || report_date AS k FROM earnings_scans WHERE report_date >= $1`, [prev])).map((r) => String(r.k)));
   // The universe uses the market cap as of the report (the snapshot), else the calendar's.
   const capOf = (r: EarningsReport) => snaps.get(`${r.symbol}|${r.reportDate}`)?.marketCap ?? r.marketCap;
-  const fresh = reports.filter((r) => { const c = capOf(r); return !done.has(`${r.symbol}|${r.reportDate}`) && c !== null && c >= EARN.minCap && c < EARN.maxCap && r.epsActual !== null; });
+  const fresh = reports.filter((r) => { const c = capOf(r); return !done.has(`${r.symbol}|${r.reportDate}`) && c !== null && c >= EARN.minCap && r.epsActual !== null; });
   if (!fresh.length) return out;
   const revenue = await finnhubRevenue(prev, today, env, fetchImpl ?? fetch).catch((err) => { console.warn(`earnings: Finnhub revenue calendar failed: ${err instanceof Error ? err.message : String(err)}`); return null; });
   const bars = await data.getDailyBars(["SPY", ...fresh.map((r) => r.symbol)], addDays(today, -45), today);

@@ -53,7 +53,7 @@ export default async function EarningsPage() {
   const snapsNow = data?.getSnapshots && open.length ? await data.getSnapshots([...new Set(open.map((t) => scanBy.get(t.scanId)!.symbol))]).catch(() => ({})) : {};
   const week = data ? await (async () => {
     const sessions = (await data.getCalendar(today, addDays(today, 10)).catch(() => [])).map((s) => s.date).slice(0, 5);
-    return Promise.all(sessions.map(async (d) => ({ d, n: (await calendarDay(d).catch(() => [])).filter((r) => r.marketCap !== null && r.marketCap >= EARN.minCap && r.marketCap < EARN.maxCap).length })));
+    return Promise.all(sessions.map(async (d) => ({ d, n: (await calendarDay(d).catch(() => [])).filter((r) => r.marketCap !== null && r.marketCap >= EARN.minCap).length })));
   })().catch(() => []) : [];
 
   return (
@@ -63,11 +63,11 @@ export default async function EarningsPage() {
       <details className="card section">
         <summary><b>How this works</b> <span className="small muted">big earnings beats that keep drifting up for ~60 trading days</span></summary>
         <div className="small secondary">
-          <p>Every night after the close the scout checks every US earnings report whose reaction day just ended (before-open reports: that day; after-close: the next day). Universe: US stocks, price ${EARN.minPrice}+, market cap $1B-$200B as of the report, enough trading; consumer staples, utilities, communication services and real estate are left out of setups.</p>
+          <p>Every night after the close the scout checks every US earnings report whose reaction day just ended (before-open reports: that day; after-close: the next day). Universe: US stocks, price ${EARN.minPrice}+, market cap $1B or more as of the report (no upper limit), enough trading; consumer staples, utilities, communication services and real estate are left out of setups.</p>
           <ul>
             <li><b>No look-ahead.</b> Consensus EPS and revenue, market cap and year-ago EPS are frozen before each report (the latest capture before the release, with its time). The surprise uses only that snapshot; a report without one stays in the benchmark but cannot be a setup. Surprise and run-up ranks use only the 12 months before the report.</li>
-            <li><b>A</b>: the top 20% by (actual EPS − consensus) ÷ the close before the news, against the last 12 months of reports in the same size group (under $2B, $2-10B, $10-200B), on reaction-day volume of {EARN.minVolumeRatio}× normal or more. <b>A+</b>: reported within {EARN.earlyDays} days of quarter end. <b>A++</b>: also in the top third of 10-day run-ups, ranked the same way.</li>
-            <li>Study only, never promoted: <b>A0</b> a big beat on quiet volume (to compare populations); <b>B</b> a $1-10B company that missed and gapped up more than {EARN.gapPct}%; <b>C</b> a $10B+ company below the year-ago quarter&apos;s actual EPS (same street basis; from the scout&apos;s own history, else Nasdaq&apos;s year-ago figure) that gapped down more than {EARN.gapPct}% (paper shorts); <b>D</b> a big beat (top 20% surprise) the market sold more than {EARN.gapPct}% against SPY on the reaction day: the reaction points down, so it is kept out of A and tracked as a paper short to see whether these keep falling.</li>
+            <li><b>A</b>: the top 20% by (actual EPS − consensus) ÷ the close before the news, against the last 12 months of reports in the same size group (under $2B, $2-10B, $10B and up), on reaction-day volume of {EARN.minVolumeRatio}× normal or more. <b>A+</b>: reported within {EARN.earlyDays} days of quarter end. <b>A++</b>: also in the top third of 10-day run-ups, ranked the same way.</li>
+            <li>Study only, never promoted: <b>A0</b> a big beat on quiet volume (to compare populations); <b>B</b> a company of any size that missed and gapped up more than {EARN.gapPct}%; <b>C</b> a $10B+ company below the year-ago quarter&apos;s actual EPS (same street basis; from the scout&apos;s own history, else Nasdaq&apos;s year-ago figure) that gapped down more than {EARN.gapPct}% (paper shorts); <b>D</b> a big beat (top 20% surprise) the market sold more than {EARN.gapPct}% against SPY on the reaction day: the reaction points down, so it is kept out of A and tracked as a paper short to see whether these keep falling.</li>
             <li><b>Every report in the universe is tracked</b> the same way: entry at the next open, exit at the close of the session before the next report (rechecked daily; a confirmed date moves it, earlier or later, and each move is logged), or 60 sessions. The benchmark for a setup is the average excess over SPY of the other reports in its size group and report week. Returns are also measured from the reaction-day close.</li>
             <li>For each A-setup the AI reads the SEC press release filed by the reaction day and the headlines published before the paper entry, and judges the beat (high: revenue beat, guidance up, margins up; low: tax, buybacks, one-offs, guidance cut). The numbers come from the feeds; the AI cannot change them. The scout also reads the guidance direction from the press release&apos;s wording, without the model, for the numeric baseline.</li>
           </ul>
@@ -80,7 +80,7 @@ export default async function EarningsPage() {
       {week.length > 0 && (
         <div className="card section small">
           <b>This week:</b> {week.map((w) => <span key={w.d} style={{ marginRight: 14 }}>{dayLabel(w.d)} <b>{w.n}</b></span>)}
-          <span className="muted"> reports from $1-200B companies; about 1 in 5 beats big enough for an A-setup, fewer after the sector, volume and timeliness filters.</span>
+          <span className="muted"> reports from companies worth $1B or more; about 1 in 5 beats big enough for an A-setup, fewer after the sector, volume and timeliness filters.</span>
         </div>
       )}
 

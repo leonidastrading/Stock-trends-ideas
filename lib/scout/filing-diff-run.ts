@@ -2,7 +2,7 @@
  * When the filing-change reader runs, and on what:
  * - Stocks on cards (open paper tracks and cards from the last 60 days): each is checked for a new 10-K / 10-Q,
  *   oldest-checked first, a few per run. A red flag on a stock with an open track is pushed to the phone.
- * - Each week, a batch of small caps (public float $300M–$2B) that filed a 10-K / 10-Q in the last 7 days:
+ * - Each week, a batch of companies (public float $300M or more, no upper limit) that filed a 10-K / 10-Q in the last 7 days:
  *   10 picked per week, 2 read per run. One whose change the AI calls specific and material goes to research
  *   (at most 3 a week; those cards score as "Scout · filing changes").
  * Nothing is stored for a filing the day's AI budget turned away, so it is read on a later run.
@@ -14,7 +14,7 @@ import { diffLatest, diffLine, type FilingDiff } from "./filing-diff";
 import type { ResearchDeps } from "./research";
 import * as store from "./store";
 
-export const FILING_DIFF = { cardChecksPerRun: 8, diffsPerRun: 3, smallcapPerWeek: 10, smallcapPerRun: 2, researchPerWeek: 3, floatMin: 300e6, floatMax: 2e9, budgetMs: 200_000 };
+export const FILING_DIFF = { cardChecksPerRun: 8, diffsPerRun: 3, smallcapPerWeek: 10, smallcapPerRun: 2, researchPerWeek: 3, floatMin: 300e6, budgetMs: 200_000 };
 
 /** Pure: ISO-like week key of an ET date ("2026-W47"). */
 export function weekKey(etDate: string): string {
@@ -68,7 +68,7 @@ async function smallcapFloats(ua: string, now: Date, fetchImpl?: typeof fetch): 
   const frames = [];
   for (const f of quarterFrames(now)) frames.push(await getJson<{ data?: Array<{ cik: number; val: number; end: string }> }>(`https://data.sec.gov/api/xbrl/frames/dei/EntityPublicFloat/USD/${f}.json`, { headers: { "user-agent": ua }, minIntervalMs: 150, cacheMs: 0, timeoutMs: 60_000, fetchImpl, retries: 1 }).catch(() => ({ data: [] })));
   const all = floatsFrom(frames);
-  const small = Object.fromEntries([...all].filter(([, v]) => v >= FILING_DIFF.floatMin && v <= FILING_DIFF.floatMax));
+  const small = Object.fromEntries([...all].filter(([, v]) => v >= FILING_DIFF.floatMin));
   await store.cachePut("filingdiff:floats", small);
   return new Map(Object.entries(small));
 }
