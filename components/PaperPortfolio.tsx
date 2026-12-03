@@ -20,6 +20,40 @@ const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
 const tone = (x: number | null) => (x === null ? undefined : { color: x >= 0 ? "var(--pos)" : "var(--neg)" });
 const reason = (r: string | null) => (r ? r.replace(/_/g, " ") : "");
 
+interface Column { key: string; label: string; num?: boolean; sort: (t: TradeRow) => string | number | null; cell: (t: TradeRow) => React.ReactNode; tone?: (t: TradeRow) => number | null; title?: (t: TradeRow) => string | undefined }
+
+const status = (t: TradeRow) => (t.closed ? `Closed${t.exitReason ? `: ${reason(t.exitReason)}` : ""}` : "Open");
+const COLUMNS: Column[] = [
+  { key: "card", label: "Card", sort: (t) => t.cardId, cell: (t) => <a href={`/cards/${t.cardId}`} title={t.title}>#{t.cardId}</a> },
+  { key: "symbol", label: "Symbol", sort: (t) => t.symbol, cell: (t) => <a href={`/chart?symbol=${t.symbol}`}>{t.symbol}</a> },
+  { key: "side", label: "Side", sort: (t) => t.direction, cell: (t) => (t.direction === "long" ? "Long" : "Short") },
+  { key: "status", label: "Status", sort: (t) => status(t), cell: (t) => <>{status(t)}{t.note ? <span className="muted" title={t.note}> *</span> : null}</> },
+  { key: "ret", label: "Return", num: true, sort: (t) => t.ret, cell: (t) => pct(t.ret), tone: (t) => t.ret },
+  { key: "pnl", label: "P&L", num: true, sort: (t) => t.pnl, cell: (t) => money(t.pnl), tone: (t) => t.pnl },
+  { key: "vsspy", label: "vs SPY", num: true, sort: (t) => t.pnlVsSpy, cell: (t) => money(t.pnlVsSpy), tone: (t) => t.pnlVsSpy },
+  { key: "published", label: "Published", sort: (t) => t.cardAt, cell: (t) => t.cardAtEt },
+  { key: "desk", label: "Desk · channel", sort: (t) => `${t.desk} ${t.source}`, cell: (t) => <>{t.desk}{t.source ? <span className="muted"> · {t.source}</span> : null}</>, title: (t) => t.title },
+  { key: "entry", label: "Entry", sort: (t) => t.entryTimeEt ?? t.entryDate, cell: (t) => <>{t.entryTimeEt ?? `${t.entryDate} 09:30 ET`}{t.entryBasis?.startsWith("live") ? <span className="muted"> live</span> : null}</>, title: (t) => t.entryBasis },
+  { key: "entryprice", label: "Entry price", num: true, sort: (t) => t.entryPrice, cell: (t) => <>{price(t.entryPrice)}{t.entryPriceToday !== t.entryPrice ? <span className="muted" title="after splits"> ({price(t.entryPriceToday)})</span> : null}</> },
+  { key: "shares", label: "Shares", num: true, sort: (t) => t.shares, cell: (t) => <>{t.shares}{t.sharesToday !== t.shares ? <span className="muted" title="after splits"> ({t.sharesToday})</span> : null}</> },
+  { key: "size", label: "Size", num: true, sort: (t) => t.dollars, cell: (t) => money(t.dollars) },
+  { key: "exit", label: "Exit or due", sort: (t) => t.exitDate ?? t.dueDate, cell: (t) => (t.closed ? `${t.exitDate} 9:30 ET` : t.dueDate ? <span className="muted">due {t.dueDate}</span> : "") },
+  { key: "exitprice", label: "Exit price", num: true, sort: (t) => (t.closed ? t.exitPrice : null), cell: (t) => (t.closed ? price(t.exitPrice) : "") },
+];
+
+/** Pure: the rows in a column's order; empty values go last either way. */
+export function sortRows(rows: TradeRow[], s: { key: string; dir: "asc" | "desc" } | null): TradeRow[] {
+  const c = s && COLUMNS.find((x) => x.key === s.key);
+  if (!c || !s) return rows;
+  const sign = s.dir === "asc" ? 1 : -1;
+  return rows.slice().sort((a, b) => {
+    const x = c.sort(a), y = c.sort(b);
+    if (x === null || x === undefined) return y === null || y === undefined ? 0 : 1;
+    if (y === null || y === undefined) return -1;
+    return sign * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y)));
+  });
+}
+
 export default function PaperPortfolio({ trades, marks, start, today, groups }: { trades: TradeRow[]; marks: Marks; start: number; today: string; groups: GroupDef[] }) {
   const [f, setF] = useState<TradeFilters>(NO_FILTERS);
   const [open, setOpen] = useState(false);
@@ -39,6 +73,10 @@ export default function PaperPortfolio({ trades, marks, start, today, groups }: 
   const toggle = (g: GroupDef, v: string) => { const cur = f.sel[g.param] ?? []; update({ ...f, sel: { ...f.sel, [g.param]: cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v] } }); };
 
   const shown = useMemo(() => filterTrades(trades, f, groups, today), [trades, f, groups, today]);
+  // Clicking a column header sorts the table only (the curve does not depend on order); the filters' own order applies until then.
+  const [tableSort, setTableSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const sortBy = (c: Column) => setTableSort((cur) => (cur?.key === c.key ? { key: c.key, dir: cur.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: c.num ? "desc" : "asc" }));
+  const rows = useMemo(() => sortRows(shown, tableSort), [shown, tableSort]);
   const curve = useMemo(() => equityCurve(shown, marks, start), [shown, marks, start]);
   const filtered = isFiltered(f);
   const openN = shown.filter((t) => !t.closed).length;
@@ -82,13 +120,13 @@ export default function PaperPortfolio({ trades, marks, start, today, groups }: 
         <div className="toolbar">
           <span className="filter-links small">
             <span className="filter-title">Sort by</span>
-            {SORTS.map((s) => <button type="button" key={s.value} className={`chip${f.sort === s.value ? " active" : ""}`} onClick={() => update({ ...f, sort: s.value })}>{s.label}</button>)}
+            {SORTS.map((s) => <button type="button" key={s.value} className={`chip${f.sort === s.value ? " active" : ""}`} onClick={() => { setTableSort(null); update({ ...f, sort: s.value }); }}>{s.label}</button>)}
           </span>
         </div>
         <div className="toolbar">
           <span className="filter-links small">
             <span className="filter-title">Order</span>
-            {([[false, sort.fwd], [true, sort.rev]] as const).map(([v, l]) => <button type="button" key={String(v)} className={`chip${f.rev === v ? " active" : ""}`} onClick={() => update({ ...f, rev: v })}>{l}</button>)}
+            {([[false, sort.fwd], [true, sort.rev]] as const).map(([v, l]) => <button type="button" key={String(v)} className={`chip${f.rev === v ? " active" : ""}`} onClick={() => { setTableSort(null); update({ ...f, rev: v }); }}>{l}</button>)}
           </span>
         </div>
         {groups.filter((g) => !g.scores).map(chips)}
@@ -119,31 +157,21 @@ export default function PaperPortfolio({ trades, marks, start, today, groups }: 
         <table className="small">
           <thead>
             <tr>
-              <th>Card</th><th>Published</th><th>Desk · channel</th><th>Symbol</th><th>Side</th><th>Entry</th><th className="num">Entry price</th><th className="num">Shares</th><th className="num">Size</th>
-              <th>Exit or due</th><th className="num">Exit price</th><th>Status</th><th className="num">Return</th><th className="num">P&amp;L</th><th className="num">vs SPY</th>
+              {COLUMNS.map((c) => {
+                const on = tableSort?.key === c.key;
+                return (
+                  <th key={c.key} className={c.num ? "num" : undefined} aria-sort={on ? (tableSort!.dir === "asc" ? "ascending" : "descending") : "none"}>
+                    <button type="button" className="th-sort" onClick={() => sortBy(c)} title={`Sort by ${c.label.toLowerCase()}`}>
+                      {c.label}<span className={on ? "" : "muted"}>{on ? (tableSort!.dir === "asc" ? " ▲" : " ▼") : " ↕"}</span>
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {shown.map((t) => (
-              <tr key={t.cardId}>
-                <td><a href={`/cards/${t.cardId}`} title={t.title}>#{t.cardId}</a></td>
-                <td>{t.cardAtEt}</td>
-                <td title={t.title}>{t.desk}{t.source ? <span className="muted"> · {t.source}</span> : null}</td>
-                <td><a href={`/chart?symbol=${t.symbol}`}>{t.symbol}</a></td>
-                <td>{t.direction === "long" ? "Long" : "Short"}</td>
-                <td title={t.entryBasis}>{t.entryTimeEt ?? `${t.entryDate} 09:30 ET`}{t.entryBasis?.startsWith("live") ? <span className="muted"> live</span> : null}</td>
-                <td className="num">{price(t.entryPrice)}{t.entryPriceToday !== t.entryPrice ? <span className="muted" title="after splits"> ({price(t.entryPriceToday)})</span> : null}</td>
-                <td className="num">{t.shares}{t.sharesToday !== t.shares ? <span className="muted" title="after splits"> ({t.sharesToday})</span> : null}</td>
-                <td className="num">{money(t.dollars)}</td>
-                <td>{t.closed ? `${t.exitDate} 9:30 ET` : t.dueDate ? <span className="muted">due {t.dueDate}</span> : ""}</td>
-                <td className="num">{t.closed ? price(t.exitPrice) : ""}</td>
-                <td>{t.closed ? `Closed${t.exitReason ? `: ${reason(t.exitReason)}` : ""}` : "Open"}{t.note ? <span className="muted" title={t.note}> *</span> : null}</td>
-                <td className="num" style={tone(t.ret)}>{pct(t.ret)}</td>
-                <td className="num" style={tone(t.pnl)}>{money(t.pnl)}</td>
-                <td className="num" style={tone(t.pnlVsSpy)}>{money(t.pnlVsSpy)}</td>
-              </tr>
-            ))}
-            {!shown.length ? <tr><td colSpan={15} className="muted">No trades match these filters.</td></tr> : null}
+            {rows.map((t) => <tr key={t.cardId}>{COLUMNS.map((c) => <td key={c.key} className={c.num ? "num" : undefined} style={c.tone ? tone(c.tone(t)) : undefined} title={c.title?.(t)}>{c.cell(t)}</td>)}</tr>)}
+            {!rows.length ? <tr><td colSpan={COLUMNS.length} className="muted">No trades match these filters.</td></tr> : null}
           </tbody>
         </table>
       </div>
