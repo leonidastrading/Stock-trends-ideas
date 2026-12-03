@@ -36,7 +36,8 @@ import { thesisFor } from "@/lib/scout/thesis";
 
 // One read per page render, shared by every card on it.
 const recentBriefs = cache(() => store.cardBriefsSince(60).catch(() => [] as store.CardBrief[]));
-const favoriteIds = cache(() => store.favorites().then((f) => new Set(f.map((x) => x.cardId))).catch(() => new Set<number>()));
+// The stars of whoever is signed in (each login has its own Favorites).
+const favoriteIds = cache(() => import("@/lib/who").then(({ currentWho }) => currentWho()).then((who) => store.favorites(who)).then((f) => new Set(f.map((x) => x.cardId))).catch(() => new Set<number>()));
 /** Open calls and the industries on file, once per page, for the "opposite call on a peer" note. */
 const openCallsNow = cache(() => store.allTracks().then(async (t) => (await import("@/lib/scout/conflicts")).openCalls(t)).catch(() => []));
 const industriesNow = cache(() => import("@/lib/scout/peers").then(({ industries }) => industries()).catch(() => ({})));

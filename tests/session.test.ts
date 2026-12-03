@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basicHeader, checkBasicAuth, checkSession, makeSession } from "@/lib/auth";
+import { authUser, basicHeader, checkBasicAuth, checkSession, makeSession, sessionUser, viewerMay } from "@/lib/auth";
 
 const env = { DASHBOARD_USER: "vadim", DASHBOARD_PASSWORD: "s3cret" };
 
@@ -20,5 +20,51 @@ describe("remembered sign-in cookie", () => {
   it("hands the app the same login header a browser would send", () => {
     expect(checkBasicAuth(basicHeader(env), env)).toBe(true);
     expect(basicHeader({})).toBeNull();
+  });
+});
+
+describe("the second login", () => {
+  const two = { ...env, DASHBOARD_USER2: "guest", DASHBOARD_PASSWORD2: "0ther" };
+  const header = (u: string, p: string) => `Basic ${btoa(`${u}:${p}`)}`;
+
+  it("signs in with its own name and password, and only when both are set", () => {
+    expect(authUser(header("vadim", "s3cret"), two)).toBe(1);
+    expect(authUser(header("guest", "0ther"), two)).toBe(2);
+    expect(authUser(header("guest", "s3cret"), two)).toBeNull();
+    expect(authUser(header("vadim", "0ther"), two)).toBeNull();
+    expect(authUser(header("guest", "0ther"), env)).toBeNull();
+    expect(authUser(header("guest", ""), { ...env, DASHBOARD_USER2: "guest" })).toBeNull();
+    expect(checkBasicAuth(header("guest", "0ther"), two)).toBe(true);
+    expect(authUser(basicHeader(two, 2), two)).toBe(2);
+    expect(basicHeader(env, 2)).toBeNull();
+  });
+
+  it("gets its own remembered sign-in, which is not the owner's", async () => {
+    const now = Date.parse("2026-12-03T17:00:00Z");
+    const mine = (await makeSession(two, now))!, theirs = (await makeSession(two, now, 2))!;
+    expect(await sessionUser(mine, two, now)).toBe(1);
+    expect(await sessionUser(theirs, two, now)).toBe(2);
+    expect(theirs.endsWith(".2")).toBe(true);
+    // The second login's cookie cannot be turned into the owner's, and the other way round.
+    expect(await sessionUser(theirs.slice(0, -2), two, now)).toBeNull();
+    expect(await sessionUser(`${mine}.2`, two, now)).toBeNull();
+    expect(await sessionUser(`${mine}.3`, two, now)).toBeNull();
+    // Changing or removing the second login signs it out; the owner's cookie is untouched.
+    expect(await sessionUser(theirs, { ...two, DASHBOARD_PASSWORD2: "new" }, now)).toBeNull();
+    expect(await sessionUser(theirs, env, now)).toBeNull();
+    expect(await sessionUser(mine, { ...two, DASHBOARD_PASSWORD2: "new" }, now)).toBe(1);
+    expect(await makeSession(env, now, 2)).toBeNull();
+  });
+
+  it("can read every page and star cards, and change nothing else", () => {
+    expect(viewerMay("/ideas", "GET")).toBe(true);
+    expect(viewerMay("/api/cards/12", "GET")).toBe(true);
+    expect(viewerMay("/api/favorites", "POST")).toBe(true);
+    expect(viewerMay("/api/research", "POST")).toBe(false);
+    expect(viewerMay("/api/settings", "POST")).toBe(false);
+    expect(viewerMay("/api/settings", "PUT")).toBe(false);
+    expect(viewerMay("/ideas", "POST")).toBe(false);
+    expect(viewerMay("/api/favorites", "DELETE")).toBe(false);
+    expect(viewerMay("/api/schwab/login", "GET")).toBe(false);
   });
 });

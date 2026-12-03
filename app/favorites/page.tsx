@@ -7,14 +7,16 @@ import { opposingCalls } from "@/lib/scout/calendar";
 import * as store from "@/lib/scout/store";
 import { swingConfigured } from "@/lib/scout/swing";
 import { fmtEtAgo } from "@/lib/time";
+import { currentWho } from "@/lib/who";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** The cards you starred, most recently starred first. */
+/** The cards the signed-in login starred, most recently starred first (each login has its own list). */
 export default async function FavoritesPage() {
   if (!hasDatabase()) return <SetupNotice />;
-  const favs = await store.favorites();
+  const who = await currentWho();
+  const favs = await store.favorites(who);
   const ids = new Set(favs.map((f) => f.cardId));
   const [all, tracks, fb, reviews, recent] = await Promise.all([store.allCards(), store.allTracks(), store.latestFeedback(), store.allReviews(), store.cardsSince(120)]);
   const byId = new Map(all.filter((c) => ids.has(c.id)).map((c) => [c.id, c]));
@@ -25,7 +27,7 @@ export default async function FavoritesPage() {
   return (
     <>
       <h1>★ Favorites</h1>
-      <p className="small secondary">Cards you starred, most recently starred first. Tap ☆ on any card to add it here, ★ to take it off. Starring changes nothing about the card or its scoring.</p>
+      <p className="small secondary">Cards you starred, most recently starred first. Tap ☆ on any card to add it here, ★ to take it off. Starring changes nothing about the card or its scoring.{who === 2 ? " This is the second login's own list; the owner's list is separate." : ""}</p>
       {shown.length > 0 && <div className="toolbar"><CollapseAll /><span className="small muted">{shown.length} card{shown.length === 1 ? "" : "s"}</span></div>}
       {shown.map((f) => {
         const c = byId.get(f.cardId)!;

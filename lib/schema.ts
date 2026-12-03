@@ -342,6 +342,9 @@ CREATE TABLE IF NOT EXISTS favorites (
   card_id integer PRIMARY KEY,
   added_at timestamptz NOT NULL DEFAULT now()
 );
+-- Each login keeps its own list: owner 1 is the dashboard login, 2 the second login (lib/auth.ts). Rows from before are the owner's.
+ALTER TABLE favorites ADD COLUMN IF NOT EXISTS owner smallint NOT NULL DEFAULT 1;
+DO $fn$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'favorites_owner_card') THEN ALTER TABLE favorites DROP CONSTRAINT IF EXISTS favorites_pkey; ALTER TABLE favorites ADD CONSTRAINT favorites_owner_card PRIMARY KEY (owner, card_id); END IF; EXCEPTION WHEN others THEN NULL; END $fn$;
 -- One-sentence thesis per card (display only; never part of the card or its scoring).
 CREATE TABLE IF NOT EXISTS card_theses (
   card_id integer PRIMARY KEY,

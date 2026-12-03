@@ -357,13 +357,14 @@ export async function cardSourceCounts(days = 30): Promise<Array<{ kind: string;
   return rows.map((r) => ({ kind: String(r.kind), label: String(r.label), all: Number(r.n), recent: Number(r.recent), promoted: Number(r.promoted) }));
 }
 
-export async function favorites(): Promise<Array<{ cardId: number; addedAt: string }>> {
-  return (await q(`SELECT card_id, added_at FROM favorites ORDER BY added_at DESC`)).map((r) => ({ cardId: Number(r.card_id), addedAt: iso(r.added_at)! }));
+/** One login's starred cards (owner 1 is the dashboard login, 2 the second login), most recently starred first. */
+export async function favorites(owner: 1 | 2 = 1): Promise<Array<{ cardId: number; addedAt: string }>> {
+  return (await q(`SELECT card_id, added_at FROM favorites WHERE owner = $1 ORDER BY added_at DESC`, [owner])).map((r) => ({ cardId: Number(r.card_id), addedAt: iso(r.added_at)! }));
 }
 
-export async function setFavorite(cardId: number, on: boolean): Promise<void> {
-  if (on) await q(`INSERT INTO favorites (card_id) VALUES ($1) ON CONFLICT (card_id) DO NOTHING`, [cardId]);
-  else await q(`DELETE FROM favorites WHERE card_id = $1`, [cardId]);
+export async function setFavorite(cardId: number, on: boolean, owner: 1 | 2 = 1): Promise<void> {
+  if (on) await q(`INSERT INTO favorites (owner, card_id) VALUES ($1, $2) ON CONFLICT (owner, card_id) DO NOTHING`, [owner, cardId]);
+  else await q(`DELETE FROM favorites WHERE owner = $1 AND card_id = $2`, [owner, cardId]);
 }
 
 export interface CardBrief { id: number; createdAt: string; status: string; direction: "long" | "short"; primaryTicker: string; tickers: string[] }
