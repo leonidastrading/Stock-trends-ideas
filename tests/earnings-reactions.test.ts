@@ -56,9 +56,11 @@ describe("earnings reaction desk", () => {
     // With no minute bars, a later daily close is used.
     expect(reactionOf("DELL", daily, [], "2026-11-23")).toMatchObject({ baseClose: 120, price: 125, pct: 4.2 });
   });
-  it("researches moves of 5% or more either way, largest first, up to the slots left", () => {
+  it("researches every move of 5% or more either way, largest first, with no limit per pass", () => {
     const rows = [{ s: "A", pct: 4.9 }, { s: "B", pct: -6 }, { s: "C", pct: 12 }, { s: "D", pct: -5 }, { s: "E", pct: 7 }];
-    expect(pickReactions(rows, 5).map((r) => r.s)).toEqual(["C", "E", "B", "D"]);
+    expect(pickReactions(rows).map((r) => r.s)).toEqual(["C", "E", "B", "D"]);
+    expect(pickReactions(Array.from({ length: 40 }, (_, i) => ({ s: String(i), pct: 6 + i }))).length).toBe(40);
+    expect("perPass" in REACT).toBe(false);
     expect(pickReactions(rows, 2).map((r) => r.s)).toEqual(["C", "E"]);
     expect(pickReactions(rows, 0)).toEqual([]);
   });

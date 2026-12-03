@@ -11,7 +11,8 @@
  * - evening, 5:30 PM to 7:50 PM: reports of today (after the close, and earlier ones not yet researched);
  * - morning, 8:30 AM to 10:30 AM: before-the-open reports of today and the previous evening's reports not yet
  *   researched, measured until 9:25 so cards are written before the open.
- * A report is researched once. Up to REACT.perPass per pass, largest moves first.
+ * A report is researched once. Every move of REACT.minMovePct or more is researched, largest first; there is no limit
+ * per pass (a limit of 5 was removed on its first morning, 3 Dec 2026, at Vadim's instruction).
  *
  * Not part of the frozen version (a desk, like Dots): it feeds research, whose prompt and rules are unchanged. The one
  * rule that differs for its cards is lateness (card.ts, GateOptions.reactionPct), added 3 Dec 2026 at Vadim's
@@ -28,8 +29,6 @@ export const REACT = {
   minCap: 2e9,
   /** The stock must have moved at least this much (either way) since the close before the report. */
   minMovePct: 5,
-  /** Researched per pass, largest moves first. */
-  perPass: 5,
   evening: { from: 17 * 60 + 30, to: 19 * 60 + 50 },
   morning: { from: 8 * 60 + 30, measureUntil: 9 * 60 + 25, to: 10 * 60 + 30 },
   /** A small move is measured again within the same pass after this many minutes. */
@@ -100,7 +99,7 @@ export function reactionOf(symbol: string, daily: DailyBar[], minute: MinuteBar[
 }
 
 /** Pure: the reports to research, largest moves first, from those that moved enough. */
-export function pickReactions<T extends { pct: number }>(rows: T[], slots: number): T[] {
+export function pickReactions<T extends { pct: number }>(rows: T[], slots = Infinity): T[] {
   return rows.filter((r) => Math.abs(r.pct) >= REACT.minMovePct).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, Math.max(0, slots));
 }
 
@@ -239,10 +238,10 @@ export async function runEarningsReactions(deps: import("./research").ResearchDe
     have = await load();
   }
 
-  // 2. Research the largest moves of this pass, up to the pass's limit.
+  // 2. Research every move of this pass that is large enough, largest first.
   const mine = [...have.values()].filter((r) => r.pass === pass && r.passDate === today);
   const used = mine.filter((r) => !OPEN.includes(r.outcome)).length;
-  const picked = pickReactions(mine.filter((r) => r.outcome === "moved" && r.reactionPct !== null).map((r) => ({ ...r, pct: r.reactionPct! })), REACT.perPass - used);
+  const picked = pickReactions(mine.filter((r) => r.outcome === "moved" && r.reactionPct !== null).map((r) => ({ ...r, pct: r.reactionPct! })), Infinity);
   const out: string[] = [];
   if (picked.length) {
     const { researchCandidate } = await import("./research");
@@ -282,5 +281,5 @@ export async function runEarningsReactions(deps: import("./research").ResearchDe
   }
   const moved = mine.filter((r) => r.outcome === "moved").length - out.length;
   if (!measured && !out.length) return `earnings reactions: nothing to do (${pass} pass, ${reports.length} reports, ${used} researched, ${Math.max(0, moved)} moved and waiting)`;
-  return `earnings reactions: ${pass} pass, ${reports.length} reports, measured ${measured}; researched ${out.join(", ") || "none this call"}; ${Math.max(0, moved)} moved and not researched (limit ${REACT.perPass} per pass)`;
+  return `earnings reactions: ${pass} pass, ${reports.length} reports, measured ${measured}; researched ${out.join(", ") || "none this call"}; ${Math.max(0, moved)} moved and waiting for research`;
 }

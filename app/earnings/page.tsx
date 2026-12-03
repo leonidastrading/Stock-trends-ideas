@@ -85,7 +85,7 @@ export default async function EarningsPage() {
       )}
 
       <h2 id="reactions">Earnings reactions (last 14 days)</h2>
-      <p className="small muted">Every report from a company worth ${REACT.minCap / 1e9} billion or more, read with the stock&apos;s reaction the same evening (from 5:30 PM ET) or the next morning (from 8:30 AM ET). A move of {REACT.minMovePct}% or more since the close before the report is researched into a card before the next open, up to {REACT.perPass} a pass, largest first; the direction is left to research. These cards are scored as Scout · earnings reactions. A card here is late only when the stock has already moved more than 10% in the trade&apos;s direction since the report.</p>
+      <p className="small muted">Every report from a company worth ${REACT.minCap / 1e9} billion or more, read with the stock&apos;s reaction the same evening (from 5:30 PM ET) or the next morning (from 8:30 AM ET). A move of {REACT.minMovePct}% or more since the close before the report is researched into a card before the next open, largest first, with no limit on how many; the direction is left to research. These cards are scored as Scout · earnings reactions. A card here is late only when the stock has already moved more than 10% in the trade&apos;s direction since the report.</p>
       {(() => {
         const shown = reactions.filter((r) => r.outcome !== "small move" && r.outcome !== "no price");
         const quiet = reactions.length - shown.length;
@@ -101,7 +101,7 @@ export default async function EarningsPage() {
                     <td className="small">{r.reportDate} {r.timing === "after_close" ? "after the close" : r.timing === "before_open" ? "before the open" : "time not stated"}</td>
                     <td className="small">{r.pass} of {r.passDate}</td>
                     <td className={`num small ${(r.reactionPct ?? 0) >= 0 ? "pos" : "neg"}`}>{pct(r.reactionPct)}{r.baseClose !== null && r.price !== null ? <span className="muted"> (${r.baseClose.toFixed(2)} to ${r.price.toFixed(2)})</span> : null}</td>
-                    <td className="small">{r.cardId ? <a href={`/cards/${r.cardId}`}>card #{r.cardId}</a> : null}{r.cardId ? " · " : ""}{r.outcome === "moved" ? `not researched (limit of ${REACT.perPass} a pass)` : r.outcome.replace(/^card: /, "")}{r.reason && !r.cardId ? <span className="muted"> · {r.reason}</span> : null}</td>
+                    <td className="small">{r.cardId ? <a href={`/cards/${r.cardId}`}>card #{r.cardId}</a> : null}{r.cardId ? " · " : ""}{r.outcome === "moved" ? "waiting for research" : r.outcome.replace(/^card: /, "")}{r.reason && !r.cardId ? <span className="muted"> · {r.reason}</span> : null}</td>
                   </tr>
                 ))}</tbody>
               </table></div>
