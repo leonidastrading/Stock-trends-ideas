@@ -18,7 +18,7 @@ import { CAUSES, type Cause, LOSS_TRIGGER_PCT } from "./loss-review";
 import type { StoredCard } from "./store";
 
 /** Raise when the instructions, the inputs or the block shown to research change (it is part of the version). */
-export const LESSONS_REVISION = 1;
+export const LESSONS_REVISION = 2;
 /** A new set is written when reviews have been added since the last one, and not more often than this. */
 export const LESSONS_EVERY_HOURS = 6;
 /** A winner, for the test of each lesson: best point this far up (%), and never LOSS_TRIGGER_PCT against. */
@@ -30,7 +30,9 @@ export const LESSONS_PROMPT = `You read the loss reviews of a paper-only researc
 
 Write the lessons the scout will read before it writes its next card.
 - A lesson is one sentence: a general rule that can be checked from what the scout has when it writes a card (its measurements, the stock's move before the card, the earnings date, positioning and short interest, borrow, the number of news stories, the card's own catalyst, time limit and confidence), and that would have avoided or reduced the losses it is drawn from. No hindsight: use only reviews marked knowable "yes" or "partly". A loss caused by later news or by a market fall is not a lesson, unless the card could have planned for it.
-- Say what to do, not only what to avoid: wait for a named event, treat the earnings report as the catalyst or keep the time limit short of it, lower the confidence, take the other side, name the risk.
+- The scout only writes cards. A card has a direction, a catalyst with a date, a time limit, an invalidation, a confidence and its risks; the paper trade then runs to the time limit at a fixed size with no stop. So a lesson never asks for a stop, a position size or an exit: put the point as something the card can do.
+- Say what to do, not only what to avoid: wait for a named event, name a nearer catalyst, treat the earnings report as the catalyst or keep the time limit short of it, lower the confidence, take the other side, name the risk, or do not make the call.
+- Keep each rule under about 45 words.
 - Merge reviews that teach the same thing into one lesson. In loser_ids give the card id of every review the lesson is drawn from, only ids from the list. A lesson needs ${LESSON_MIN_CARDS} or more losing cards: one case is not a pattern, so leave single cases out.
 - applies_when: a short phrase naming the cards it concerns (for example "a short on a heavily shorted stock", "a card with an earnings report inside its time limit").
 - cause: the review cause the lesson mostly comes from.
@@ -64,7 +66,7 @@ const replySchema = z.object({
 });
 
 export interface Lesson { rule: string; appliesWhen: string; cause: string; loserIds: number[]; winnerIds: number[] }
-export interface LessonSet { id: number; at: string; reviewsN: number; knowableN: number; winnersN: number; causes: Array<{ cause: string; n: number }>; lessons: Lesson[] }
+export interface LessonSet { id: number; at: string; revision: number; reviewsN: number; knowableN: number; winnersN: number; causes: Array<{ cause: string; n: number }>; lessons: Lesson[] }
 
 /** One reviewed loser as the lessons step reads it. */
 export interface LoserRow { cardId: number; worstPct: number; cause: string; knowable: string; missed: string; lesson: string; card: CardLine | null }
@@ -151,13 +153,13 @@ export function lessonsText(set: LessonSet | null, symbol: string | null, own: O
 }
 
 const toSet = (r: Record<string, unknown>): LessonSet => ({
-  id: Number(r.id), at: r.at instanceof Date ? r.at.toISOString() : String(r.at), reviewsN: Number(r.reviews_n), knowableN: Number(r.knowable_n), winnersN: Number(r.winners_n),
+  id: Number(r.id), at: r.at instanceof Date ? r.at.toISOString() : String(r.at), revision: Number(r.revision), reviewsN: Number(r.reviews_n), knowableN: Number(r.knowable_n), winnersN: Number(r.winners_n),
   causes: (r.causes as LessonSet["causes"]) ?? [], lessons: (r.lessons as Lesson[]) ?? [],
 });
 
 /** The latest lessons set, or null before the first. */
 export async function latestLessons(): Promise<LessonSet | null> {
-  const r = await q(`SELECT id, at, reviews_n, knowable_n, winners_n, causes, lessons FROM scout_lessons ORDER BY id DESC LIMIT 1`);
+  const r = await q(`SELECT id, at, revision, reviews_n, knowable_n, winners_n, causes, lessons FROM scout_lessons ORDER BY id DESC LIMIT 1`);
   return r[0] ? toSet(r[0]) : null;
 }
 
@@ -182,8 +184,10 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   const reviews = await q(`SELECT DISTINCT ON (card_id) card_id, worst_pct, cause, knowable, missed, lesson FROM loss_reviews ORDER BY card_id, prompt_version DESC`);
   if (!reviews.length) return "lessons: no loss reviews yet";
   const last = await latestLessons();
-  if (last && last.reviewsN === reviews.length) return `lessons: nothing new (set #${last.id} covers all ${reviews.length} reviews)`;
-  if (last && deps.now.getTime() - Date.parse(last.at) < LESSONS_EVERY_HOURS * 3_600_000) return `lessons: ${reviews.length - last.reviewsN} new reviews wait for the next set (set #${last.id} is under ${LESSONS_EVERY_HOURS} hours old)`;
+  // A set written under earlier instructions is replaced at once; otherwise a new one waits for new reviews.
+  const current = !!last && last.revision === LESSONS_REVISION;
+  if (last && current && last.reviewsN === reviews.length) return `lessons: nothing new (set #${last.id} covers all ${reviews.length} reviews)`;
+  if (last && current && deps.now.getTime() - Date.parse(last.at) < LESSONS_EVERY_HOURS * 3_600_000) return `lessons: ${reviews.length - last.reviewsN} new reviews wait for the next set (set #${last.id} is under ${LESSONS_EVERY_HOURS} hours old)`;
   if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return "lessons: the scout's daily AI cap is reached; the next set waits";
 
   const cards = new Map((await store.allCards()).map((c) => [c.id, c]));
@@ -208,5 +212,7 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   }
   const row = await q(`INSERT INTO scout_lessons (revision, reviews_n, knowable_n, winners_n, causes, lessons, input_text, reply_text, model, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
     [LESSONS_REVISION, losers.length, known.length, winners.length, JSON.stringify(causeTally(losers)), JSON.stringify(lessons), input, replyText, model, cost]);
+  // Each lesson on its own log line, so a set can be read back from the deployment's log.
+  lessons.forEach((l, i) => console.log(`lessons set #${row[0]?.id} lesson ${i + 1} [${l.cause}; ${l.loserIds.length} losing, ${l.winnerIds.length} winning] ${l.rule} APPLIES TO: ${l.appliesWhen}`.slice(0, 1800)));
   return `lessons: set #${row[0]?.id} written, ${lessons.length} lessons from ${known.length} knowable of ${losers.length} reviews, tested against ${winners.length} winners${cost === null ? "" : ` ($${cost.toFixed(2)})`}`;
 }

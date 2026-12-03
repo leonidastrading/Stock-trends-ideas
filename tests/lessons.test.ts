@@ -52,7 +52,7 @@ describe("lessons: the reply is checked by code", () => {
 });
 
 describe("lessons: the block research reads", () => {
-  const set: LessonSet = { id: 3, at: "2026-12-03T18:00:00Z", reviewsN: 171, knowableN: 96, winnersN: 140, causes: [{ cause: "market_or_sector", n: 41 }, { cause: "entered_late", n: 30 }],
+  const set: LessonSet = { id: 3, at: "2026-12-03T18:00:00Z", revision: 2, reviewsN: 171, knowableN: 96, winnersN: 140, causes: [{ cause: "market_or_sector", n: 41 }, { cause: "entered_late", n: 30 }],
     lessons: [{ rule: "Give a short on a heavily shorted stock a dated catalyst.", appliesWhen: "a short on a heavily shorted stock", cause: "crowded_unwind", loserIds: [1, 2, 5], winnerIds: [9] }] };
   const own = [{ cardId: 361, direction: "short", entryDate: "2026-11-24", worstPct: -79.2, worstDate: "2026-12-02", cause: "crowded_unwind", paragraph: "The stock doubled in a sector rally.", lesson: "none" }];
 

@@ -7,7 +7,7 @@
 export const CARD_PEEK = {
   rev: 11, ids: [] as number[],
   /** Also log the scout's latest lessons set (lib/scout/lessons.ts), one lesson a line. */
-  lessons: true,
+  lessons: false,
   /** Also log every earnings-drift row that was measured again on the report day (first numbers against corrected ones). */
   earningsFixes: false,
   /** Stocks to look up instead of card numbers: every card, research attempt and story-desk read on them in the last `days` days, a line each. */
