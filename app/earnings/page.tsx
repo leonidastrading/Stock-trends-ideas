@@ -4,6 +4,7 @@ import { marketDataFromEnv } from "@/lib/alpaca";
 import { hasDatabase } from "@/lib/db";
 import { allCards, allDocs, allTracks, EARN, EARN_VERSION, historyCount, isA, isShortStudy, isStudy, measuredLate, peerBench, scansSince, score, snapshotCount, weekOf, type CardRow, type DocRow, type Group, type ScanRow, type TrackRow } from "@/lib/scout/earnings";
 import { calendarDay } from "@/lib/sources/earnings-data";
+import { REACT, recentReactions, type ReactionRow } from "@/lib/scout/earnings-reactions";
 import { addDays, etLabelAgo, toEt, dayAgo } from "@/lib/time";
 import EarningsSend from "./EarningsSend";
 import TabNew from "@/components/TabNew";
@@ -25,8 +26,8 @@ export default async function EarningsPage() {
   if (!hasDatabase()) return <SetupNotice />;
   const data = marketDataFromEnv();
   const today = toEt(new Date()).date;
-  const [loaded, tracks, cards, docs, history, snaps, backfill] = await Promise.all([
-    scansSince(800, today), allTracks(), allCards(), allDocs(), historyCount().catch(() => 0), snapshotCount().catch(() => 0),
+  const [loaded, tracks, cards, docs, history, snaps, reactions, backfill] = await Promise.all([
+    scansSince(800, today), allTracks(), allCards(), allDocs(), historyCount().catch(() => 0), snapshotCount().catch(() => 0), recentReactions(14, today).catch(() => [] as ReactionRow[]),
     import("@/lib/scout/store").then((s) => s.cacheGet<{ next: string; floor: string }>("earnings:backfill")).catch(() => null),
   ]);
   // Rows an older scan measured a day late are measured again on the report day, here and now (a few seconds, once).
@@ -82,6 +83,33 @@ export default async function EarningsPage() {
           <span className="muted"> reports from $1-200B companies; about 1 in 5 beats big enough for an A-setup, fewer after the sector, volume and timeliness filters.</span>
         </div>
       )}
+
+      <h2 id="reactions">Earnings reactions (last 14 days)</h2>
+      <p className="small muted">Every report from a company worth ${REACT.minCap / 1e9} billion or more, read with the stock&apos;s reaction the same evening (from 5:30 PM ET) or the next morning (from 8:30 AM ET). A move of {REACT.minMovePct}% or more since the close before the report is researched into a card before the next open, up to {REACT.perPass} a pass, largest first; the direction is left to research. These cards are scored as Scout · earnings reactions. A card here is late only when the stock has already moved more than 10% in the trade&apos;s direction since the report.</p>
+      {(() => {
+        const shown = reactions.filter((r) => r.outcome !== "small move" && r.outcome !== "no price");
+        const quiet = reactions.length - shown.length;
+        if (!reactions.length) return <p className="small muted">Nothing measured yet. The first pass runs on the next trading evening or morning.</p>;
+        return (
+          <>
+            {shown.length > 0 && (
+              <div className="table-wrap"><table>
+                <thead><tr><th>Stock</th><th>Report</th><th>Read</th><th className="num">Move since the close before</th><th>Outcome</th></tr></thead>
+                <tbody>{shown.map((r) => (
+                  <tr key={`${r.symbol}|${r.reportDate}`}>
+                    <td><Ticker symbol={r.symbol} />{r.marketCap ? <span className="small muted"> ${(r.marketCap / 1e9).toFixed(r.marketCap >= 1e10 ? 0 : 1)}B</span> : null}</td>
+                    <td className="small">{r.reportDate} {r.timing === "after_close" ? "after the close" : r.timing === "before_open" ? "before the open" : "time not stated"}</td>
+                    <td className="small">{r.pass} of {r.passDate}</td>
+                    <td className={`num small ${(r.reactionPct ?? 0) >= 0 ? "pos" : "neg"}`}>{pct(r.reactionPct)}{r.baseClose !== null && r.price !== null ? <span className="muted"> (${r.baseClose.toFixed(2)} to ${r.price.toFixed(2)})</span> : null}</td>
+                    <td className="small">{r.cardId ? <a href={`/cards/${r.cardId}`}>card #{r.cardId}</a> : null}{r.cardId ? " · " : ""}{r.outcome === "moved" ? `not researched (limit of ${REACT.perPass} a pass)` : r.outcome.replace(/^card: /, "")}{r.reason && !r.cardId ? <span className="muted"> · {r.reason}</span> : null}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            )}
+            <p className="small muted">{quiet} other report{quiet === 1 ? "" : "s"} measured with a move under {REACT.minMovePct}% (or no price found).</p>
+          </>
+        );
+      })()}
 
       <h2>Setups (last 14 days)</h2>
       {aRecent.length === 0 && <p className="small muted">No A-setups in the last 14 days.</p>}

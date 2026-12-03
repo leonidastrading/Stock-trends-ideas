@@ -186,7 +186,18 @@ export class NoEvidenceError extends Error {}
 export interface GateOptions {
   /** Story trades: the thesis is about the whole company, so a missing revenue share means 100%, not "unknown". */
   wholeCompany?: boolean;
+  /**
+   * Earnings reaction desk only: the stock's move since the close before the report, in % (plain, not signed). With
+   * it, a card is late only when the price has already moved more than EARNINGS_LATE_MOVE_PCT in the trade's
+   * direction since the report. Coverage and the model's own "already obvious" do not count: every earnings report is
+   * heavily covered on its day, and a stock sold on good results is the opposite of late for a long (Dell, 24 Nov
+   * 2026). Added 3 Dec 2026 at Vadim's instruction, for that desk's cards alone.
+   */
+  reactionPct?: number | null;
 }
+
+/** Earnings reaction desk: late when the stock has already moved this far in the trade's direction since the report. */
+export const EARNINGS_LATE_MOVE_PCT = 10;
 
 /** The gate note on a short under $5 (such cards are kept in the log but hidden from the Ideas list). */
 export const PENNY_SHORT_NOTE = "no shorts under $5";
@@ -256,11 +267,20 @@ export function applyGates(input: Card, measured: MeasuredLateness, opts: GateOp
   const baseline = measured.newsBaseline30d ?? null;
   const heavy = lateness.news_stories_30d > SCOUT.lateNewsStories30d;
   const lateNews = heavy && (baseline === null || lateness.news_stories_30d >= SCOUT.lateNewsVsUsual * Math.max(baseline, 1));
-  if (heavy && !lateNews) notes.push(`${lateness.news_stories_30d} mainstream stories in 30 days, but that is normal for this stock (about ${baseline} a month): not counted as late`);
-  if (late30) notes.push(`stock up ${lateness.stock_move_30d_pct.toFixed(1)}% in 30 days (gate: ${SCOUT.lateStockMove30dPct}%)`);
-  if (lateNews) notes.push(`${lateness.news_stories_30d} mainstream stories in 30 days (gate: ${SCOUT.lateNewsStories30d}${baseline !== null ? `, and ${SCOUT.lateNewsVsUsual}x its usual ${baseline} a month` : ""})`);
-  if (input.lateness.already_obvious && !late30 && !lateNews) notes.push("model itself judged the idea already obvious");
-  lateness.already_obvious = late30 || lateNews || input.lateness.already_obvious;
+  const byReaction = opts.reactionPct !== undefined && opts.reactionPct !== null;
+  if (byReaction) {
+    // Earnings reaction desk: late only on the price since the report. The 30-day move, the news count and the
+    // model's own "already obvious" decide nothing for its cards.
+    const moved = (input.direction === "long" ? 1 : -1) * opts.reactionPct!;
+    notes.push(`earnings reaction: the stock has moved ${moved >= 0 ? "+" : ""}${moved.toFixed(1)}% in the trade's direction since the report (late above +${EARNINGS_LATE_MOVE_PCT}%); coverage is not counted for this desk`);
+    lateness.already_obvious = moved > EARNINGS_LATE_MOVE_PCT;
+  } else {
+    if (heavy && !lateNews) notes.push(`${lateness.news_stories_30d} mainstream stories in 30 days, but that is normal for this stock (about ${baseline} a month): not counted as late`);
+    if (late30) notes.push(`stock up ${lateness.stock_move_30d_pct.toFixed(1)}% in 30 days (gate: ${SCOUT.lateStockMove30dPct}%)`);
+    if (lateNews) notes.push(`${lateness.news_stories_30d} mainstream stories in 30 days (gate: ${SCOUT.lateNewsStories30d}${baseline !== null ? `, and ${SCOUT.lateNewsVsUsual}x its usual ${baseline} a month` : ""})`);
+    if (input.lateness.already_obvious && !late30 && !lateNews) notes.push("model itself judged the idea already obvious");
+    lateness.already_obvious = late30 || lateNews || input.lateness.already_obvious;
+  }
 
   let primary = input.tickers[0];
   if (opts.wholeCompany && primary.revenue_share_pct === null) {

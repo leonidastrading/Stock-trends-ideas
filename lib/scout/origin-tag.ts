@@ -57,6 +57,8 @@ export function originTag(origin: "scout" | "human", term: string | undefined, o
     case "scout_rumors": return { tag: "Rumors", note: "A rumor you sent to research" };
     case "scout_investigations": return { tag: "Investigation", note: "One of your investigations" };
     case "scout_themes": return { tag: "Themes", note: "Themes: what your sources agree on" };
+    case "scout_dots": return { tag: "Dots", note: "Dots: a second-order idea, researched by the scout" };
+    case "scout_earnings": return { tag: "Earnings", note: "An earnings report and the stock's reaction, read the same evening or the next morning" };
     case "scout_trend":
       if (t.startsWith("dots:")) return { tag: "Dots", note: "Dots: a second-order idea" };
       if (t.startsWith("court:")) return { tag: "Court", note: "A lawsuit on the Court tab" };

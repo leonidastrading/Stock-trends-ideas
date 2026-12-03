@@ -348,7 +348,7 @@ export async function snapshotConsensus(data: MarketData, now: Date, fetchImpl?:
   const revenue = await finnhubRevenue(sessions[0], sessions.at(-1)!, env, fetchImpl ?? fetch).catch(() => null);
   let n = 0;
   for (const d of sessions) {
-    const rows = (await calendarDay(d, fetchImpl, true).catch(() => [] as EarningsReport[])).filter((r) => r.epsEstimate !== null && r.marketCap !== null && r.marketCap >= EARN.minCap && r.marketCap < EARN.maxCap);
+    const rows = (await calendarDay(d, fetchImpl, true).catch(() => [] as EarningsReport[])).filter((r) => r.epsEstimate !== null && r.marketCap !== null && r.marketCap >= EARN.minCap);
     for (const r of rows) {
       if (now >= releaseCutoff(d, r.timing)) continue; // already public: no snapshot
       await q(`INSERT INTO earnings_consensus (symbol, report_date, timing, eps_estimate, revenue_estimate, market_cap, quarter_end, last_year_eps, captured_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)

@@ -329,6 +329,14 @@ CREATE TABLE IF NOT EXISTS dots_research (
   run_id bigint NOT NULL, idea_no int NOT NULL, ticker text NOT NULL, at timestamptz NOT NULL DEFAULT now(),
   outcome text NOT NULL, card_id bigint, reason text, PRIMARY KEY (run_id, idea_no)
 );
+-- The earnings reaction desk: each report it measured (the move since the close before the report) and what became of it.
+CREATE TABLE IF NOT EXISTS earnings_reactions (
+  symbol text NOT NULL, report_date date NOT NULL, timing text NOT NULL, pass text NOT NULL, pass_date date NOT NULL,
+  market_cap double precision, base_date date, base_close double precision, price double precision, price_at timestamptz,
+  reaction_pct double precision, measured_at timestamptz NOT NULL DEFAULT now(),
+  outcome text NOT NULL, card_id bigint, reason text, at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (symbol, report_date)
+);
 -- Cards you starred (your own list; starring changes nothing about the card or its scoring).
 CREATE TABLE IF NOT EXISTS favorites (
   card_id integer PRIMARY KEY,

@@ -53,6 +53,8 @@ export interface ResearchInput {
   results?: SourceResult[];
   /** The direction the desk proposes, when it proposes one: a short under $5 is skipped before any AI call. */
   proposedDirection?: "long" | "short";
+  /** Earnings reaction desk: the stock's move since the close before the report (%), for that desk's lateness rule. */
+  reactionPct?: number | null;
   /** Run from the catch-up queue (not queued again when the cap turns it away). */
   queued?: boolean;
   /** An imported idea's exact source (inbox file path and sha, uploaded document): stored with the card, never put in the prompt. */
@@ -263,7 +265,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   const measured = await measureLateness(deps.data, card.tickers[0].symbol, deps.now);
   let gated;
   try {
-    gated = applyGates(card, measured, { wholeCompany: !!input.context });
+    gated = applyGates(card, measured, { wholeCompany: !!input.context, reactionPct: input.reactionPct });
   } catch (err) {
     if (!(err instanceof NoEvidenceError)) throw err;
     // In plain words: what was missing, and for an idea typed in, what to try instead.
