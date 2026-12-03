@@ -7,7 +7,7 @@ import StockChart from "@/components/StockChart";
 import { tvSymbol } from "@/config/links";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { hasDatabase } from "@/lib/db";
-import { dotsRuns, type Crowd, type DotIdea, type DotsRun } from "@/lib/scout/dots";
+import { dotDetails, dotsResearch, dotsRuns, type Crowd, type DotIdea, type DotResearch, type DotsRun } from "@/lib/scout/dots";
 import * as store from "@/lib/scout/store";
 import { fmtEtAgo } from "@/lib/time";
 import CardChips from "@/components/CardChips";
@@ -32,16 +32,6 @@ function since(t: DotIdea, now: Record<string, number>): number | null {
   return from && to ? Math.round((t.direction === "long" ? 1 : -1) * (to / from - 1) * 1000) / 10 : null;
 }
 
-function details(t: DotIdea, run: DotsRun): string {
-  return [
-    `Second-order idea from the Dots desk (${run.etDate}): ${t.title}. ${t.one_line}`,
-    `Chain: ${t.chain.join(" → ")}.`,
-    `Why the market may not have it: ${t.why_not_obvious}`,
-    `Headlines: ${t.evidence.map((h) => `${h.at.slice(0, 10)} [${h.source}] ${h.headline}`).join(" | ")}`,
-    `Would confirm it: ${t.confirm_with}. Breaks it: ${t.breaks_it}.`,
-    `Research whether the link is real: what share of the company's sales the product is, whether its own data (orders, search interest, retailer stock-outs, management comments) shows the demand, and how much the stock has already moved. Do not promote on the story alone.`,
-  ].join("\n");
-}
 
 /** Dots: trade ideas from changes in what people and businesses are doing, followed to the companies nobody has connected yet. */
 const PAGE_SIZE = 20;
@@ -49,6 +39,14 @@ const PAGE_SIZE = 20;
 export default async function DotsPage({ searchParams }: { searchParams: Promise<{ run?: string; p?: string }> }) {
   if (!hasDatabase()) return <SetupNotice />;
   const runs = await dotsRuns(30).catch(() => [] as DotsRun[]);
+  // What the Dots desk's own research made of each idea (card, rejected with the reason, or waiting).
+  const researched = await dotsResearch(runs.map((r) => r.id)).catch(() => new Map<string, DotResearch>());
+  const outcomeOf = (runId: number, i: number) => {
+    const x = researched.get(`${runId}:${i}`);
+    if (!x) return null;
+    return x.cardId ? <span>Researched by the scout: <a href={`/cards/${x.cardId}`}>card #{x.cardId}</a> ({x.outcome.replace(/^card: /, "").replace("_", " ")})</span>
+      : <span className="muted">Researched by the scout: {x.outcome === "researching" ? "in progress" : x.outcome}{x.reason ? ` (${x.reason})` : ""}</span>;
+  };
   // The run shown in full: the one asked for (?run=ID), else the latest.
   const sp = await searchParams;
   const wanted = Number(sp.run);
@@ -68,7 +66,7 @@ export default async function DotsPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Dots</h1>
-      <p className="small secondary">Trade ideas nobody has connected yet. Each weekday morning the scout scans for what is changing: about 40 news searches across ten lenses (what people buy and fear, supply chains, rules and policy, weather, health, technology, security and outages, labour, geopolitics, culture), world and wire news, what Americans are searching for, what people are suddenly reading on Wikipedia, what they bet on at Polymarket, the Hacker News front page, and the scout&apos;s own rumors and stories. It picks the real changes, writes its own follow-up searches to dig into each, then follows each change to the listed companies it helps or hurts: fear of a cyber or nuclear attack → households buy backup generators → Generac. The opposite of Themes, which shows what the crowd already agrees on. Each stock is checked for how late it is: <span className="tag ok">early</span> means little move and little news so far. These are leads, not evidence: &quot;Research it&quot; checks one into a scored card.</p>
+      <p className="small secondary">Trade ideas nobody has connected yet. Each weekday at about 9:05 AM ET, just before the open, the scout scans for what is changing: about 40 news searches across ten lenses (what people buy and fear, supply chains, rules and policy, weather, health, technology, security and outages, labour, geopolitics, culture), world and wire news, what Americans are searching for, what people are suddenly reading on Wikipedia, what they bet on at Polymarket, the Hacker News front page, and the scout&apos;s own rumors and stories. It picks the real changes, writes its own follow-up searches to dig into each, then follows each change to the listed companies it helps or hurts: fear of a cyber or nuclear attack → households buy backup generators → Generac. The opposite of Themes, which shows what the crowd already agrees on. Each stock is checked for how late it is: <span className="tag ok">early</span> means little move and little news so far. These are leads, not evidence, so the scout then researches every idea itself, with the same checks as any other card: those that pass become cards before the open and are scored as <b>Scout · Dots desk</b>; the rest say why not. &quot;Research it&quot; (on ideas from before the desk started) sends one to research as yours.</p>
       <div className="toolbar">
         <DotsRefresh />
         {latest && <span className="small muted">Last read {fmtEtAgo(latest.createdAt)} from {latest.headlines} lines and headlines{latest.costUsd !== null ? ` · $${latest.costUsd.toFixed(2)}` : ""}</span>}
@@ -114,7 +112,7 @@ export default async function DotsPage({ searchParams }: { searchParams: Promise
             <div style={{ marginTop: 10 }}><StockChart symbol={main} tvSymbol={tvSymbol(main, info.get(main)?.exchange)} height={480} entry={{ date: latest.etDate, price: t.prices?.[main] ?? null, direction: t.direction, label: "idea published" }} /></div>
             <div className="small rumor-actions" style={{ marginTop: 8 }}>
               {cards.length ? <span>Scout cards on {t.tickers.join(", ")}: <CardChips cards={cards} max={50} /></span> : <span className="muted">No scout cards on {t.tickers.join(", ")} yet.</span>}
-              <ResearchButton from={{ label: "Dots", url: `/dots?run=${latest.id}#dot-${latest.id * 10 + i}` }} symbol={main} term={`dots: ${t.title}`.slice(0, 80)} observation={details(t, latest)} kind={null} />
+              {outcomeOf(latest.id, i) ?? <ResearchButton from={{ label: "Dots", url: `/dots?run=${latest.id}#dot-${latest.id * 10 + i}` }} symbol={main} term={`dots: ${t.title}`.slice(0, 80)} observation={dotDetails(t, latest.etDate)} kind={null} />}
             </div>
           </CardCollapse>
         );

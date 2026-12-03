@@ -288,13 +288,80 @@ export async function runDots(deps: { data: MarketData | null; callModel: CallMo
   return `${ideas.length} ideas from ${changes.length} changes (${scan.lines.length} lines scanned, ${headlines.length} follow-up headlines)`;
 }
 
-/** Upkeep: once a weekday, from 8 AM ET. */
-export async function dotsIfDue(deps: Parameters<typeof runDots>[0]): Promise<string> {
-  const et = toEt(deps.now);
+/**
+ * The Dots desk's morning: the scan starts at the first check from 9:05 AM ET, so its ideas are read from that
+ * morning's news, and each idea is then researched into a card before the 9:30 open when time allows (a card written
+ * before the open enters at the open; one that slips past it enters at the live price, by the entry rule).
+ */
+export const DOTS_DESK = { at: 9 * 60 + 5 };
+
+/** Pure: what research is told about a Dots idea (also what the page's "Research it" sends). */
+export function dotDetails(t: DotIdea, etDate: string): string {
+  return [
+    `Second-order idea from the Dots desk (${etDate}): ${t.title}. ${t.one_line}`,
+    `Chain: ${t.chain.join(" → ")}.`,
+    `Why the market may not have it: ${t.why_not_obvious}`,
+    `Headlines: ${t.evidence.map((h) => `${h.at.slice(0, 10)} [${h.source}] ${h.headline}`).join(" | ")}`,
+    `Would confirm it: ${t.confirm_with}. Breaks it: ${t.breaks_it}.`,
+    `Research whether the link is real: what share of the company's sales the product is, whether its own data (orders, search interest, retailer stock-outs, management comments) shows the demand, and how much the stock has already moved. Do not promote on the story alone.`,
+  ].join("\n");
+}
+
+/** Pure: is the scan due now? Weekdays, from the desk time, once a day. */
+export function dotsDue(et: { date: string; minutes: number }, lastRunDate: string | null): "weekend" | "later" | "done" | "due" {
   const day = new Date(`${et.date}T12:00:00Z`).getUTCDay();
   if (day === 0 || day === 6) return "weekend";
-  if (et.minutes < 8 * 60) return "later: before 8 AM ET";
-  const last = (await dotsRuns(1).catch(() => []))[0];
-  if (last && last.etDate === et.date) return "done today";
+  if (et.minutes < DOTS_DESK.at) return "later";
+  return lastRunDate === et.date ? "done" : "due";
+}
+
+/** Upkeep: once a weekday, from the desk time (the desk's own job normally gets there first). */
+export async function dotsIfDue(deps: Parameters<typeof runDots>[0]): Promise<string> {
+  const et = toEt(deps.now);
+  const due = dotsDue(et, (await dotsRuns(1).catch(() => []))[0]?.etDate ?? null);
+  if (due !== "due") return due === "later" ? "later: before 9:05 AM ET" : due === "done" ? "done today" : "weekend";
   return runDots(deps);
+}
+
+export interface DotResearch { runId: number; ideaNo: number; ticker: string; outcome: string; cardId: number | null; reason: string | null; at: string }
+
+/** What became of each idea the desk researched (card, rejected with the reason, or waiting in the queue). */
+export async function dotsResearch(runIds: number[]): Promise<Map<string, DotResearch>> {
+  if (!runIds.length) return new Map();
+  const rows = await q(`SELECT * FROM dots_research WHERE run_id = ANY($1::bigint[])`, [runIds]).catch(() => []);
+  return new Map(rows.map((r) => [`${r.run_id}:${r.idea_no}`, { runId: Number(r.run_id), ideaNo: Number(r.idea_no), ticker: String(r.ticker), outcome: String(r.outcome), cardId: r.card_id === null ? null : Number(r.card_id), reason: r.reason ?? null, at: new Date(r.at as string).toISOString() }]));
+}
+
+/**
+ * The Dots desk (its own job, every five minutes): on a weekday from 9:05 AM ET, run the scan if today's is not done,
+ * then research every idea of today's runs that has not been researched, one card each ("Scout · Dots desk" on the
+ * Scoreboard). The same research step, gates and repeat check as every other desk; what does not fit in this call's
+ * five minutes continues on the next.
+ */
+export async function runDotsDesk(deps: import("./research").ResearchDeps, deadline = Date.now() + 240_000): Promise<string> {
+  const et = toEt(deps.now);
+  const due = dotsDue(et, (await dotsRuns(1).catch(() => []))[0]?.etDate ?? null);
+  if (due === "weekend" || due === "later") return `dots desk: ${due === "later" ? "before 9:05 AM ET" : "weekend"}`;
+  let scan = "";
+  if (due === "due") scan = await runDots(deps).catch((e) => `failed: ${e instanceof Error ? e.message : String(e)}`);
+  const runs = (await dotsRuns(6)).filter((r) => r.etDate === et.date);
+  const done = await dotsResearch(runs.map((r) => r.id));
+  const todo = runs.flatMap((r) => r.ideas.map((t, i) => ({ r, t, i }))).filter((x) => !done.has(`${x.r.id}:${x.i}`) && x.t.tickers.length);
+  if (!todo.length) return `dots desk: ${scan ? `scan: ${scan}; ` : ""}every idea of today researched`;
+  const { researchCandidate } = await import("./research");
+  const out: string[] = [];
+  for (const { r, t, i } of todo) {
+    if (Date.now() > deadline - 60_000) break;
+    // Claimed first, so two calls never research the same idea.
+    const claim = await q(`INSERT INTO dots_research (run_id, idea_no, ticker, outcome) VALUES ($1, $2, $3, 'researching') ON CONFLICT (run_id, idea_no) DO NOTHING RETURNING run_id`, [r.id, i, t.tickers[0]]);
+    if (!claim.length) continue;
+    const res = await researchCandidate({ origin: "scout", term: `dots: ${t.title}`.slice(0, 80), kindHint: "second_order", tickersHint: t.tickers, observation: null, context: dotDetails(t, r.etDate), source: { label: "Dots", url: `/dots?run=${r.id}#dot-${r.id * 10 + i}` }, proposedDirection: t.direction }, { ...deps, now: new Date(), startBy: deadline - 60_000, finishBy: deadline })
+      .catch((e) => ({ outcome: "error" as const, reason: e instanceof Error ? e.message : String(e) }));
+    const cardId = res.outcome === "card" ? (res as { card: { id: number } }).card.id : null;
+    const outcome = res.outcome === "card" ? `card: ${(res as { card: { status: string } }).card.status}` : res.outcome === "capped" ? "queued" : res.outcome;
+    const reason = "reason" in res ? String(res.reason).slice(0, 300) : null;
+    await q(`UPDATE dots_research SET outcome = $3, card_id = $4, reason = $5, at = now() WHERE run_id = $1 AND idea_no = $2`, [r.id, i, outcome, cardId, reason]);
+    out.push(`${t.tickers[0]} ${cardId ? `card #${cardId}` : `${outcome}${reason ? ` (${reason.slice(0, 80)})` : ""}`}`);
+  }
+  return `dots desk: ${scan ? `scan: ${scan}; ` : ""}researched ${out.join(", ") || "none this call"}; ${Math.max(0, todo.length - out.length)} left`;
 }

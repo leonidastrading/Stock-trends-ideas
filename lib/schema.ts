@@ -324,6 +324,11 @@ CREATE TABLE IF NOT EXISTS dots_runs (
 ALTER TABLE dots_runs ADD COLUMN IF NOT EXISTS changes jsonb;
 ALTER TABLE dots_runs ADD COLUMN IF NOT EXISTS sources jsonb;
 CREATE OR REPLACE TRIGGER dots_runs_ro BEFORE UPDATE OR DELETE ON dots_runs FOR EACH ROW EXECUTE FUNCTION forbid_change();
+-- The Dots desk researching its own ideas: what became of each (card, rejected with the reason, queued).
+CREATE TABLE IF NOT EXISTS dots_research (
+  run_id bigint NOT NULL, idea_no int NOT NULL, ticker text NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+  outcome text NOT NULL, card_id bigint, reason text, PRIMARY KEY (run_id, idea_no)
+);
 -- Cards you starred (your own list; starring changes nothing about the card or its scoring).
 CREATE TABLE IF NOT EXISTS favorites (
   card_id integer PRIMARY KEY,

@@ -51,6 +51,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "pricecheck": result = deps.data ? await import("@/lib/scout/tracking").then(({ runPriceCheck }) => runPriceCheck(deps.data!, deps.now)) : "price check: waiting for market data (Alpaca keys)"; break;
       case "preearnings": result = await import("@/lib/scout/pre-earnings").then(({ runPreEarnings }) => runPreEarnings(deps)); break;
       case "inboxpeek": result = await import("@/lib/scout/inbox-peek").then(({ inboxPeek }) => inboxPeek()); break;
+      case "dotsdesk": result = await import("@/lib/scout/dots").then(({ runDotsDesk }) => runDotsDesk(deps)); break;
       case "lossreview": result = await Promise.all([import("@/lib/scout/loss-review"), import("@/lib/scout/llm")]).then(([{ runLossReviews }, { callResearchModel }]) => runLossReviews({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now, env: deps.env })); break;
       case "recordchecks": result = await import("@/lib/scout/record-checks").then(({ runRecordChecks }) => runRecordChecks(deps.data ?? null)); break;
       case "studyodds": result = await import("@/lib/scout/signal-studies").then(({ runOptionOdds }) => runOptionOdds(deps.now)); break;
@@ -68,7 +69,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
     // Each job's state goes on the health panel (Settings) and on Home when it is not reporting.
     await import("@/lib/scout/health").then(({ reportHealth, saysFailed }) => reportHealth(`job:${name}`, !saysFailed(result!), result!)).catch(() => undefined);
     // The finished study answers every 5 minutes: not worth a log line each time.
-    if (!/^(rating|panel) study: (done|waiting)|^earnings repair: no rows|^pr desk: (0 logged, 0 outcomes|another pass)|^long term: (all |another pass)|^filing check: nothing new|^daytrade: read in the last/.test(result!)) console.log(result!);
+    if (!/^(rating|panel) study: (done|waiting)|^earnings repair: no rows|^pr desk: (0 logged, 0 outcomes|another pass)|^long term: (all |another pass)|^filing check: nothing new|^daytrade: read in the last|^dots desk: (before|weekend|every idea of today researched)/.test(result!)) console.log(result!);
     return NextResponse.json({ status: "ok", result: result! });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

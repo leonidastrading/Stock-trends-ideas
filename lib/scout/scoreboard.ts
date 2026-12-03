@@ -9,7 +9,7 @@
 import type { IdeaResult } from "./scoring";
 
 export const STAKE = 1000;
-export const PLAYERS = ["scout_trend", "scout_story", "scout_options", "scout_filings", "scout_truth", "scout_sites", "scout_drift", "scout_downgrade", "scout_rumors", "scout_investigations", "scout_themes", "scout_filing_changes", "scout_readthrough", "you", "stream_host", "stream_agent", "inbox_bot"] as const;
+export const PLAYERS = ["scout_trend", "scout_story", "scout_options", "scout_filings", "scout_truth", "scout_sites", "scout_drift", "scout_downgrade", "scout_rumors", "scout_investigations", "scout_themes", "scout_filing_changes", "scout_readthrough", "scout_dots", "you", "stream_host", "stream_agent", "inbox_bot"] as const;
 export type Player = (typeof PLAYERS)[number];
 export const PLAYER_LABEL: Record<Player, string> = {
   scout_trend: "Scout · trend desk",
@@ -25,6 +25,7 @@ export const PLAYER_LABEL: Record<Player, string> = {
   scout_investigations: "Scout · investigations",
   scout_filing_changes: "Scout · filing changes",
   scout_readthrough: "Scout · supply-chain read-through",
+  scout_dots: "Scout · Dots desk",
   you: "You",
   stream_host: "Stream file · host",
   stream_agent: "Stream file · agent",
@@ -44,6 +45,8 @@ export function playerOf(origin: "scout" | "human", term: string | undefined): P
   const t = (term ?? "").toLowerCase();
   if (origin === "scout" && t.startsWith("filing change:")) return "scout_filing_changes";
   if (origin === "scout" && t.startsWith("readthrough:")) return "scout_readthrough";
+  // The Dots desk researching its own ideas (a Dots idea you sent with "Research it" stays yours).
+  if (origin === "scout" && t.startsWith("dots:")) return "scout_dots";
   if (origin === "scout") return t.startsWith("story:") ? "scout_story" : t.startsWith("options:") ? "scout_options" : /^(filing|insider|congress|insider\+congress): /.test(t) ? "scout_filings" : t.startsWith("truth:") ? "scout_truth" : t.startsWith("site:") ? "scout_sites" : t.startsWith("drift:") ? (/\bdowngrade\b/.test(t) ? "scout_downgrade" : "scout_drift") : t.startsWith("rumor:") ? "scout_rumors" : t.startsWith("investigate:") ? "scout_investigations" : t.startsWith("theme:") ? "scout_themes" : "scout_trend";
   if (t.startsWith("stream host:")) return "stream_host";
   if (t.startsWith("stream agent:")) return "stream_agent";
