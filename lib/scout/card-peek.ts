@@ -6,7 +6,7 @@ import { etLabel, toEt } from "../time";
 import * as store from "./store";
 
 /** Pure: a long text as numbered pieces short enough for one log line each. */
-export function logPieces(label: string, text: string, size = 3000): string[] {
+export function logPieces(label: string, text: string, size = 1500): string[] {
   const n = Math.max(1, Math.ceil(text.length / size));
   return Array.from({ length: n }, (_, i) => `${label} [${i + 1}/${n}] ${text.slice(i * size, (i + 1) * size)}`);
 }
