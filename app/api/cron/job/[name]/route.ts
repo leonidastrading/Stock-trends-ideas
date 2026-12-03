@@ -50,7 +50,6 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "cardfiles": result = await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then(async (r) => `${r}; ${await import("@/lib/scout/inbox-ideas").then(({ backfillInboxIdeas }) => backfillInboxIdeas(Date.now() + 200_000))}`); break;
       case "pricecheck": result = deps.data ? await import("@/lib/scout/tracking").then(({ runPriceCheck }) => runPriceCheck(deps.data!, deps.now)) : "price check: waiting for market data (Alpaca keys)"; break;
       case "preearnings": result = await import("@/lib/scout/pre-earnings").then(({ runPreEarnings }) => runPreEarnings(deps)); break;
-      case "inboxpeek": result = await import("@/lib/scout/inbox-peek").then(({ inboxPeek }) => inboxPeek()); break;
       case "earningsreactions": result = await import("@/lib/scout/earnings-reactions").then(({ runEarningsReactions }) => runEarningsReactions(deps)); break;
       case "dotsdesk": result = await import("@/lib/scout/dots").then(({ runDotsDesk }) => runDotsDesk(deps)); break;
       case "lossreview": result = await Promise.all([import("@/lib/scout/loss-review"), import("@/lib/scout/llm")]).then(([{ runLossReviews }, { callResearchModel }]) => runLossReviews({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now, env: deps.env })); break;
