@@ -5,7 +5,7 @@
  * stocks is logged too (to answer "why was there no card on X"). The log is the Vercel project's own.
  */
 export const CARD_PEEK = {
-  rev: 9, ids: [573] as number[],
+  rev: 10, ids: [361] as number[],
   /** Also log every earnings-drift row that was measured again on the report day (first numbers against corrected ones). */
   earningsFixes: false,
   /** Stocks to look up instead of card numbers: every card, research attempt and story-desk read on them in the last `days` days, a line each. */

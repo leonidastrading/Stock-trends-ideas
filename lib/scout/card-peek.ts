@@ -80,6 +80,18 @@ export async function runCardPeek(origin: string, peek: { rev: number; ids: numb
     if (!card) { console.log(`card-peek #${id}: no such card`); continue; }
     const [track, crowd] = await Promise.all([store.getTrack(id).catch(() => null), crowdingFor([id]).then((m) => m.get(id) ?? null).catch(() => null)]);
     for (const line of logPieces(`card-peek #${id}`, JSON.stringify(slim(cardForApi(card, track, crowd, origin))))) console.log(line);
+    // The invalidation watch on this card: each check it got and any event on its track.
+    try {
+      const { query } = await import("../db");
+      const checks = await query(`SELECT checked_at, verdict, condition, reason FROM invalidation_checks WHERE card_id = $1 ORDER BY checked_at`, [id]);
+      console.log(`card-peek #${id} invalidation checks: ${checks.length}`);
+      for (const c of checks) console.log(`card-peek #${id} check ${etLabel(new Date(c.checked_at as string).toISOString())}: ${c.verdict} | ${one(String(c.condition ?? ""), 200)} | ${one(String(c.reason ?? ""), 400)}`);
+      const events = await query(`SELECT at, kind, detail FROM track_events WHERE card_id = $1 ORDER BY at`, [id]).catch(() => []);
+      for (const e of events) console.log(`card-peek #${id} event ${etLabel(new Date(e.at as string).toISOString())}: ${e.kind} | ${one(String(e.detail ?? ""), 300)}`);
+      const daily = await query(`SELECT (checked_at AT TIME ZONE 'America/New_York')::date::text AS d, count(*) AS n, count(DISTINCT card_id) AS cards, count(*) FILTER (WHERE verdict = 'met') AS met, count(*) FILTER (WHERE verdict = 'unclear') AS unclear FROM invalidation_checks WHERE checked_at > now() - interval '8 days' GROUP BY 1 ORDER BY 1`);
+      const open = await query(`SELECT count(*) AS n FROM tracks WHERE exit_date IS NULL`);
+      console.log(`card-peek invalidation watch, last 8 days (open tracks now: ${open[0]?.n}): ${daily.map((r) => `${r.d}: ${r.n} checks on ${r.cards} cards, ${r.met} met, ${r.unclear} unclear`).join("; ")}`);
+    } catch (e) { console.log(`card-peek #${id} invalidation checks failed: ${e instanceof Error ? e.message : String(e)}`); }
     n++;
   }
   return n;
