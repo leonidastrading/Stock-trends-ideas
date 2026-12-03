@@ -1,6 +1,9 @@
 import SetupNotice from "@/components/SetupNotice";
 import { hasDatabase } from "@/lib/db";
 import { loadStudies, oddsBands } from "@/lib/scout/signal-studies";
+import { earningsDrawdownTable } from "@/lib/scout/earnings-gap";
+import { loadLedger } from "@/lib/scout/ledger";
+import { query } from "@/lib/db";
 import { etLabel } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +17,11 @@ const list = (x: unknown) => (Array.isArray(x) ? x.join(", ") : "");
 export default async function SignalsPage() {
   if (!hasDatabase()) return <SetupNotice />;
   const { odds, swings, fedreg, bluesky } = await loadStudies(150);
+  // Days from each card to its next earnings report against its worst drop since entry (never-exit study).
+  const [ledger, worst] = await Promise.all([loadLedger().catch(() => null), query(`SELECT card_id, max_loss_pct, held_pct FROM call_excursions`).catch(() => [])]);
+  const worstOf = new Map(worst.map((r) => [Number(r.card_id), r]));
+  const earnRows = ledger ? [...ledger.rows.values()].filter((r) => r.entryDate).map((r) => ({ days: r.daysToEarnings, play: r.earningsPlay, worstPct: worstOf.get(r.cardId)?.max_loss_pct ?? null, heldPct: worstOf.get(r.cardId)?.held_pct ?? null })) : [];
+  const earnTable = earningsDrawdownTable(earnRows.map((r) => ({ ...r, worstPct: r.worstPct === null ? null : Number(r.worstPct), heldPct: r.heldPct === null ? null : Number(r.heldPct) })));
   const bands = oddsBands(odds.map((r) => ({ p10: r.p_10 === null ? null : Number(r.p_10), heldPct: r.held_pct === null ? null : Number(r.held_pct) })));
   return (
     <>
@@ -21,6 +29,15 @@ export default async function SignalsPage() {
       <section className="card notice small">
         Four logs kept beside the scout and <b>never read by it</b>: no card, rule or score depends on them, so the frozen rules are untouched. Each one asks whether a source leads prices. Only one that does would be proposed as an input at a planned re-freeze, and only with your go-ahead. Paper and read-only; free public sources. CSV:{" "}
         <a href="/api/export/signals?table=odds">options odds</a> · <a href="/api/export/signals?table=swings">prediction-market swings</a> · <a href="/api/export/signals?table=prices">prediction-market prices</a> · <a href="/api/export/signals?table=fedreg">Federal Register</a> · <a href="/api/export/signals?table=bluesky">Bluesky</a>.
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Days to earnings and drawdown</h2>
+        <p className="small secondary">Every entered card by how many days after it was written its stock&apos;s next earnings report fell, with earnings plays (the report is the card&apos;s catalyst) apart from cards a report caught by the way. Worst drop is the worst close against the call since entry (the never-exit study); a big loser fell 10% or more. If cards written just before a report they did not plan for lose more, it shows here first. Each card states its own count; the cards CSV has <code>days_card_to_earnings</code> and <code>earnings_play</code>.</p>
+        <div className="table-wrap"><table className="small">
+          <thead><tr><th>Report after the card</th><th>Earnings play</th><th className="num">Cards</th><th className="num">Average worst drop</th><th className="num">Big losers (−10% or worse)</th><th className="num">Average since entry (held)</th></tr></thead>
+          <tbody>{earnTable.map((r) => <tr key={`${r.band}|${r.play}`} className={r.play === "no" && (r.band === "0-2" || r.band === "3-7") ? "warn" : undefined}><td>{r.label}</td><td>{r.band === "none known" ? "" : r.play === "yes" ? "yes" : "no"}</td><td className="num">{r.cards}</td><td className="num">{r.avgWorstPct === null ? "" : `${r.avgWorstPct.toFixed(2)}%`}</td><td className="num">{r.bigLosers}{r.cards ? <span className="muted"> ({Math.round((r.bigLosers / r.cards) * 100)}%)</span> : null}</td><td className="num">{r.avgHeldPct === null ? "" : `${r.avgHeldPct >= 0 ? "+" : ""}${r.avgHeldPct.toFixed(2)}%`}</td></tr>)}</tbody>
+        </table></div>
       </section>
 
       <section className="card">

@@ -12,6 +12,10 @@ export interface TradeRow {
   desk: string; source: string; symbol: string; direction: "long" | "short";
   /** The paper entry: its session, price as recorded, and its true moment ("2026-11-24 10:41 ET": live at the card's minute, or 09:30 at an open) and how. */
   entryDate: string; entryPrice: number; entryTimeEt?: string; entryBasis?: string;
+  /** Calendar days from the entry to the stock's next earnings report (null: none on file), and that report's date. */
+  daysToEarnings?: number | null; earningsReport?: string | null;
+  /** Whether the card's own catalyst was the report (its wording, or a catalyst date within 3 days of it). */
+  earningsPlay?: boolean | null;
   /** On today's split-adjusted prices (what the curve marks against). */
   entryPriceToday: number; shares: number; sharesToday: number; dollars: number;
   exitDate: string | null; exitPrice: number | null; exitReason: string | null; dueDate: string | null;
@@ -54,6 +58,8 @@ export function valueOf(t: TradeRow, of: string, today: string): string {
     case "exit": return t.closed ? t.exitReason ?? "unknown" : "open";
     case "desk": return t.desk;
     case "channel": return t.source || "unknown";
+    case "eplay": return t.earningsPlay === true ? "yes" : t.earningsPlay === false ? "no" : "none";
+    case "earn": return t.daysToEarnings === null || t.daysToEarnings === undefined ? "none known" : t.daysToEarnings <= 2 ? "0-2" : t.daysToEarnings <= 7 ? "3-7" : t.daysToEarnings <= 30 ? "8-30" : "31+";
     default: return t.keys?.[of] ?? "unknown";
   }
 }
@@ -81,6 +87,8 @@ export function tradeGroups(rows: TradeRow[], bands: { conf: Array<{ key: string
     seen("hchannel", "channel", "Hide channel", (v) => v, { exclude: true }),
     seen("sector", "sector", "Sector"),
     seen("kind", "kind", "Kind", (v) => bands.kind[v] ?? v),
+    fixed("eplay", "eplay", "Earnings play", [["yes", "yes: the report is the catalyst"], ["no", "no: a report falls in the trade by the way"], ["none", "no report on file"]]),
+    fixed("earn", "earn", "Earnings after the card", [["0-2", "0–2 days"], ["3-7", "3–7 days"], ["8-30", "8–30 days"], ["31+", "over 30 days"], ["none known", "none on file"]]),
     fixed("pub", "pub", "Published", [["pre", "before the open"], ["market", "market hours"], ["after", "after the close"], ["weekend", "weekend"]]),
     fixed("wd", "wd", "Weekday published", [["1", "Mon"], ["2", "Tue"], ["3", "Wed"], ["4", "Thu"], ["5", "Fri"], ["0", "Sun"], ["6", "Sat"]]),
     fixed("limit", "limit", "Time limit", [["lt15", "under 15 days"], ["15", "15–30 days"], ["31", "31–60 days"], ["61", "over 60 days"]]),

@@ -104,6 +104,12 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const today = toEt(new Date()).date;
   const nextE = info?.nextEarnings && daysBetween(today, info.nextEarnings) >= -3 ? info.nextEarnings : null;
   const beforeExit = nextE && track && !track.exitDate && nextE <= track.deadlineDate;
+  // Days from the entry (or the card, before it enters) to the next earnings report after it: stated on every card.
+  const earn = hasDatabase() ? await import("@/lib/scout/earnings-gap").then(async ({ reportDatesFor, earningsGap, gapLine, earningsPlay }) => {
+    const g = earningsGap((await reportDatesFor([c.primaryTicker])).get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, track?.deadlineDate ?? null);
+    const play = earningsPlay(k.catalyst, g.report);
+    return { g, play, line: `${gapLine(g, false)}${play === null ? "" : play ? " · an earnings play (the report is the catalyst)" : " · not an earnings play"}` };
+  }).catch(() => null) : null;
   return (
     <CardCollapse id={c.id}>
       <div>
@@ -165,6 +171,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             : <>Next earnings: loading — reload in a moment</>}
           {beforeExit ? <span className="tag warn wrap" style={{ marginLeft: 6 }}>before this card&apos;s exit ({fmtDay(track!.deadlineDate)})</span> : null}
         </div>
+        {earn ? <div className="small" style={{ marginTop: 2 }}><span className={earn.g.days !== null && earn.g.days <= 7 && earn.play === false ? "tag warn wrap" : "secondary"} title="Calendar days from the card being written to the stock's next earnings report. Entering before a report is allowed; it is stated (with whether the report is the card's catalyst) so trades caught by a report they did not plan for can be told apart.">{earn.line}</span></div> : null}
         {/* No headline here: it nearly always repeated the thesis just below (the title still names the card in lists and links). */}
         {hasDatabase() && <Suspense fallback={null}><CompanyAbout symbol={c.primaryTicker} sector={c.sector} /></Suspense>}
         <div className={`card-thesis card-thesis-${c.direction}`}><span className="card-thesis-label">{c.direction === "long" ? "▲" : "▼"} Thesis</span> {thesis}</div>
