@@ -13,6 +13,8 @@ import { SYSTEM_PROMPT } from "./prompt";
 import { KNOWN_REVISION } from "./known";
 import { PRICE_CHECK_REVISION } from "./price-check";
 import { CALL_REVISION } from "./earnings-call";
+import { LESSONS_PROMPT, LESSONS_REVISION, LESSONS_SCHEMA, LESSONS_USE, LESSON_MIN_CARDS, WINNER_GAIN_PCT } from "./lessons";
+import { LOSS_REVIEW_PROMPT, LOSS_REVIEW_SCHEMA, LOSS_REVIEW_VERSION, LOSS_TRIGGER_PCT } from "./loss-review";
 
 /**
  * How a paper trade ends: at the card's time limit counted from the entry (or its invalidation). Cards before
@@ -34,8 +36,19 @@ export const ENTRY_RULE = "live_when_open";
 /** The entry rule in words, as frozen on 1 Dec 2026 (Vadim's design; the code in lib/scout/live-entry.ts and tracking.ts). */
 export const ENTRY_RULE_TEXT = "A card written while the regular session is open enters that same minute at the live price: the stock's last trade (IEX, or the whole market's 1-minute bar when IEX has had no trade for 20 minutes), never the midpoint, with the bid, the ask and the trade's age recorded beside it. A card written outside the session (before the open, after the close, weekends, holidays, and after an early close) enters at the next open. When no live price under 20 minutes old can be had, the card enters at the next open and the reason is logged.";
 
+/**
+ * The scout reads its own losers (lib/scout/lessons.ts), from this ET date: the research step is shown the latest
+ * lessons set and its loss reviews on the same stock. The method is frozen here (the review's and the lessons'
+ * instructions, how a lesson qualifies, how the block tells research to use it); the lessons themselves grow.
+ */
+export const LESSONS_SINCE = "2026-12-03";
+const LESSONS_SPEC = {
+  since: LESSONS_SINCE, revision: LESSONS_REVISION, prompt: LESSONS_PROMPT, schema: LESSONS_SCHEMA, use: LESSONS_USE, minCards: LESSON_MIN_CARDS, winnerGainPct: WINNER_GAIN_PCT,
+  review: { version: LOSS_REVIEW_VERSION, prompt: LOSS_REVIEW_PROMPT, schema: LOSS_REVIEW_SCHEMA, triggerPct: LOSS_TRIGGER_PCT },
+};
+
 export function versionSpec(model: string, effort: string) {
-  return { model, effort, systemPrompt: SYSTEM_PROMPT, replySchema: CARD_JSON_SCHEMA, triagePrompt: TRIAGE_SYSTEM_PROMPT, triageSchema: TRIAGE_JSON_SCHEMA, storyPrompt: STORY_SYSTEM_PROMPT, storySchema: STORY_JSON_SCHEMA, inboxPrompt: INBOX_SYSTEM_PROMPT, inboxSchema: INBOX_JSON_SCHEMA, rules: SCOUT, sources: SOURCE_IDS, sourceRevisions: SOURCE_REVISIONS, sectors: SECTORS, universe: UNIVERSE, peers: PEERS_REVISION, known: KNOWN_REVISION, priceCheck: PRICE_CHECK_REVISION, probeTerm: 2, earningsCall: CALL_REVISION, shareCount: SHARE_COUNT_REVISION, routing: { light: LIGHT_MODEL, purposes: LIGHT_PURPOSES }, exitRule: EXIT_RULE, entryRule: { id: ENTRY_RULE, rule: ENTRY_RULE_TEXT, price: "last trade", maxTradeAgeMin: 20 }, deadlineFromEntrySince: DEADLINE_FROM_ENTRY_SINCE, book: { notShortableSince: NOT_SHORTABLE_SINCE } };
+  return { model, effort, systemPrompt: SYSTEM_PROMPT, replySchema: CARD_JSON_SCHEMA, triagePrompt: TRIAGE_SYSTEM_PROMPT, triageSchema: TRIAGE_JSON_SCHEMA, storyPrompt: STORY_SYSTEM_PROMPT, storySchema: STORY_JSON_SCHEMA, inboxPrompt: INBOX_SYSTEM_PROMPT, inboxSchema: INBOX_JSON_SCHEMA, rules: SCOUT, sources: SOURCE_IDS, sourceRevisions: SOURCE_REVISIONS, sectors: SECTORS, universe: UNIVERSE, peers: PEERS_REVISION, known: KNOWN_REVISION, priceCheck: PRICE_CHECK_REVISION, probeTerm: 2, earningsCall: CALL_REVISION, shareCount: SHARE_COUNT_REVISION, routing: { light: LIGHT_MODEL, purposes: LIGHT_PURPOSES }, exitRule: EXIT_RULE, entryRule: { id: ENTRY_RULE, rule: ENTRY_RULE_TEXT, price: "last trade", maxTradeAgeMin: 20 }, deadlineFromEntrySince: DEADLINE_FROM_ENTRY_SINCE, book: { notShortableSince: NOT_SHORTABLE_SINCE }, lessons: LESSONS_SPEC };
 }
 
 export function versionHash(spec: unknown): string {

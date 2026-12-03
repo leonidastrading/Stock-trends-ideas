@@ -53,6 +53,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "earningsreactions": result = await import("@/lib/scout/earnings-reactions").then(({ runEarningsReactions }) => runEarningsReactions(deps)); break;
       case "dotsdesk": result = await import("@/lib/scout/dots").then(({ runDotsDesk }) => runDotsDesk(deps)); break;
       case "lossreview": result = await Promise.all([import("@/lib/scout/loss-review"), import("@/lib/scout/llm")]).then(([{ runLossReviews }, { callResearchModel }]) => runLossReviews({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now, env: deps.env })); break;
+      case "lessons": result = await Promise.all([import("@/lib/scout/lessons"), import("@/lib/scout/llm")]).then(([{ runLessons }, { callResearchModel }]) => runLessons({ callModel: callResearchModel, now: deps.now })); break;
       case "recordchecks": result = await import("@/lib/scout/record-checks").then(({ runRecordChecks }) => runRecordChecks(deps.data ?? null)); break;
       case "studyodds": result = await import("@/lib/scout/signal-studies").then(({ runOptionOdds }) => runOptionOdds(deps.now)); break;
       case "studypm": result = await import("@/lib/scout/signal-studies").then(({ runPmOdds }) => runPmOdds(deps.now)); break;

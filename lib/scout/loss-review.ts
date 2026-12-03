@@ -5,10 +5,12 @@
  * missed, and one lesson. It reads the card, the price path of the stock against SPY and its sector fund, the
  * earnings report's place in the trade, and the headlines and web results from the entry to the worst day.
  *
- * A record kept beside the scout and never read by it: no card, rule or score depends on it (nothing here is in the
- * version spec, so the frozen rules are untouched; lessons could only reach the scout at a planned re-freeze, with
- * Vadim's go-ahead). Each review is stored with the exact text the model was shown, so the pairs (what was known,
- * what went wrong) can later be used as examples or training data. Append-only.
+ * Read by the scout from the 3 Dec 2026 freeze: lib/scout/lessons.ts draws the patterns that repeat across these
+ * reviews into a lessons set, and the research step is shown that set, and the reviews of earlier cards on the same
+ * stock, before it writes a card (Vadim, 3 Dec: "its more important for scout to read losers and improve on what went
+ * wrong"). So the instructions below are part of the version spec: changing them is a rule change. A review never
+ * changes a card, a track or a score. Each review is stored with the exact text the model was shown, so the pairs
+ * (what was known, what went wrong) can later be used as examples or training data. Append-only.
  */
 import { z } from "zod";
 import { SECTORS, type Sector } from "@/config/scout";
@@ -21,9 +23,12 @@ import type { DailyBarRow, StoredCard } from "./store";
 
 /** A card is reviewed once its stock has been this far against it (worst point since entry, %). */
 export const LOSS_TRIGGER_PCT = -10;
-/** The reviews' own share of the day's AI budget, and how many are written per run. */
-export const LOSS_REVIEW_CAP_USD = 1.5;
-export const LOSS_REVIEWS_PER_RUN = 4;
+/**
+ * The reviews' own share of the day's AI budget, and how many are written per run (the job runs every 10 minutes). A
+ * review costs about 4 cents, so this is room for about 200 a day: every loser is read, and research keeps its budget.
+ */
+export const LOSS_REVIEW_CAP_USD = 8;
+export const LOSS_REVIEWS_PER_RUN = 6;
 /** Raise when the instructions or inputs change: a card may then be reviewed again, beside its earlier review. */
 export const LOSS_REVIEW_VERSION = 1;
 
@@ -185,7 +190,7 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
     AND NOT EXISTS (SELECT 1 FROM loss_reviews r WHERE r.card_id = x.card_id AND r.prompt_version = $2)`, [LOSS_TRIGGER_PCT, LOSS_REVIEW_VERSION]))[0]?.n ?? 0);
   if (!due.length) return "loss reviews: none waiting";
   const spentOwn = async () => Number((await q(`SELECT coalesce(sum(cost_usd), 0) AS c FROM llm_calls WHERE et_date = $1 AND purpose = 'loss_review'`, [today]))[0]?.c ?? 0);
-  let written = 0, failed = 0, lastError = "";
+  let written = 0, failed = 0, lastError = "", cost = 0;
   for (const r of due) {
     if (written >= LOSS_REVIEWS_PER_RUN || Date.now() > deadline) break;
     if ((await spentOwn()) >= LOSS_REVIEW_CAP_USD) return `loss reviews: ${written} written; today's budget for them ($${LOSS_REVIEW_CAP_USD}) is used, ${waiting - written} wait`;
@@ -220,7 +225,7 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
       await q(`INSERT INTO loss_reviews (card_id, prompt_version, symbol, direction, entry_date, worst_pct, worst_date, held_pct, cause, knowable, paragraph, missed, lesson, evidence, input_text, model, cost_usd)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (card_id, prompt_version) DO NOTHING`,
       [c.id, LOSS_REVIEW_VERSION, t.symbol, t.direction, t.entryDate, inputs.worstPct, worstDate, inputs.heldPct, v.cause, v.knowable_when_written, v.paragraph, v.what_the_card_missed, v.lesson, JSON.stringify(v.evidence), prompt, reply.modelServed ?? settings.model, reply.costUsd]);
-      written++;
+      written++; cost += reply.costUsd ?? 0;
       // A fresh fall (the worst day in the last three days) is pushed; the backlog is not.
       if (worstDate >= addDays(today, -3)) {
         const { pushConfigured, sendPush } = await import("../notify");
@@ -230,7 +235,7 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
       failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
     }
   }
-  return `loss reviews: ${written} written, ${Math.max(0, waiting - written)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
+  return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}, ${Math.max(0, waiting - written)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
 }
 
 /** Pure: how many reviews name each cause, most common first, with how many were knowable when the card was written. */

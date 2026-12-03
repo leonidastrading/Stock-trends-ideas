@@ -165,7 +165,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     await recordHealth(results);
   }
 
-  const [optionsLine, positioning, known, backdrop, calls, priceNow, earningsCall, shareCount] = await Promise.all([
+  const [optionsLine, positioning, known, backdrop, calls, priceNow, earningsCall, shareCount, lessons] = await Promise.all([
     readOptions(deps, input.tickersHint[0]),
     input.tickersHint[0] ? import("../market/positioning").then(({ positioningFor }) => positioningFor(input.tickersHint[0], deps.now, deps.fetchImpl)).catch(() => null) : Promise.resolve(null),
     // Investigations, earlier cards, themes, Dots, rumors, lawsuits, FDA dates, filings, insiders, Congress: background.
@@ -183,6 +183,8 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
       const profile = await import("../market/profile").then(({ stockProfile }) => stockProfile(input.tickersHint[0], null, deps.fetchImpl)).catch(() => null);
       return import("./share-count").then(({ shareCountLine }) => shareCountLine(input.tickersHint[0], profile?.short?.pctFloat ?? profile?.short?.pctOutstanding ?? null, profile?.marketCap ?? null, deps.env, deps.now, deps.fetchImpl));
     })().catch(() => null) : Promise.resolve(null),
+    // What the scout learned from its own losing cards (the latest lessons set), and its loss reviews on this stock.
+    import("./lessons").then(({ lessonsBlock }) => lessonsBlock(input.tickersHint[0])).catch(() => ""),
   ]);
   // Name the page an idea was sent from, so the card credits it ("the scout's Dots tab found…"), not "Vadim reports".
   const sourceNote = input.source && input.source.label !== "Your note" ? `Where this idea came from: the ${input.source.label} tab of this scout${input.source.url ? ` (${input.source.url})` : ""}, sent to research by Vadim. Credit it to that page when you describe where the idea came from; the facts in it are what that page read. ` : "";
@@ -194,6 +196,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     + (earningsCall ? `\n\n${earningsCall}` : "")
     + (shareCount ? `\n\n${shareCount}` : "")
     + (backdrop ? `\n\n${backdrop}` : "")
+    + (lessons ? `\n\n${lessons}` : "")
     + (await import("./conflicts").then(({ openCallsText }) => { const t = openCallsText(calls); return t ? `\n\n${t}` : ""; }))
     // Open calls on companies in the same industry: a call the other way from one of them has to be explained.
     + (input.tickersHint[0] ? await import("./peers").then(async ({ fillIndustries, industries, peerCalls, peersText }) => {

@@ -143,7 +143,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             <div style={{ marginTop: 4 }}>{lossReview.paragraph}</div>
             <div className="small" style={{ marginTop: 4 }}><b>What the card missed:</b> {lossReview.missed}</div>
             {lossReview.lesson && lossReview.lesson.toLowerCase() !== "none" ? <div className="small"><b>Lesson:</b> {lossReview.lesson}</div> : null}
-            <div className="small muted">Written by the scout&apos;s loss review {fmtEtAgo(lossReview.at instanceof Date ? lossReview.at.toISOString() : lossReview.at)}. A record only: it changes no card, rule or score.</div>
+            <div className="small muted">Written by the scout&apos;s loss review {fmtEtAgo(lossReview.at instanceof Date ? lossReview.at.toISOString() : lossReview.at)}. It changes no card or score; the scout draws its <a href="/signals#lessons">lessons</a> from these reviews.</div>
           </div>
         )}
         {filing && filing.status !== "ok" && (

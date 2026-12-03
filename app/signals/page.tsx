@@ -3,6 +3,7 @@ import { hasDatabase } from "@/lib/db";
 import { loadStudies, oddsBands } from "@/lib/scout/signal-studies";
 import { earningsDrawdownTable } from "@/lib/scout/earnings-gap";
 import { CAUSES, causeCounts, LOSS_TRIGGER_PCT } from "@/lib/scout/loss-review";
+import { latestLessons, LESSONS_EVERY_HOURS } from "@/lib/scout/lessons";
 import { loadLedger } from "@/lib/scout/ledger";
 import { query } from "@/lib/db";
 import { etLabel } from "@/lib/time";
@@ -24,6 +25,7 @@ export default async function SignalsPage() {
   const earnRows = ledger ? [...ledger.rows.values()].filter((r) => r.entryDate).map((r) => ({ days: r.daysToEarnings, play: r.earningsPlay, worstPct: worstOf.get(r.cardId)?.max_loss_pct ?? null, heldPct: worstOf.get(r.cardId)?.held_pct ?? null })) : [];
   const earnTable = earningsDrawdownTable(earnRows.map((r) => ({ ...r, worstPct: r.worstPct === null ? null : Number(r.worstPct), heldPct: r.heldPct === null ? null : Number(r.heldPct) })));
   const lossRows = await query(`SELECT card_id, at, symbol, direction, worst_pct, worst_date::text AS worst_date, held_pct, cause, knowable, paragraph, lesson FROM loss_reviews ORDER BY at DESC LIMIT 200`).catch(() => []);
+  const lessonSet = await latestLessons().catch(() => null);
   const causes = causeCounts(lossRows.map((r) => ({ cause: String(r.cause), knowable: String(r.knowable) })));
   const bands = oddsBands(odds.map((r) => ({ p10: r.p_10 === null ? null : Number(r.p_10), heldPct: r.held_pct === null ? null : Number(r.held_pct) })));
   return (
@@ -36,7 +38,7 @@ export default async function SignalsPage() {
 
       <section className="card" id="loss-reviews">
         <h2 style={{ marginTop: 0 }}>What went wrong: loss reviews</h2>
-        <p className="small secondary">When a stock has gone {Math.abs(LOSS_TRIGGER_PCT)}% or more against a card since its entry, the scout researches why and writes it down once: the cause, whether it could have been known when the card was written, a paragraph and a lesson. A record beside the scout: it never reads these, and no rule changes because of them. Each review is stored with exactly what the model was shown, as a training file: <a href="/api/export/loss-reviews">JSON Lines</a> · <a href="/api/export/signals?table=lossreviews">CSV</a>.</p>
+        <p className="small secondary">When a stock has gone {Math.abs(LOSS_TRIGGER_PCT)}% or more against a card since its entry, the scout researches why and writes it down once: the cause, whether it could have been known when the card was written, a paragraph and a lesson. From 3 Dec 2026 the scout reads them: the patterns that repeat become its lessons (below), which the research step sees before it writes a card. A review never changes a card or a score. Each review is stored with exactly what the model was shown, as a training file: <a href="/api/export/loss-reviews">JSON Lines</a> · <a href="/api/export/signals?table=lossreviews">CSV</a>.</p>
         {causes.length ? <div className="table-wrap"><table className="small">
           <thead><tr><th>Cause</th><th className="num">Reviews</th><th className="num">Knowable when written</th><th className="num">Partly</th></tr></thead>
           <tbody>{causes.map((r) => <tr key={r.cause}><td>{r.label}</td><td className="num">{r.n}</td><td className="num">{r.knowable}</td><td className="num">{r.partly}</td></tr>)}</tbody>
@@ -46,6 +48,21 @@ export default async function SignalsPage() {
           <tbody>{lossRows.map((r) => <tr key={r.card_id}><td><a href={`/cards/${r.card_id}`}>#{r.card_id}</a></td><td>{r.symbol}</td><td>{r.direction}</td><td className="num">{Number(r.worst_pct).toFixed(1)}%</td><td>{String(r.worst_date).slice(0, 10)}</td><td style={{ whiteSpace: "normal", minWidth: 150 }}>{CAUSES[r.cause as keyof typeof CAUSES] ?? r.cause}</td><td>{r.knowable}</td><td style={{ whiteSpace: "normal", minWidth: 360 }}>{r.paragraph}</td><td style={{ whiteSpace: "normal", minWidth: 220 }}>{r.lesson}</td></tr>)}
             {!lossRows.length ? <tr><td colSpan={9} className="muted">No reviews yet: the first are written within half an hour, a few a run.</td></tr> : null}</tbody>
         </table></div>
+      </section>
+
+      <section className="card" id="lessons">
+        <h2 style={{ marginTop: 0 }}>What the scout learned: lessons it reads before writing a card</h2>
+        <p className="small secondary">The scout reads all its loss reviews together, keeps the patterns seen in two or more losing cards whose cause could have been seen when the card was written, and tests each against its winning cards (best point up 10% or more, never 10% against). The research step is shown the latest set, and the loss reviews of earlier cards on the same stock, before it writes a card. A new set is written when reviews have been added, at most every {LESSONS_EVERY_HOURS} hours. Patterns, not bans: a lesson never rejects a card by itself. The winners count is the scout&apos;s own estimate from one line per card.</p>
+        {lessonSet ? <>
+          <p className="small">Set #{lessonSet.id}, written {etLabel(lessonSet.at)}: {lessonSet.lessons.length} lessons from {lessonSet.reviewsN} reviews ({lessonSet.knowableN} with a knowable cause), tested against {lessonSet.winnersN} winning cards.</p>
+          <div className="table-wrap"><table className="small">
+            <thead><tr><th>#</th><th>Lesson</th><th>Applies to</th><th className="num">Losing cards</th><th className="num">Winners it would also have stopped</th></tr></thead>
+            <tbody>{lessonSet.lessons.map((l, i) => <tr key={i}><td>{i + 1}</td><td style={{ whiteSpace: "normal", minWidth: 280 }}>{l.rule}</td><td style={{ whiteSpace: "normal", minWidth: 160 }}>{l.appliesWhen}</td>
+              <td className="num" style={{ whiteSpace: "normal" }}>{l.loserIds.length}: {l.loserIds.map((id, j) => <span key={id}>{j ? ", " : ""}<a href={`/cards/${id}`}>#{id}</a></span>)}</td>
+              <td className="num" style={{ whiteSpace: "normal" }}>{l.winnerIds.length}{l.winnerIds.length ? <>: {l.winnerIds.map((id, j) => <span key={id}>{j ? ", " : ""}<a href={`/cards/${id}`}>#{id}</a></span>)}</> : null}</td></tr>)}
+              {!lessonSet.lessons.length ? <tr><td colSpan={5} className="muted">No pattern repeats in two or more losing cards yet.</td></tr> : null}</tbody>
+          </table></div>
+        </> : <p className="small muted">No set yet: the first is written within the hour.</p>}
       </section>
 
       <section className="card">

@@ -1390,6 +1390,15 @@ CREATE TABLE IF NOT EXISTS loss_reviews (
 );
 CREATE OR REPLACE TRIGGER loss_reviews_ro BEFORE UPDATE OR DELETE ON loss_reviews FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
+-- Lessons (lib/scout/lessons.ts): the patterns the scout drew from its loss reviews, one numbered set each time, with
+-- the text the model was shown and its reply. The research step reads the latest set. Append-only.
+CREATE TABLE IF NOT EXISTS scout_lessons (
+  id serial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), revision int NOT NULL,
+  reviews_n int NOT NULL, knowable_n int NOT NULL, winners_n int NOT NULL,
+  causes jsonb, lessons jsonb NOT NULL, input_text text, reply_text text, model text, cost_usd double precision
+);
+CREATE OR REPLACE TRIGGER scout_lessons_ro BEFORE UPDATE OR DELETE ON scout_lessons FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
 CREATE TABLE IF NOT EXISTS study_bluesky (
   day date NOT NULL, term text NOT NULL, kind text, symbol text, read_at timestamptz NOT NULL DEFAULT now(), posts int, capped boolean, PRIMARY KEY (day, term)
 );
