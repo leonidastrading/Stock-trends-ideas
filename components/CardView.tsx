@@ -30,6 +30,7 @@ import * as store from "@/lib/scout/store";
 import type { Feedback as FeedbackRow, StoredCard, StoredReview, Track } from "@/lib/scout/store";
 import { addDays, daysBetween, fmtEtAgo, toEt, dayAgo } from "@/lib/time";
 import { paperResult, vsSpy } from "@/lib/scout/paper-result";
+import { CAUSES as LOSS_CAUSES } from "@/lib/scout/loss-review";
 import { scoreTone } from "@/lib/scout/score-tone";
 import { thesisFor } from "@/lib/scout/thesis";
 
@@ -104,6 +105,8 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const today = toEt(new Date()).date;
   const nextE = info?.nextEarnings && daysBetween(today, info.nextEarnings) >= -3 ? info.nextEarnings : null;
   const beforeExit = nextE && track && !track.exitDate && nextE <= track.deadlineDate;
+  // What went wrong, when the stock went 10% or more against the card (lib/scout/loss-review.ts).
+  const lossReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, worst_pct, worst_date::text AS worst_date, at FROM loss_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
   // Days from the entry (or the card, before it enters) to the next earnings report after it: stated on every card.
   const earn = hasDatabase() ? await import("@/lib/scout/earnings-gap").then(async ({ reportDatesFor, earningsGap, gapLine, earningsPlay }) => {
     const g = earningsGap((await reportDatesFor([c.primaryTicker])).get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, track?.deadlineDate ?? null);
@@ -131,6 +134,16 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             <div className="invalidated-label">✗ INVALIDATED</div>
             <div className="invalidated-note">{(track.invalidatedNote ?? "").replace(/^automatic: /, "") || "Marked by you."}</div>
             <div className="small">{track.invalidatedNote?.startsWith("automatic: ") ? "Found by the scout's invalidation watch" : "Marked by you"} · {fmtEtAgo(track.invalidatedAt)} · {track.exitDate ? `paper trade exited ${track.exitDate}` : "paper trade exits at the next open"}</div>
+          </div>
+        )}
+        {lossReview && (
+          <div className="loss-review">
+            <div className="loss-review-label">What went wrong · {Number(lossReview.worst_pct).toFixed(1)}% against the card at its worst ({String(lossReview.worst_date).slice(0, 10)})</div>
+            <div><b>{LOSS_CAUSES[lossReview.cause as keyof typeof LOSS_CAUSES] ?? lossReview.cause}</b> <span className="muted">· knowable when the card was written: {lossReview.knowable}</span></div>
+            <div style={{ marginTop: 4 }}>{lossReview.paragraph}</div>
+            <div className="small" style={{ marginTop: 4 }}><b>What the card missed:</b> {lossReview.missed}</div>
+            {lossReview.lesson && lossReview.lesson.toLowerCase() !== "none" ? <div className="small"><b>Lesson:</b> {lossReview.lesson}</div> : null}
+            <div className="small muted">Written by the scout&apos;s loss review {fmtEtAgo(lossReview.at instanceof Date ? lossReview.at.toISOString() : lossReview.at)}. A record only: it changes no card, rule or score.</div>
           </div>
         )}
         {filing && filing.status !== "ok" && (

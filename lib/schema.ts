@@ -1367,6 +1367,16 @@ CREATE TABLE IF NOT EXISTS borrow_readings (day date NOT NULL, symbol text NOT N
 CREATE TABLE IF NOT EXISTS verdict_log (card_id int NOT NULL, at timestamptz NOT NULL DEFAULT now(), scored boolean, reason text, board text, story_of int, version_id int, PRIMARY KEY (card_id, at));
 CREATE INDEX IF NOT EXISTS verdict_log_card ON verdict_log (card_id, at DESC);
 
+-- Loss reviews (lib/scout/loss-review.ts): what went wrong on each card whose stock went 10% or more against it, with
+-- the exact text the model was shown (the pair is kept for later use as examples or training data). Append-only.
+CREATE TABLE IF NOT EXISTS loss_reviews (
+  card_id bigint NOT NULL REFERENCES cards(id), prompt_version int NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+  symbol text, direction text, entry_date date, worst_pct double precision, worst_date date, held_pct double precision,
+  cause text NOT NULL, knowable text, paragraph text NOT NULL, missed text, lesson text, evidence jsonb, input_text text, model text, cost_usd double precision,
+  PRIMARY KEY (card_id, prompt_version)
+);
+CREATE OR REPLACE TRIGGER loss_reviews_ro BEFORE UPDATE OR DELETE ON loss_reviews FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
 CREATE TABLE IF NOT EXISTS study_bluesky (
   day date NOT NULL, term text NOT NULL, kind text, symbol text, read_at timestamptz NOT NULL DEFAULT now(), posts int, capped boolean, PRIMARY KEY (day, term)
 );

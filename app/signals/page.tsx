@@ -2,6 +2,7 @@ import SetupNotice from "@/components/SetupNotice";
 import { hasDatabase } from "@/lib/db";
 import { loadStudies, oddsBands } from "@/lib/scout/signal-studies";
 import { earningsDrawdownTable } from "@/lib/scout/earnings-gap";
+import { CAUSES, causeCounts, LOSS_TRIGGER_PCT } from "@/lib/scout/loss-review";
 import { loadLedger } from "@/lib/scout/ledger";
 import { query } from "@/lib/db";
 import { etLabel } from "@/lib/time";
@@ -22,6 +23,8 @@ export default async function SignalsPage() {
   const worstOf = new Map(worst.map((r) => [Number(r.card_id), r]));
   const earnRows = ledger ? [...ledger.rows.values()].filter((r) => r.entryDate).map((r) => ({ days: r.daysToEarnings, play: r.earningsPlay, worstPct: worstOf.get(r.cardId)?.max_loss_pct ?? null, heldPct: worstOf.get(r.cardId)?.held_pct ?? null })) : [];
   const earnTable = earningsDrawdownTable(earnRows.map((r) => ({ ...r, worstPct: r.worstPct === null ? null : Number(r.worstPct), heldPct: r.heldPct === null ? null : Number(r.heldPct) })));
+  const lossRows = await query(`SELECT card_id, at, symbol, direction, worst_pct, worst_date::text AS worst_date, held_pct, cause, knowable, paragraph, lesson FROM loss_reviews ORDER BY at DESC LIMIT 200`).catch(() => []);
+  const causes = causeCounts(lossRows.map((r) => ({ cause: String(r.cause), knowable: String(r.knowable) })));
   const bands = oddsBands(odds.map((r) => ({ p10: r.p_10 === null ? null : Number(r.p_10), heldPct: r.held_pct === null ? null : Number(r.held_pct) })));
   return (
     <>
@@ -29,6 +32,20 @@ export default async function SignalsPage() {
       <section className="card notice small">
         Four logs kept beside the scout and <b>never read by it</b>: no card, rule or score depends on them, so the frozen rules are untouched. Each one asks whether a source leads prices. Only one that does would be proposed as an input at a planned re-freeze, and only with your go-ahead. Paper and read-only; free public sources. CSV:{" "}
         <a href="/api/export/signals?table=odds">options odds</a> · <a href="/api/export/signals?table=swings">prediction-market swings</a> · <a href="/api/export/signals?table=prices">prediction-market prices</a> · <a href="/api/export/signals?table=fedreg">Federal Register</a> · <a href="/api/export/signals?table=bluesky">Bluesky</a>.
+      </section>
+
+      <section className="card" id="loss-reviews">
+        <h2 style={{ marginTop: 0 }}>What went wrong: loss reviews</h2>
+        <p className="small secondary">When a stock has gone {Math.abs(LOSS_TRIGGER_PCT)}% or more against a card since its entry, the scout researches why and writes it down once: the cause, whether it could have been known when the card was written, a paragraph and a lesson. A record beside the scout: it never reads these, and no rule changes because of them. Each review is stored with exactly what the model was shown, as a training file: <a href="/api/export/loss-reviews">JSON Lines</a> · <a href="/api/export/signals?table=lossreviews">CSV</a>.</p>
+        {causes.length ? <div className="table-wrap"><table className="small">
+          <thead><tr><th>Cause</th><th className="num">Reviews</th><th className="num">Knowable when written</th><th className="num">Partly</th></tr></thead>
+          <tbody>{causes.map((r) => <tr key={r.cause}><td>{r.label}</td><td className="num">{r.n}</td><td className="num">{r.knowable}</td><td className="num">{r.partly}</td></tr>)}</tbody>
+        </table></div> : null}
+        <div className="portfolio-table" style={{ maxHeight: 420 }}><table className="small">
+          <thead><tr><th>Card</th><th>Stock</th><th>Side</th><th className="num">Worst</th><th>Worst day</th><th>Cause</th><th>Knowable</th><th>What went wrong</th><th>Lesson</th></tr></thead>
+          <tbody>{lossRows.map((r) => <tr key={r.card_id}><td><a href={`/cards/${r.card_id}`}>#{r.card_id}</a></td><td>{r.symbol}</td><td>{r.direction}</td><td className="num">{Number(r.worst_pct).toFixed(1)}%</td><td>{String(r.worst_date).slice(0, 10)}</td><td style={{ whiteSpace: "normal", minWidth: 150 }}>{CAUSES[r.cause as keyof typeof CAUSES] ?? r.cause}</td><td>{r.knowable}</td><td style={{ whiteSpace: "normal", minWidth: 360 }}>{r.paragraph}</td><td style={{ whiteSpace: "normal", minWidth: 220 }}>{r.lesson}</td></tr>)}
+            {!lossRows.length ? <tr><td colSpan={9} className="muted">No reviews yet: the first are written within half an hour, a few a run.</td></tr> : null}</tbody>
+        </table></div>
       </section>
 
       <section className="card">

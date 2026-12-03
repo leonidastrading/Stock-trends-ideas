@@ -3,6 +3,7 @@ export const PUSH_CATEGORIES = [
   { id: "cards", label: "New promoted cards", about: "each new promoted card from the scout's desks" },
   { id: "stories", label: "Story-desk trades", about: "cards the story desk writes on breaking news (often late)" },
   { id: "reviews", label: "After the catalyst", about: "the verdict on a card once its catalyst has passed" },
+  { id: "lossreview", label: "What went wrong", about: "a card's stock fell 10% or more against it in the last three days: the cause and a paragraph on what went wrong" },
   { id: "invalidation", label: "Invalidation met", about: "a card's invalidation condition is met; its paper trade exits at the next open" },
   { id: "halts", label: "Halts and material 8-Ks", about: "a trading halt or a material 8-K on a stock with an open card (top priority)" },
   { id: "news", label: "Breaking news", about: "a headline on a stock with an open card, or a big story" },
