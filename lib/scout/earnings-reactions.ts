@@ -31,6 +31,8 @@ export const REACT = {
   minMovePct: 5,
   evening: { from: 17 * 60 + 30, to: 19 * 60 + 50 },
   morning: { from: 8 * 60 + 30, measureUntil: 9 * 60 + 25, to: 10 * 60 + 30 },
+  /** A reading older than this many minutes is taken again just before research. */
+  freshMin: 15,
   /** A small move is measured again within the same pass after this many minutes. */
   remeasureMin: 45,
   /** Stocks measured per call (one price request each). */
@@ -252,6 +254,21 @@ export async function runEarningsReactions(deps: import("./research").ResearchDe
       // Claimed first, so two calls never research the same report.
       const claim = await q(`UPDATE earnings_reactions SET outcome = 'researching', at = now() WHERE symbol = $1 AND report_date = $2 AND outcome = 'moved' RETURNING symbol`, [row.symbol, row.reportDate]);
       if (!claim.length) continue;
+      // A reading older than REACT.freshMin minutes is taken again, so research and the late rule see the price now.
+      if (Date.now() - Date.parse(row.measuredAt) > REACT.freshMin * 60_000) {
+        const close = sessionRows.find((s) => s.date === row.baseDate)?.close ?? "16:00";
+        const [d1, m1] = await Promise.all([
+          data.getDailyBars([row.symbol], addDays(today, -12), today, { feed: "sip", adjustment: "raw" }).catch(() => [] as DailyBar[]),
+          data.getMinuteBars!(row.symbol, new Date(etToIso(row.baseDate, close)), new Date(), "sip").catch(() => [] as MinuteBar[]),
+        ]);
+        const x = reactionOf(row.symbol, d1, m1, row.baseDate);
+        if (x) {
+          const still = Math.abs(x.pct) >= REACT.minMovePct;
+          await q(`UPDATE earnings_reactions SET price = $3, price_at = $4, reaction_pct = $5, measured_at = now(), outcome = $6 WHERE symbol = $1 AND report_date = $2`, [row.symbol, row.reportDate, x.price, x.at, x.pct, still ? "researching" : "small move"]);
+          if (!still) { out.push(`${row.symbol} now ${signed(x.pct)}, under ${REACT.minMovePct}%: not researched`); continue; }
+          row.price = x.price; row.priceAt = x.at; row.pct = x.pct;
+        }
+      }
       const snap = frozen.get(key(row));
       const releasedAt = new Date(etToIso(row.baseDate, "16:00"));
       const [pr, news, rev] = await Promise.all([
