@@ -67,12 +67,17 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
   let n = 0;
+  if (peek.lessons) {
+    const set = await import("./lessons").then(({ latestLessons }) => latestLessons()).catch(() => null);
+    console.log(set ? `card-peek lessons set #${set.id} at ${set.at}: ${set.lessons.length} lessons, ${set.reviewsN} reviews (${set.knowableN} knowable), ${set.winnersN} winners; causes ${set.causes.map((c) => `${c.cause} ${c.n}`).join(", ")}` : "card-peek lessons: no set yet"); n++;
+    for (const [i, l] of (set?.lessons ?? []).entries()) { console.log(`card-peek lesson ${i + 1} [${l.cause}; losers ${l.loserIds.join(",")}; winners ${l.winnerIds.join(",") || "none"}] ${l.rule} APPLIES TO: ${l.appliesWhen}`.slice(0, 1800)); n++; }
+  }
   if (peek.earningsFixes) for (const line of await peekEarningsFixes().catch((e) => [`peek earnings fixes failed: ${e instanceof Error ? e.message : e}`])) { console.log(line); n++; }
   if (peek.symbols?.length) for (const line of await peekSymbols(peek.symbols, peek.days ?? 10)) { console.log(line); n++; }
   for (const id of peek.ids) {
