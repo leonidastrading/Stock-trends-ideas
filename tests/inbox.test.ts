@@ -114,7 +114,7 @@ describe("Inbox format and track record", () => {
     const p = botPrompt("vadim/scout-inbox", "inbox");
     expect(p).toMatch(/commit it to the GitHub repository https:\/\/github\.com\/vadim\/scout-inbox, folder inbox\//);
     expect(p).toMatch(/inbox\/YYYY-MM-DD-<your-name>\.json/);
-    expect(p).toMatch(/"term" \(required\)/);
+    expect(p).toMatch(/- "term": a short name/);
     expect(botPrompt(null, "inbox")).toMatch(/the GitHub repository and folder Vadim gives you/);
     // A bare array and prose with a block still work; junk does not.
     expect(parseImport(JSON.stringify(INBOX_EXAMPLE.ideas)).items).toHaveLength(1);
@@ -212,19 +212,19 @@ describe("every idea in a bot's file is read, and nothing is left out in silence
     expect(fate({ mergedInto: null, cardId: null, lastOutcome: LEFT_OUT } as never)).toBe("left out");
   });
 
-  it("the prompt states the limits the reader enforces and how to name several uploads a day", async () => {
+  it("the prompt says what to write and where, and nothing else", async () => {
     const { botPrompt } = await import("@/lib/scout/inbox-spec");
     const { botOf } = await import("@/lib/scout/card-files");
     const p = botPrompt("vadim/scout-inbox", "inbox");
-    expect(p).toMatch(/at most 80 characters/);
-    expect(p).toMatch(/text, not true\/false/);
-    expect(p).toMatch(/exactly "long" or "short"/);
     expect(p).toMatch(/inbox\/YYYY-MM-DD-HHMM-<your-name>\.json/);
-    expect(p).toMatch(/from the last 14 days/);
-    // A bot filtered six ideas out itself on 3 Dec, reading "send a stock again only after that" as its own job.
-    expect(p).toMatch(/Do not filter repeats yourself/);
-    expect(p).toMatch(/do not read the other files in the folder/);
-    expect(p).not.toMatch(/Send a stock again only after/);
+    expect(p).toMatch(/Send every idea you find\. Do not skip repeats\./);
+    // A bot filtered six ideas out itself on 3 Dec from a line about the 14-day rule; the prompt no longer describes the scout's rules.
+    expect(p).not.toMatch(/14 days|Send a stock again/);
+    expect(p.split("\n").length).toBeLessThan(35);
+    // The example in the prompt is read as written.
+    const block = p.slice(p.indexOf("{"), p.lastIndexOf("}") + 1);
+    expect(parseImport(block).errors).toEqual([]);
+    expect(parseImport(block).items).toHaveLength(1);
     // The naming the prompt asks for, and the counters bots used before it, both give one bot.
     expect(botOf("inbox/2026-11-16-1305-my-research-bot.json")).toBe("my-research-bot");
     expect(botOf("inbox/2026-12-03-discord-dumbmoney-11.json")).toBe("discord-dumbmoney");
@@ -239,7 +239,7 @@ describe("no limit on ideas in a bot's JSON file", () => {
     const { botPrompt } = await import("@/lib/scout/inbox-spec");
     const p = botPrompt("vadim/scout-inbox", "inbox");
     expect(p).not.toMatch(/at most 12 ideas/i);
-    expect(p).toMatch(/No limit on the number of ideas in a file/);
+    expect(p).toMatch(/Send every idea you find/);
     const ideas = Array.from({ length: 30 }, (_, i) => ({ term: `Idea number ${i + 1}`, observation: `Company ${i + 1} said on 2026-12-01 that orders doubled.`, kind: "event", tickers: [`T${i}`] }));
     expect(parseImport(JSON.stringify({ bot: "b", ideas })).items).toHaveLength(30);
   });

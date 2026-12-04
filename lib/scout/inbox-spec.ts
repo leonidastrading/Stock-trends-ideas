@@ -2,8 +2,7 @@
  * The file format outside bots use to send ideas to the scout, and the prompt
  * to give such a bot. One source of truth for the Inbox tab and the README.
  */
-import { KINDS, SCOUT } from "@/config/scout";
-import { STORY_DAYS as DUPLICATE_DAYS } from "./scoreboard";
+import { KINDS } from "@/config/scout";
 import { SOURCE_TYPES } from "./source-types";
 
 export const INBOX_EXAMPLE = {
@@ -48,27 +47,28 @@ export const INBOX_FIELDS: Array<{ name: string; required: boolean; about: strin
   { name: "published_at", required: false, about: "when that source was published (YYYY-MM-DD, or with a time)" },
 ];
 
+/** The few fields a bot needs; the reader fills in or ignores the rest (the full list is on the Inbox tab). */
+const PROMPT_FIELDS = ["term", "observation", "tickers", "direction", "author", "source_url"] as const;
+
+/** The prompt to give a bot: what to write and where, and nothing else. */
 export function botPrompt(repo: string | null, path: string): string {
-  const where = repo ? `the GitHub repository https://github.com/${repo}, folder ${path}/ on the default branch` : `the GitHub repository and folder Vadim gives you (folder "${path}/")`;
-  return `Once a day (and whenever you find something worth acting on), write your trade ideas to a JSON file and commit it to ${where}.
+  const where = repo ? `the GitHub repository https://github.com/${repo}, folder ${path}/` : `the GitHub repository and folder Vadim gives you (folder "${path}/")`;
+  const idea = INBOX_EXAMPLE.ideas[0] as Record<string, unknown>;
+  const example = { bot: "<your-name>", ideas: [Object.fromEntries(PROMPT_FIELDS.map((k) => [k, idea[k]]))] };
+  return `Write your trade ideas to a JSON file and commit it to ${where}.
 
-File name: ${path}/YYYY-MM-DD-<your-name>.json (for example ${path}/2026-11-16-my-research-bot.json). For another upload on the same day put the UTC time after the date: ${path}/YYYY-MM-DD-HHMM-<your-name>.json (for example ${path}/2026-11-16-1305-my-research-bot.json). Keep <your-name> exactly the same in every file, with no counter after it: results are scored by that name. Never edit or delete a file you already uploaded.
+File name: ${path}/YYYY-MM-DD-<your-name>.json
+A second file on the same day: ${path}/YYYY-MM-DD-HHMM-<your-name>.json
+Use the same <your-name> every time. Never edit or delete a file you uploaded.
 
-The file is one JSON object, UTF-8, nothing else in the file:
-${JSON.stringify(INBOX_EXAMPLE, null, 2)}
+The file:
+${JSON.stringify(example, null, 2)}
 
-Fields of each idea:
-${INBOX_FIELDS.map((f) => `- "${f.name}"${f.required ? " (required)" : " (optional)"}: ${f.about}`).join("\n")}
+- "term": a short name for the idea.
+- "observation": what happened, with the numbers and dates.
+- "tickers": US stock symbols, the main one first.
+- "direction": "long" or "short"; leave it out if you have no view.
+- "author" and "source_url": who said it, and the link.
 
-Rules:
-- No limit on the number of ideas in a file: send every idea that is concrete and checkable, the strongest first; one idea per distinct thesis.
-- Put the facts, numbers and dates in "observation"; a reader with no other context should understand why the idea might move the stock.
-- Prefer ideas the market may not have priced yet: something changed recently and few are talking about it. Skip general market commentary and recaps of old news.
-- Symbols change hands (EchoStar moved from SATS to ECHO in 2026): check each ticker is the company's current US symbol and give the company name.
-- Valid JSON only: double quotes, no comments, no trailing commas.
-- Keep to the field types and limits above exactly. Text over its limit is cut, and an idea with no "term" or no "observation" is not researched.
-- Do not filter repeats yourself. Send every idea you find, including one on a stock that you or another bot sent before, and do not read the other files in the folder to decide what to send. The scout decides what is a repeat: it skips an idea only when it already has a card on that stock from the last ${DUPLICATE_DAYS} days, and it records every idea it skips, with the reason. An idea you leave out is never seen or scored.
-- Two ideas on the same first ticker in one file are merged into one, so put everything about one stock in one idea.
-
-The scout reads each new file within the hour and researches every idea with its own data. An idea its own measurements support becomes a thesis card, scored on paper against SPY as "Your bot"; an idea it finds no evidence for gets no card, and a short on a stock under $${SCOUT.minShortPrice} is not promoted. It never places orders.`;
+Send every idea you find. Do not skip repeats.`;
 }
