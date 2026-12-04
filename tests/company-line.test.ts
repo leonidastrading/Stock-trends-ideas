@@ -57,6 +57,8 @@ describe("a one-sided thesis is shown as one side", () => {
   it("drops the empty half some cards open with (cards #391 and #394)", () => {
     expect(tidyThesis("Long nothing; Short PLXS: after an officer or director departure filing knocked the stock down about 10%, it could fall further.")).toBe("Short PLXS: after an officer or director departure filing knocked the stock down about 10%, it could fall further.");
     expect(tidyThesis("Long nothing, Short ASH: with Evonik walking away, the premium could leak out.")).toBe("Short ASH: with Evonik walking away, the premium could leak out.");
+    expect(tidyThesis("Long nothing is not allowed, so: Short QSPC: the space company lost about 47% in a week.")).toBe("Short QSPC: the space company lost about 47% in a week.");
+    expect(tidyThesis("Short QSPC: nothing is not allowed, so: it fell.")).toBe("Short QSPC: nothing is not allowed, so: it fell.");
     expect(tidyThesis("Short nothing; long GPN: a buyer is circling.")).toBe("Long GPN: a buyer is circling.");
     expect(tidyThesis("Long GPN: a buyer is circling.")).toBe("Long GPN: a buyer is circling.");
     // A real pair is left alone.

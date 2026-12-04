@@ -24,10 +24,11 @@ export async function cardTheses(ids?: number[]): Promise<Map<number, string>> {
 
 /**
  * Pure: a thesis as shown. Some cards open a one-sided idea as if it were a pair ("Long nothing; Short PLXS: ...",
- * "Short nothing, Long X: ..."): the empty half is left out on screen. The logged card is not changed.
+ * "Short nothing, Long X: ..."), or catch themselves doing it mid-sentence ("Long nothing is not allowed, so: Short
+ * QSPC: ..."): the empty half is left out on screen. The logged card is not changed.
  */
 export function tidyThesis(t: string): string {
-  const cut = t.replace(/^\s*(?:long|short)\s+(?:nothing|none|n\/a)\s*[;,.:–—-]\s*/i, "");
+  const cut = t.replace(/^\s*(?:long|short)\s+(?:nothing|none|n\/a)(?:\s+is\s+not\s+allowed)?\s*[;,.:–—-]\s*(?:so\s*[:,]\s*)?/i, "");
   // Only what was cut is tidied: any other thesis is shown exactly as written.
   return cut === t ? t : cut.replace(/^([a-z])/, (m) => m.toUpperCase());
 }
