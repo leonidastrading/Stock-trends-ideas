@@ -154,3 +154,13 @@ describe("news lateness: compared with the stock's own normal coverage", async (
     expect(applyGates(sampleCard(), m({ newsStories30d: 25 })).status).toBe("late");
   });
 });
+
+describe("a stock with no US price history", () => {
+  it("gets no card when it is listed, and keeps its card when it is not listed yet", async () => {
+    const { untrackable } = await import("@/lib/scout/research");
+    expect(untrackable(false, ["no US price data for NTZ (foreign or unlisted symbol?): not tracked"])).toBe(true);
+    expect(untrackable(false, ["NEWCO is not a listed symbol now; kept as named", "no US price data for NEWCO (foreign or unlisted symbol?): not tracked"])).toBe(false);
+    expect(untrackable(true, [])).toBe(false);
+    expect(untrackable(undefined, [])).toBe(false);
+  });
+});

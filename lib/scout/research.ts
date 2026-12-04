@@ -291,6 +291,12 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   }
   if (identity.notes.length) gated = { ...gated, notes: [...identity.notes, ...gated.notes] };
   if (identity.noValidTicker) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, "not promoted: no ticker that is still the named company's stock"] };
+  // No US price history for a listed symbol (NTZ, card #746): the call could never be tracked or scored, so no card is
+  // written (4 Dec 2026, Vadim's choice). A stock that is not listed yet keeps its card: the listing watch follows it once it trades.
+  if (untrackable(measured.hasPrices, gated.notes)) {
+    const reason = `no US price data for ${gated.card.tickers[0].symbol} (foreign or thinly traded), so it could not be tracked: no card`;
+    return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
+  }
 
   // The model may have chosen a different stock than the hint, or a parallel import may have just logged the same call.
   const late = duplicateOf(await recentCalls(), { origin: input.origin, term: input.term, symbol: gated.card.tickers[0].symbol, direction: gated.card.direction, now: deps.now });
@@ -396,4 +402,9 @@ export async function verifyTickers(card: Card, deps: ResearchDeps): Promise<{ c
   let fixed: Card = { ...card, tickers: kept };
   for (const c of correctedTickers(notes)) fixed = { ...renameTickerInText(fixed, c.from, c.to), tickers: kept };
   return { card: fixed, notes, noValidTicker: false };
+}
+
+/** Pure: a call on a listed symbol with no US price history. It cannot be tracked, so it gets no card; a symbol not listed yet does (it is followed once it trades). */
+export function untrackable(hasPrices: boolean | undefined, notes: string[]): boolean {
+  return hasPrices === false && !notes.some((n) => /is not a listed symbol now|does not trade/.test(n));
 }
