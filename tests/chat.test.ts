@@ -63,6 +63,17 @@ describe("briefing and threads (PGlite)", () => {
     expect(t.messages.map((m) => m.content)).toEqual(["hi", "hello", "and?", "more"]);
     expect((await store.recentChatThreads())[0]).toMatchObject({ id, first: "hi", turns: 2 });
   });
+
+  it("each login has its own chats: the second login's are not listed or opened by the owner, nor the owner's by it", async () => {
+    const mine = await store.createChatThread("BRIEFING owner");
+    const theirs = await store.createChatThread("BRIEFING second", 2);
+    await store.appendChat(theirs, [{ role: "user", content: "is this on", at: "2026-12-04T01:40:00Z" }]);
+    expect((await store.getChatThread(theirs, 2))!.messages.map((m) => m.content)).toEqual(["is this on"]);
+    expect(await store.getChatThread(theirs)).toBeNull();
+    expect(await store.getChatThread(mine, 2)).toBeNull();
+    expect((await store.recentChatThreads(15, 2)).map((t) => t.id)).toEqual([theirs]);
+    expect((await store.recentChatThreads(15)).map((t) => t.id)).not.toContain(theirs);
+  });
 });
 
 describe("asking from a card", () => {

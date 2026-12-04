@@ -7,12 +7,12 @@ import { authUser, basicHeader, makeSession, SESSION_COOKIE, SESSION_DAYS, sessi
  * /api/cards/<id>, own bearer token). After one successful sign-in the
  * browser gets a signed cookie, so new tabs and phone browsers do not ask again; with a valid cookie the request is
  * passed on with the login header added, so every route's own check keeps working. A second login (DASHBOARD_USER2 /
- * DASHBOARD_PASSWORD2) reads everything and keeps its own Favorites; anything else it tries to change is refused here.
+ * DASHBOARD_PASSWORD2) reads everything, chats with the scout and keeps its own Favorites; anything else it tries to change is refused here.
  */
 export async function proxy(request: NextRequest) {
   // The read-only card API (GET /api/cards/<id>) takes only its own bearer token, never the site login.
   if (isCardApiRequest(request.nextUrl.pathname, request.method)) return NextResponse.next();
-  const refused = () => NextResponse.json({ error: "This login can read every page and keep its own Favorites; it cannot change anything else." }, { status: 403 });
+  const refused = () => NextResponse.json({ error: "This login can read every page, chat with the scout and keep its own Favorites; it cannot change anything else." }, { status: 403 });
   const signedIn = authUser(request.headers.get("authorization"));
   if (signedIn) {
     if (signedIn === 2 && !viewerMay(request.nextUrl.pathname, request.method)) return refused();

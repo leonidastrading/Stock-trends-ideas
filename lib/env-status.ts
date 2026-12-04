@@ -7,7 +7,7 @@ export function envStatus(env: NodeJS.ProcessEnv = process.env): EnvStatus[] {
     row("DATABASE_URL", true, "database"),
     row("DASHBOARD_USER", true, "dashboard login"),
     row("DASHBOARD_PASSWORD", true, "dashboard login"),
-    row("DASHBOARD_USER2", false, "second login (reads everything, own Favorites, changes nothing)"),
+    row("DASHBOARD_USER2", false, "second login (reads everything, own chats and Favorites, changes nothing else)"),
     row("DASHBOARD_PASSWORD2", false, "second login"),
     row("CRON_SECRET", true, "cron"),
     row("ANTHROPIC_API_KEY", true, "model"),

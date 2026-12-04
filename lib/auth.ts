@@ -8,8 +8,8 @@ function safeEqual(a: string, b: string): boolean {
 
 /**
  * Who is signing in. 1 is the owner (DASHBOARD_USER / DASHBOARD_PASSWORD). 2 is the second login, there only when
- * both DASHBOARD_USER2 and DASHBOARD_PASSWORD2 are set: it can open every page and keeps its own Favorites, and
- * cannot change anything else (viewerMay).
+ * both DASHBOARD_USER2 and DASHBOARD_PASSWORD2 are set: it can open every page, chat with the scout (its own chats) and
+ * keeps its own Favorites, and cannot change anything else (viewerMay).
  */
 export type Who = 1 | 2;
 
@@ -41,13 +41,17 @@ export function checkBasicAuth(header: string | null, env: Record<string, string
   return authUser(header, env) !== null;
 }
 
+/** What the second login may send besides reading: its own Favorites, and questions to the scout (its own chats). */
+const VIEWER_POSTS = new Set(["/api/favorites", "/api/chat"]);
+
 /**
- * What the second login may do: read any page or data (GET), and star or unstar a card on its own Favorites. Not the
- * broker connection, and nothing that writes: no research, notes, settings, sends or chat.
+ * What the second login may do: read any page or data (GET), star or unstar a card on its own Favorites, and chat
+ * with the scout (the chat reads and answers; it changes nothing). Not the broker connection, and nothing that
+ * writes to the scout: no research, notes, settings or sends.
  */
 export function viewerMay(pathname: string, method: string): boolean {
   const m = method.toUpperCase();
-  if (m === "POST") return pathname === "/api/favorites";
+  if (m === "POST") return VIEWER_POSTS.has(pathname);
   if (m !== "GET" && m !== "HEAD") return false;
   return !pathname.startsWith("/api/schwab");
 }

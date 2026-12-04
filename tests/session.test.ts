@@ -56,10 +56,14 @@ describe("the second login", () => {
     expect(await makeSession(env, now, 2)).toBeNull();
   });
 
-  it("can read every page and star cards, and change nothing else", () => {
+  it("can read every page, star cards and chat with the scout, and change nothing else", () => {
     expect(viewerMay("/ideas", "GET")).toBe(true);
     expect(viewerMay("/api/cards/12", "GET")).toBe(true);
     expect(viewerMay("/api/favorites", "POST")).toBe(true);
+    expect(viewerMay("/api/chat", "POST")).toBe(true);
+    expect(viewerMay("/api/chat", "GET")).toBe(true);
+    expect(viewerMay("/api/chat/anything", "POST")).toBe(false);
+    expect(viewerMay("/api/notice", "POST")).toBe(false);
     expect(viewerMay("/api/research", "POST")).toBe(false);
     expect(viewerMay("/api/settings", "POST")).toBe(false);
     expect(viewerMay("/api/settings", "PUT")).toBe(false);

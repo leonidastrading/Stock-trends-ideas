@@ -1050,12 +1050,13 @@ export async function optionsLogStatus(): Promise<{ stocks: number; latest: stri
 export interface ChatMessage { role: "user" | "assistant"; content: string; at: string }
 export interface ChatThread { id: number; createdAt: string; briefing: string; messages: ChatMessage[] }
 
-export async function createChatThread(briefing: string): Promise<number> {
-  return Number((await q(`INSERT INTO chat_threads (briefing) VALUES ($1) RETURNING id`, [briefing]))[0].id);
+/** Chats belong to the login that started them (1 the owner, 2 the second login): each lists and opens only its own. */
+export async function createChatThread(briefing: string, owner: 1 | 2 = 1): Promise<number> {
+  return Number((await q(`INSERT INTO chat_threads (briefing, owner) VALUES ($1, $2) RETURNING id`, [briefing, owner]))[0].id);
 }
 
-export async function getChatThread(id: number): Promise<ChatThread | null> {
-  const r = (await q(`SELECT id, created_at, briefing, messages FROM chat_threads WHERE id = $1`, [id]))[0];
+export async function getChatThread(id: number, owner: 1 | 2 = 1): Promise<ChatThread | null> {
+  const r = (await q(`SELECT id, created_at, briefing, messages FROM chat_threads WHERE id = $1 AND owner = $2`, [id, owner]))[0];
   return r ? { id: Number(r.id), createdAt: iso(r.created_at)!, briefing: r.briefing, messages: (r.messages ?? []) as ChatMessage[] } : null;
 }
 
@@ -1063,8 +1064,8 @@ export async function appendChat(id: number, msgs: ChatMessage[]): Promise<void>
   await q(`UPDATE chat_threads SET messages = messages || $2::jsonb, updated_at = now() WHERE id = $1`, [id, JSON.stringify(msgs)]);
 }
 
-export async function recentChatThreads(limit = 15): Promise<Array<{ id: number; createdAt: string; first: string | null; turns: number }>> {
-  return (await q(`SELECT id, created_at, messages->0->>'content' AS first, jsonb_array_length(messages) AS n FROM chat_threads ORDER BY updated_at DESC LIMIT $1`, [limit]))
+export async function recentChatThreads(limit = 15, owner: 1 | 2 = 1): Promise<Array<{ id: number; createdAt: string; first: string | null; turns: number }>> {
+  return (await q(`SELECT id, created_at, messages->0->>'content' AS first, jsonb_array_length(messages) AS n FROM chat_threads WHERE owner = $2 ORDER BY updated_at DESC LIMIT $1`, [limit, owner]))
     .map((r) => ({ id: Number(r.id), createdAt: iso(r.created_at)!, first: r.first ?? null, turns: Math.floor(Number(r.n ?? 0) / 2) }));
 }
 

@@ -460,6 +460,8 @@ CREATE TABLE IF NOT EXISTS chat_threads (
   messages jsonb NOT NULL DEFAULT '[]'::jsonb,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- Whose chat it is: 1 the owner, 2 the second login (each sees and continues only its own).
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS owner smallint NOT NULL DEFAULT 1;
 
 -- Trump's Truth Social posts (from the trumpstruth.org archive), each with the model's market read; never edited.
 CREATE TABLE IF NOT EXISTS truth_posts (

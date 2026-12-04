@@ -424,8 +424,8 @@ the day and the candidates page says so. Each source has a per-host rate limit a
 1. **Deploy** this repo on Vercel. Create a Neon database (Storage → Create → Neon) and connect it; that adds
    `DATABASE_URL`. Tables are created on first use (or run `npm run db:migrate`).
 2. **Environment variables** (see `.env.example`): `DASHBOARD_USER` / `DASHBOARD_PASSWORD` (basic auth on every page
-   and API; an optional second login, `DASHBOARD_USER2` / `DASHBOARD_PASSWORD2`, reads every page and keeps its own
-   Favorites, and cannot change anything else), `CRON_SECRET` (Vercel sends it to the cron routes), `ANTHROPIC_API_KEY`, and Alpaca market-data keys
+   and API; an optional second login, `DASHBOARD_USER2` / `DASHBOARD_PASSWORD2`, reads every page, chats with the scout
+   (its own chats) and keeps its own Favorites, and cannot change anything else), `CRON_SECRET` (Vercel sends it to the cron routes), `ANTHROPIC_API_KEY`, and Alpaca market-data keys
    (`ALPACA_API_KEY_ID` / `ALPACA_API_SECRET_KEY`; read-only use). Optional: `SEC_USER_AGENT`, `YOUTUBE_API_KEY`, Reddit
    OAuth, Resend (`RESEND_API_KEY`, `ALERT_EMAIL`, `DASHBOARD_URL`).
 3. **Swing ideas log**: `SWING_API_URL` (the spx-ai-agent deployment, no path), `SWING_API_USER` / `SWING_API_PASSWORD`

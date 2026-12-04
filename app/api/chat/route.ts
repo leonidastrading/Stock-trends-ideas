@@ -2,7 +2,7 @@ import { marketDataFromEnv } from "@/lib/alpaca";
 import { ATTACHED, CARD_ATTACHED, shownUserText } from "@/lib/scout/chat-text";
 import { after, NextResponse } from "next/server";
 import { z } from "zod";
-import { checkBasicAuth } from "@/lib/auth";
+import { authUser } from "@/lib/auth";
 import { hasDatabase } from "@/lib/db";
 import { buildBriefing, CHAT_MAX_CHARS, cardQuestion, chatTurn } from "@/lib/scout/chat";
 import * as store from "@/lib/scout/store";
@@ -13,27 +13,30 @@ export const maxDuration = 300;
 
 const body = z.object({ thread: z.number().int().positive().optional(), cardId: z.number().int().positive().optional(), fromCard: z.boolean().optional(), message: z.string().trim().min(1).max(CHAT_MAX_CHARS, `That message is too long (over ${CHAT_MAX_CHARS.toLocaleString("en-US")} characters). Split it into parts.`) });
 
-/** A thread's messages (for reloading the page). */
+/** A thread's messages (for reloading the page). Each login opens only its own chats. */
 export async function GET(request: Request) {
-  if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const who = authUser(request.headers.get("authorization"));
+  if (!who) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const id = Number(new URL(request.url).searchParams.get("thread"));
-  const t = id > 0 ? await store.getChatThread(id) : null;
+  const t = id > 0 ? await store.getChatThread(id, who) : null;
   if (!t) return NextResponse.json({ ok: false, errors: ["no such chat"] }, { status: 404 });
   return NextResponse.json({ ok: true, thread: t.id, createdAt: t.createdAt, briefingChars: t.briefing.length, messages: t.messages });
 }
 
 /** Send a message; the reply streams back as plain text. A new chat starts from a fresh briefing. */
 export async function POST(request: Request) {
-  if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const who = authUser(request.headers.get("authorization"));
+  if (!who) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!hasDatabase()) return NextResponse.json({ ok: false, errors: ["database not connected"] }, { status: 503 });
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, errors: parsed.error.issues.map((i) => i.message) }, { status: 422 });
-  let thread = parsed.data.thread ? await store.getChatThread(parsed.data.thread) : null;
+  // A thread number that is not this login's own (the other login used this browser) starts a new chat.
+  let thread = parsed.data.thread ? await store.getChatThread(parsed.data.thread, who) : null;
   // A question asked from a card or rumor starts a fresh chat when the open one's data is over 12 hours old.
   if (thread && (parsed.data.cardId || parsed.data.fromCard) && Date.now() - Date.parse(thread.createdAt) > 12 * 3600_000) thread = null;
   if (!thread) {
-    const id = await store.createChatThread(await buildBriefing());
-    thread = (await store.getChatThread(id))!;
+    const id = await store.createChatThread(await buildBriefing(), who);
+    thread = (await store.getChatThread(id, who))!;
   }
   const t = thread;
   // Asked from a card: the whole card and its paper track go with the question (and stay in the chat's history).
