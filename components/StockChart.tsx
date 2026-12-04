@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import TvChart from "@/components/TvChart";
-import { findCrashBounce, type Bar, type CrashBounce } from "@/lib/market/crash-bounce";
+import { findThreeB, THREE_B, type Bar, type ThreeB } from "@/lib/market/three-b";
 
 interface BarsReply { symbol: string; bars: Bar[]; raw?: Array<[string, number, number]>; feed?: string; earnings: string[]; next: string | null; nextBasis: string | null; error?: string; name?: string | null; ext?: { price: number; pct: number; label: string; at: string | null } | null }
 /**
@@ -44,7 +44,7 @@ const sma = (bars: Bar[], n: number) => bars.map((b, i) => (i + 1 < n ? null : {
 /**
  * The scout's own chart (TradingView's open-source Lightweight Charts, fed with whole-market daily bars), so it can mark
  * what the embedded TradingView chart can't: every earnings release (SEC 8-K item 2.02) as a thin line, the next
- * expected report in its real place on the calendar, the card's paper entry, and the crash-and-bounce short setup.
+ * expected report in its real place on the calendar, the card's paper entry, and the 3b short setup.
  * Ranges, daily or weekly bars, moving averages, log scale and volume are on the toolbar; drawing tools are in the
  * TradingView tab.
  */
@@ -63,7 +63,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
   const [show, setShow] = useState(false);
   const [res, setRes] = useState<BarsReply | null>(null);
   const [state, setState] = useState<{ error?: string; legend?: string }>({});
-  const [setups, setSetups] = useState<CrashBounce[]>([]);
+  const [setups, setSetups] = useState<ThreeB[]>([]);
   // Shorter on phones (set after the first render, so the server and browser render the same thing).
   const [h, setH] = useState(height);
   useEffect(() => { if (window.matchMedia?.("(max-width: 640px)").matches) setH(Math.min(height, 460)); }, [height]);
@@ -86,7 +86,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
     fetch(`/api/bars/${encodeURIComponent(symbol)}`).then((r) => r.json() as Promise<BarsReply>).then((r) => {
       if (r.error || !r.bars?.length) { setState({ error: r.error ?? "no price data" }); return; }
       setRes(r);
-      setSetups(findCrashBounce(r.bars, r.raw?.length ? new Map(r.raw.map(([d, c, v]) => [d, { c, v }])) : undefined));
+      setSetups(findThreeB(r.bars, r.raw?.length ? new Map(r.raw.map(([d, c, v]) => [d, { c, v }])) : undefined));
     }).catch(() => setState({ error: "could not load the chart" }));
   }, [show, res, symbol]);
 
@@ -165,7 +165,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
         }
         }
       }
-      // The crash-and-bounce short setup (daily bars only): peak, first low, the 50% level, and the trade once it starts.
+      // The 3b short setup (daily bars only): peak, first low, the 50% level, and the trade once it starts.
       if (prefs.setup && !prefs.weekly) {
         for (const s of setups) {
           const end = s.until;
@@ -180,7 +180,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
             const stopAt = s.exit?.date ?? end;
             seg(s.entry.date, stopAt, s.stop, neg, lib.LineStyle.Solid, s.exit ? "" : "stop");
             seg(s.entry.date, stopAt, s.target, pos, lib.LineStyle.Solid, s.exit ? "" : "target");
-            marks.push({ time: s.entry.date, position: "aboveBar", color: neg, shape: "arrowDown", text: `short $${s.entry.price.toFixed(2)}` });
+            marks.push({ time: s.entry.date, position: "aboveBar", color: neg, shape: "arrowDown", text: `short $${s.entry.price.toFixed(2)}${s.filters.ok ? "" : " (fails the filters)"}` });
             if (s.exit) marks.push({ time: s.exit.date, position: "belowBar", color: s.exit.reason === "target" ? pos : s.exit.reason === "stop" ? neg : accent, shape: "arrowUp", text: `cover (${s.exit.reason}) ${s.returnPct! >= 0 ? "+" : ""}${s.returnPct}%` });
           }
         }
@@ -290,7 +290,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
           {[20, 50, 200].map((n) => <button key={n} type="button" className={prefs.ma.includes(n) ? "active" : ""} onClick={() => toggleMa(n)} title={`${n}-${prefs.weekly ? "week" : "day"} moving average`}><span className="ma-dot" style={{ background: MA_COLORS[n] }} />MA {n}</button>)}
           <button type="button" className={prefs.log ? "active" : ""} onClick={() => set({ log: !prefs.log })} title="Logarithmic price scale">Log</button>
           <button type="button" className={prefs.volume ? "active" : ""} onClick={() => set({ volume: !prefs.volume })}>Volume</button>
-          <button type="button" className={prefs.setup ? "active" : ""} onClick={() => set({ setup: !prefs.setup })} title="Run-up, crash, bounce to the 50% level, short the break (daily bars)">Crash-bounce{setups.length ? ` (${setups.length})` : ""}</button>
+          <button type="button" className={prefs.setup ? "active" : ""} onClick={() => set({ setup: !prefs.setup })} title="3b shorts, rules v3: a 5x run-up, a fall of 44% or more, a bounce to the 50% level, short the break (daily bars)">3b shorts{setups.length ? ` (${setups.length})` : ""}</button>
         </>}
       </div>
       {tab === "tv" ? <TvChart symbol={symbol} tvSymbol={tvSymbol} height={height} /> : (
@@ -312,14 +312,15 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
             <div className="small setup-list">
               {setups.slice().reverse().map((s, i) => (
                 <div key={s.peak.date} className={i === 0 ? "" : "muted"}>
-                  <b>{s === latest ? "Crash-bounce setup" : "Earlier setup"}:</b> peak ${s.peak.price.toFixed(2)} on {fmtDay(s.peak.date)} ({s.peak.runUp}× its 1-year low) → fell {s.firstLow.dropPct}% to ${s.firstLow.price.toFixed(2)} ({fmtDay(s.firstLow.date)}) → 50% level ${s.level.toFixed(2)}
+                  <b>{s === latest ? "3b short setup" : "Earlier 3b setup"}:</b> peak ${s.peak.price.toFixed(2)} on {fmtDay(s.peak.date)} ({s.peak.runUp}× its 1-year low) → fell {s.firstLow.dropPct}% to ${s.firstLow.price.toFixed(2)} ({fmtDay(s.firstLow.date)}, {s.firstLow.daysFromPeak} trading days after the peak) → 50% level ${s.level.toFixed(2)}
                   {s.trigger ? <>, reached {fmtDay(s.trigger.date)}</> : null}
-                  {s.entry ? <> → short ${s.entry.price.toFixed(2)} on {fmtDay(s.entry.date)}, stop ${s.stop?.toFixed(2)}, target ${s.target.toFixed(2)}</> : null}
-                  {". "}<span className={s.status === "closed" ? (s.returnPct! >= 0 ? "pos" : "neg") : s.status === "cancelled" ? "muted" : "warn"}>{s.note}{s.returnPct !== null ? ` Result ${s.returnPct >= 0 ? "+" : ""}${s.returnPct}% on the short${s.status === "short open" ? " so far" : ""}.` : ""}</span>
-                  {!s.filters.ok && <span className="warn"> Fails the filters: {s.filters.why.join("; ")}.</span>}
+                  {s.entry && s.stop ? <> → short ${s.entry.price.toFixed(2)} on {fmtDay(s.entry.date)}; stop ${s.stop.toFixed(2)} ({s.stopBasis === "bounce high" ? "the bounce high" : `the ${THREE_B.minStopPct}% minimum; the bounce high was $${s.bounceHigh?.toFixed(2)}`}, {((s.stop / s.entry.price - 1) * 100).toFixed(1)}% above the entry); target ${s.target.toFixed(2)} (90% of the first low); size {s.sizePct}% of the account ({THREE_B.riskPct}% risk)</> : null}
+                  {". "}<span className={s.status === "closed" ? (s.returnPct! >= 0 ? "pos" : "neg") : s.status === "cancelled" ? "muted" : "warn"}>{s.note}{s.returnPct !== null ? ` Result ${s.returnPct >= 0 ? "+" : ""}${s.returnPct}% on the short${s.accountPct !== null ? `, ${s.accountPct >= 0 ? "+" : ""}${s.accountPct}% on the account` : ""}${s.status === "short open" ? " so far" : ""}.` : ""}</span>
+                  {!s.filters.ok && <span className="warn"> Fails the 3b filters, so not a 3b trade: {s.filters.why.join("; ")}.</span>}
+                  {s.filters.flags.length > 0 && <span className="muted"> Flagged: {s.filters.flags.join("; ")}.</span>}
                 </div>
               ))}
-              <div className="muted">Real stocks and ADRs only (no leveraged ETFs or SPACs): check that yourself. Prices are split-adjusted; the $10 test uses the actual traded price.</div>
+              <div className="muted">3b rules v3 (28 Nov), on daily highs and lows. Stop: the highest high from the trigger day to the day before the entry, never closer than {THREE_B.minStopPct}% above the entry. Target: 90% of the first low. Time: the close {THREE_B.holdDays} trading days after the entry. A day that touches both stop and target counts as the stop. Stocks, ETFs and ADRs all count; a SPAC is not detected here. Prices are split-adjusted; the $10 test uses the actual traded price.</div>
             </div>
           )}
         </>

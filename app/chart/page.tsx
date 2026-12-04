@@ -7,7 +7,7 @@ import * as store from "@/lib/scout/store";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Any stock's scout chart: earnings lines, the crash-bounce setup, ranges and averages. /chart?symbol=STRO */
+/** Any stock's scout chart: earnings lines, the 3b short setup, ranges and averages. /chart?symbol=STRO */
 export default async function ChartPage({ searchParams }: { searchParams: Promise<{ symbol?: string }> }) {
   if (!hasDatabase()) return <SetupNotice />;
   const raw = ((await searchParams).symbol ?? "").trim().toUpperCase().replace(/^\$/, "");
@@ -25,7 +25,7 @@ export default async function ChartPage({ searchParams }: { searchParams: Promis
       {mine.length > 0 && (
         <p className="small">Scout cards on {symbol} (last year): {mine.slice(0, 12).map((c, i) => <span key={c.id}>{i ? " · " : ""}<a href={`/cards/${c.id}`}><span className={c.direction === "long" ? "pos" : "neg"}>{c.direction === "long" ? "▲" : "▼"}</span> #{c.id}</a> <span className="muted">{c.createdAt.slice(0, 10)}</span></span>)}</p>
       )}
-      {symbol ? <StockChart key={symbol} symbol={symbol} tvSymbol={tvSymbol(symbol, info?.exchange)} /> : <p className="small muted">Type a ticker to see its daily chart with earnings dates and the crash-and-bounce short setup.</p>}
+      {symbol ? <StockChart key={symbol} symbol={symbol} tvSymbol={tvSymbol(symbol, info?.exchange)} /> : <p className="small muted">Type a ticker to see its daily chart with earnings dates and the 3b short setup.</p>}
     </>
   );
 }
