@@ -87,3 +87,38 @@ describe("calibrated versions", () => {
     }
   });
 });
+
+describe("when is a call late", () => {
+  it("counts the 30-day move in the call's own direction", async () => {
+    const { moveToward, moveBand } = await import("@/lib/scout/scoreboard");
+    const card = (move: number, notes: string[] = []) => ({ gateNotes: notes, card: { lateness: { stock_move_30d_pct: move } } });
+    expect(moveToward(card(-34.5), "long")).toBe(-34.5); // IBIT, card #697: a long after a 34.5% fall goes against the move
+    expect(moveToward(card(-34.5), "short")).toBe(34.5); // the same fall is a short's own direction
+    expect(moveToward(card(12, ["stock move not measured (price data unavailable); model's own figure kept"]), "long")).toBeNull();
+    expect(moveBand(-34.5)).toBe("30% or more against the call");
+    expect(moveBand(-20)).toBe("15% to 30% against");
+    expect(moveBand(0)).toBe("within 5% either way");
+    expect(moveBand(30)).toBe("15% to 30% the call's way"); // the gate is "more than 30%"
+    expect(moveBand(30.1)).toBe("more than 30% the call's way");
+    expect(moveBand(null)).toBeNull();
+  });
+
+  it("reads why a card was marked late from its gate notes", async () => {
+    const { lateReason } = await import("@/lib/scout/scoreboard");
+    expect(lateReason({ status: "promoted", gateNotes: [] })).toBe("promoted (not late)");
+    expect(lateReason({ status: "late", gateNotes: ["model itself judged the idea already obvious"] })).toBe("late: the scout's own judgement only");
+    expect(lateReason({ status: "late", gateNotes: ["stock up 41.0% in 30 days (gate: 30%)", "25 mainstream stories in 30 days (gate: 20)"] })).toBe("late: stock up more than 30% in 30 days");
+    expect(lateReason({ status: "late", gateNotes: ["25 mainstream stories in 30 days (gate: 20, and 2x its usual 4 a month)"] })).toBe("late: heavy news coverage");
+    expect(lateReason({ status: "not_promoted", gateNotes: [] })).toBeNull();
+  });
+
+  it("groups open and closed calls, open ones at their latest close", async () => {
+    const { splitMarked } = await import("@/lib/scout/scoreboard");
+    const rounds = [toRound(idea(1, 0.05), "you", null, false), toRound(idea(2, -0.02, false), "you", null, false), toRound(idea(3, 0.01, false), "you", null, false), toRound(idea(4, null, false), "you", null, false)];
+    const rows = splitMarked(rounds, (r) => (r.cardId === 3 ? "b" : "a"), ["a", "b", "c"]);
+    expect(rows).toEqual([
+      { key: "a", calls: 2, ahead: 1, aheadRate: 0.5, avg: 15, median: 15, closed: 1, wins: 1 }, // #4 has no SPY mark yet: left out
+      { key: "b", calls: 1, ahead: 1, aheadRate: 1, avg: 10, median: 10, closed: 0, wins: 0 },
+    ]);
+  });
+});

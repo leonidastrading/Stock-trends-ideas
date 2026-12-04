@@ -67,8 +67,8 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
@@ -92,6 +92,23 @@ export async function runCardPeek(origin: string, peek: { rev: number; ids: numb
     const set = await import("./lessons").then(({ latestLessons }) => latestLessons()).catch(() => null);
     console.log(set ? `card-peek lessons set #${set.id} at ${set.at}: ${set.lessons.length} lessons, ${set.reviewsN} reviews (${set.knowableN} knowable), ${set.winnersN} winners; causes ${set.causes.map((c) => `${c.cause} ${c.n}`).join(", ")}` : "card-peek lessons: no set yet"); n++;
     for (const [i, l] of (set?.lessons ?? []).entries()) { console.log(`card-peek lesson ${i + 1} [${l.cause}; losers ${l.loserIds.join(",")}; winners ${l.winnerIds.join(",") || "none"}] ${l.rule} APPLIES TO: ${l.appliesWhen}`.slice(0, 1800)); n++; }
+  }
+  if (peek.lateness) {
+    try {
+      const [cards, tracks] = await Promise.all([store.allCards(), store.allTracks()]);
+      const { loadIdeas } = await import("./ideas-load");
+      const sb = await import("./scoreboard");
+      const byId = new Map(cards.map((c) => [c.id, c]));
+      const rounds = (await loadIdeas(cards, tracks)).map((i) => sb.toRound(i, "you", null, false));
+      const band = (r: { cardId: number; direction: "long" | "short" }) => { const c = byId.get(r.cardId); return c ? sb.moveBand(sb.moveToward(c, r.direction)) : null; };
+      const line = (r: import("./scoreboard").MarkedRow) => `${r.key}: ${r.calls} calls, ${r.ahead} ahead (${Math.round((r.aheadRate ?? 0) * 100)}%), per call ${r.avg}, middle ${r.median}, closed ${r.closed} (won ${r.wins})`;
+      const tables: [string, import("./scoreboard").MarkedRow[]][] = [
+        ["all", sb.splitMarked(rounds, band, sb.MOVE_BANDS)], ["longs", sb.splitMarked(rounds.filter((r) => r.direction === "long"), band, sb.MOVE_BANDS)], ["shorts", sb.splitMarked(rounds.filter((r) => r.direction === "short"), band, sb.MOVE_BANDS)],
+        ["reason", sb.splitMarked(rounds, (r) => { const c = byId.get(r.cardId); return c ? sb.lateReason(c) : null; }, sb.LATE_REASONS)],
+      ];
+      console.log(`card-peek lateness: ${rounds.length} calls, points per $${sb.STAKE} vs SPY, open calls at the latest close`); n++;
+      for (const [name, rows] of tables) for (const r of rows) { console.log(`card-peek lateness ${name} | ${line(r)}`); n++; }
+    } catch (e) { console.log(`card-peek lateness failed: ${e instanceof Error ? e.message : String(e)}`); n++; }
   }
   if (peek.earningsFixes) for (const line of await peekEarningsFixes().catch((e) => [`peek earnings fixes failed: ${e instanceof Error ? e.message : e}`])) { console.log(line); n++; }
   if (peek.symbols?.length) for (const line of await peekSymbols(peek.symbols, peek.days ?? 10)) { console.log(line); n++; }

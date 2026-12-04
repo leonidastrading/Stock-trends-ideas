@@ -14,7 +14,7 @@ import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
 import { droppedRepeatCounts } from "@/lib/scout/scored";
 import { repeatCards } from "@/lib/scout/dedupe";
-import { boardLines, byKind, byVerdict, calibration, PLAYER_LABEL, PLAYERS, playerOf, score, splitBy, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type Round, type SplitRow } from "@/lib/scout/scoreboard";
+import { boardLines, byKind, byVerdict, calibration, LATE_REASONS, lateReason, MOVE_BANDS, moveBand, moveToward, PLAYER_LABEL, PLAYERS, playerOf, score, splitBy, splitMarked, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type MarkedRow, type Round, type SplitRow } from "@/lib/scout/scoreboard";
 import { ruleRows } from "@/lib/scout/rule-books";
 import { SIZE_GROUPS, sizeGroup } from "@/lib/scout/card";
 import type { RuleLine } from "@/lib/scout/rule-lines";
@@ -43,6 +43,18 @@ function SplitTable({ title, rows }: { title: string; rows: SplitRow[] }) {
       <thead><tr><th>{title}</th><th className="num">Calls</th><th className="num">Closed</th><th className="num">Won</th><th className="num">Hit rate</th><th className="num">Banked</th><th className="num">Per call</th></tr></thead>
       <tbody>
         {rows.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.calls}</td><td className="num">{r.closed}</td><td className="num">{r.wins}</td><td className="num">{pc(r.hitRate)}</td><td className={`num ${cls(r.banked)}`}>{pts(r.banked)}</td><td className={`num ${cls(r.avg)}`}>{pts(r.avg)}</td></tr>)}
+        {rows.length === 0 && <tr><td colSpan={7} className="muted small">No calls with a reading yet.</td></tr>}
+      </tbody>
+    </table></div>
+  );
+}
+
+function MarkedTable({ title, rows }: { title: string; rows: MarkedRow[] }) {
+  return (
+    <div className="table-wrap"><table>
+      <thead><tr><th>{title}</th><th className="num">Calls</th><th className="num">Ahead of SPY</th><th className="num">Share ahead</th><th className="num">Per call</th><th className="num">Middle call</th><th className="num">Closed (won)</th></tr></thead>
+      <tbody>
+        {rows.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.calls}</td><td className="num">{r.ahead}</td><td className="num">{pc(r.aheadRate)}</td><td className={`num ${cls(r.avg)}`}>{pts(r.avg)}</td><td className={`num ${cls(r.median)}`}>{pts(r.median)}</td><td className="num">{r.closed} ({r.wins})</td></tr>)}
         {rows.length === 0 && <tr><td colSpan={7} className="muted small">No calls with a reading yet.</td></tr>}
       </tbody>
     </table></div>
@@ -147,6 +159,10 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const byCoverage = splitBy(rounds, (r) => entryOf(r)?.parts.coverage?.band ?? null, ["low", "moderate", "high"]);
   // Shorts by whether the shares could be borrowed when entered (read from the day this was first recorded).
   const borrowOf = new Map(tracks.map((t) => [t.cardId, t.borrow ?? null]));
+  // Lateness: every version's calls, because the gate has measured the 30-day move the same way throughout.
+  const towardOf = (r: Round) => { const c = cardById.get(r.cardId); return c ? moveBand(moveToward(c, r.direction)) : null; };
+  const byMove = splitMarked(everyRound, towardOf, MOVE_BANDS), byMoveLong = splitMarked(everyRound.filter((r) => r.direction === "long"), towardOf, MOVE_BANDS), byMoveShort = splitMarked(everyRound.filter((r) => r.direction === "short"), towardOf, MOVE_BANDS);
+  const byLateReason = splitMarked(everyRound, (r) => { const c = cardById.get(r.cardId); return c ? lateReason(c) : null; }, LATE_REASONS);
   const byBorrow = splitBy(rounds.filter((r) => r.direction === "short"), (r) => borrowOf.get(r.cardId) ?? null, ["easy", "hard", "not shortable"]);
   // The size gate and its two exceptions (from November 27, 2026), each scored as its own group.
   const bySize = splitBy(rounds, (r) => { const c = cardById.get(r.cardId); return c ? sizeGroup(c) : null; }, [...SIZE_GROUPS]);
@@ -299,6 +315,18 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <h3 style={{ marginTop: "1rem" }}>Shorts by whether the shares could be borrowed when entered</h3>
         <p className="small secondary">A paper short ignores borrow. From November 26, 2026 each new short records the broker&apos;s reading on its entry day: on the easy-to-borrow list, shortable but hard to borrow (a fee, or no fill), or not shortable. Older shorts have no reading and are left out. If the money is in the hard-to-borrow rows, it is not money a real account could have made.</p>
         <SplitTable title="Borrow at entry" rows={byBorrow} />
+      </section>
+
+      <section className="card" id="late">
+        <h2>When is a call late? Results by how far the stock had already moved</h2>
+        <p className="small secondary">Every card records the stock&apos;s 30-day move when it was written. Here it is counted in the call&apos;s own direction: a long on a stock up 20% and a short on a stock down 20% have both moved 20% the call&apos;s way; a long on a stock down 20% goes 20% against. Today a card is marked late when the stock is up more than {SCOUT.lateStockMove30dPct}% (longs and shorts alike), on heavy news coverage, or when the scout itself says the idea is obvious. If the rows where the stock had already moved the call&apos;s way do worse, that is where &quot;late&quot; belongs; if they do not, the label is not earning its place. All versions, {everyRound.length} calls; open calls count at their latest close, so the numbers move until they close. Points are dollars ahead of SPY on a ${STAKE.toLocaleString("en-US")} stake.</p>
+        <MarkedTable title="30-day move when written" rows={byMove} />
+        <h3 style={{ marginTop: "1rem" }}>Longs</h3>
+        <MarkedTable title="30-day move when written" rows={byMoveLong} />
+        <h3 style={{ marginTop: "1rem" }}>Shorts</h3>
+        <MarkedTable title="30-day move when written" rows={byMoveShort} />
+        <h3 style={{ marginTop: "1rem" }}>By why the card was marked late</h3>
+        <MarkedTable title="Reason" rows={byLateReason} />
       </section>
 
       <section className="card" id="size">

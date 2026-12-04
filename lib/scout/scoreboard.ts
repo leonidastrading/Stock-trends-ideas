@@ -253,6 +253,60 @@ export function splitBy(rounds: Round[], keyOf: (r: Round) => string | null, ord
   });
 }
 
+/**
+ * How far the stock had already moved when a call was written, in the call's own direction: the 30-day move as measured
+ * by the lateness gate, sign flipped for a short. +20 means it had already gone 20% the call's way (a long on a stock up
+ * 20%, a short on a stock down 20%); −20 means the call goes against a 20% move. Null when the move was not measured.
+ * A read-out only: it changes no card and no rule.
+ */
+export function moveToward(c: { gateNotes: string[]; card: { lateness?: { stock_move_30d_pct?: number } } }, direction: "long" | "short"): number | null {
+  const move = c.card.lateness?.stock_move_30d_pct;
+  if (typeof move !== "number" || !Number.isFinite(move) || c.gateNotes.some((n) => n.startsWith("stock move not measured"))) return null;
+  return direction === "long" ? move : -move;
+}
+
+/** Bands for that move, for the table only (the gate itself is one line: more than 30%). */
+export const MOVE_BANDS = ["30% or more against the call", "15% to 30% against", "5% to 15% against", "within 5% either way", "5% to 15% the call's way", "15% to 30% the call's way", "more than 30% the call's way"] as const;
+export function moveBand(toward: number | null): (typeof MOVE_BANDS)[number] | null {
+  if (toward === null) return null;
+  if (toward <= -30) return MOVE_BANDS[0];
+  if (toward <= -15) return MOVE_BANDS[1];
+  if (toward <= -5) return MOVE_BANDS[2];
+  if (toward < 5) return MOVE_BANDS[3];
+  if (toward < 15) return MOVE_BANDS[4];
+  if (toward <= 30) return MOVE_BANDS[5];
+  return MOVE_BANDS[6];
+}
+
+/** Why a card was marked late, read from its gate notes (the notes are written by applyGates when the card is logged). */
+export const LATE_REASONS = ["promoted (not late)", "late: stock up more than 30% in 30 days", "late: heavy news coverage", "late: the scout's own judgement only", "late: moved since the earnings report", "late: other"] as const;
+export function lateReason(c: { status: string; gateNotes: string[] }): (typeof LATE_REASONS)[number] | null {
+  if (c.status === "promoted") return LATE_REASONS[0];
+  if (c.status !== "late") return null;
+  const has = (re: RegExp) => c.gateNotes.some((n) => re.test(n));
+  if (has(/^stock up .* in 30 days \(gate/)) return LATE_REASONS[1];
+  if (has(/mainstream stories in 30 days \(gate/)) return LATE_REASONS[2];
+  if (has(/^model itself judged the idea already obvious/)) return LATE_REASONS[3];
+  if (has(/^earnings reaction:/)) return LATE_REASONS[4];
+  return LATE_REASONS[5];
+}
+
+export interface MarkedRow { key: string; calls: number; ahead: number; aheadRate: number | null; avg: number | null; median: number | null; closed: number; wins: number }
+
+/**
+ * Calls grouped by a label, open ones included: an open call counts at its latest close, a closed one at its exit.
+ * For questions that cannot wait for calls to close (most are still open); the numbers move until they do.
+ */
+export function splitMarked(rounds: Round[], keyOf: (r: Round) => string | null, order: readonly string[]): MarkedRow[] {
+  const rows = new Map<string, Round[]>();
+  for (const r of rounds) { const k = r.points === null ? null : keyOf(r); if (k) rows.set(k, [...(rows.get(k) ?? []), r]); }
+  return order.filter((k) => rows.has(k)).map((key) => {
+    const rs = rows.get(key)!, p = rs.map((r) => r.points!).sort((a, b) => a - b), m = Math.floor(p.length / 2);
+    const ahead = p.filter((x) => x > 0).length, closed = rs.filter((r) => r.closed);
+    return { key, calls: rs.length, ahead, aheadRate: ahead / rs.length, avg: Math.round(p.reduce((a, b) => a + b, 0) / p.length), median: Math.round(p.length % 2 ? p[m] : (p[m - 1] + p[m]) / 2), closed: closed.length, wins: closed.filter((r) => r.win).length };
+  });
+}
+
 /** Wins / closed calls for each kind of call and player. */
 export function byKind(rounds: Round[]): Record<string, Partial<Record<Player, { wins: number; closed: number; points: number }>>> {
   const out: Record<string, Partial<Record<Player, { wins: number; closed: number; points: number }>>> = {};
