@@ -280,6 +280,13 @@ export async function inboxOutcomeFiles(): Promise<Set<string>> {
   return new Set((await q(`SELECT DISTINCT file_path, coalesce(file_sha, '') AS sha FROM inbox_idea_outcomes`)).map((r) => `${r.file_path}@${r.sha}`));
 }
 
+/** Inbox ideas read in the last `days` days (and at least half an hour ago) that have no card and no recorded outcome: never researched. */
+export async function inboxIdeasNeverResearched(days = 2): Promise<Row[]> {
+  return q(`SELECT file_path, file_sha, repo, idea_no, term, kind, tickers, direction, catalyst_date, horizon_days, company, confirmed, invalidation, observation, sources, source_url, author, source_type, published_at
+    FROM inbox_idea_results WHERE file_kind = 'inbox' AND read_at > now() - make_interval(days => $1) AND read_at < now() - interval '30 minutes' AND card_id IS NULL AND last_outcome IS NULL
+    ORDER BY read_at, file_path, idea_no`, [days]);
+}
+
 /** Every inbox idea with its card, track and last outcome (the inbox_idea_results view). */
 export async function inboxIdeaResults(): Promise<Row[]> {
   return q(`SELECT * FROM inbox_idea_results ORDER BY read_at DESC, file_path, idea_no`);

@@ -11,7 +11,7 @@
  *   When a file has a text twin with the same name (report.pdf + report.json),
  *   the text one is used.
  * - Ideas: the machine-readable JSON block when the file has one; otherwise the
- *   model pulls up to 12 concrete ideas out of the prose (never inventing facts).
+ *   model pulls every concrete idea out of the prose (never inventing facts).
  * - Ideas are sent to the scout's own import endpoint, which researches them in
  *   the background (its own function run), logged as "inbox: <term>" and scored
  *   as the bot's calls on the Scoreboard.
@@ -166,7 +166,7 @@ export async function ideasFrom(text: string, name: string, deps: ResearchDeps):
 
 // --------------------------------------------------------------- the poll
 
-export interface InboxReport { checked: boolean; files: number; read: Array<{ file: string; via?: string; ideas?: number; sent?: string; error?: string }>; error: string | null; digest?: string }
+export interface InboxReport { checked: boolean; files: number; read: Array<{ file: string; via?: string; ideas?: number; sent?: string; error?: string }>; error: string | null; digest?: string; resent?: string | null }
 
 /**
  * Check the inbox; read at most `max` new files. Ideas are handed to the scout's own
@@ -184,6 +184,9 @@ export async function pollInbox(deps: ResearchDeps, max = 1, fetchImpl: typeof f
   if (!(await store.tryLock("lock:inbox", 10))) return { ...report, error: "another check is reading the inbox right now" };
   try {
     const r = await readNew(cfg, deps, max, fetchImpl, deliver, deadline, report);
+    // Ideas read earlier but never researched go to research now (none is lost to a cut or a call that died).
+    r.resent = await import("./inbox-ideas").then(({ resendMissed }) => resendMissed(deliver ?? sendToImport(deps.env, fetchImpl), deadline)).catch((err) => `sending missed ideas again failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (r.resent) console.log(r.resent);
     // The summary at the top of the Inbox tab is rewritten twice a day (9:00 AM and 4:15 PM ET), not after every file.
     r.digest = await import("./inbox-digest").then(({ refreshInboxDigestIfDue }) => refreshInboxDigestIfDue(deps, fetchImpl)).catch((err) => `summary failed: ${err instanceof Error ? err.message : String(err)}`);
     return r;

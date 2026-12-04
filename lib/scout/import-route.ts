@@ -1,7 +1,17 @@
 import { after, NextResponse } from "next/server";
 import { hasDatabase } from "../db";
 import { runImportJob } from "./engine";
-import { parseImport, type SourceFile } from "./importer";
+import { parseImport, type ImportItem, type SourceFile } from "./importer";
+import { mergeSameStock } from "./dedupe";
+
+/** How many ideas one call researches (three at a time inside its five minutes). The rest go to a call of their own: none is cut. */
+export const IMPORT_BATCH = 12;
+
+/** Pure: this call's ideas and the ones to hand on, after the same-stock merge (so two angles on one stock never land in different calls). */
+export function splitBatch(items: ImportItem[], size = IMPORT_BATCH): { mine: ImportItem[]; rest: ImportItem[] } {
+  const all = mergeSameStock(items);
+  return { mine: all.slice(0, size), rest: all.slice(size) };
+}
 
 /** Pure: the file the ideas came from, as the inbox sends it ({ repo, path, sha }); anything else is ignored. */
 export function sourceFile(v: unknown): SourceFile | null {
@@ -21,12 +31,24 @@ export async function handleImport(request: Request): Promise<Response> {
   const { items, errors } = parseImport(body.text);
   if (!items.length) return NextResponse.json({ ok: false, errors: errors.length ? errors : ["no ideas found"] }, { status: 422 });
   const label = (body.label ?? "").trim().slice(0, 40) || new Date().toISOString().slice(0, 10);
+  const { mine, rest } = splitBatch(items);
+  const env = process.env;
+  const base = (env.DASHBOARD_URL?.trim() || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(request.url).origin)).replace(/\/$/, "");
   after(async () => {
+    // A file with more ideas than one call can research: the rest start in a call of their own (which hands on again).
+    let run = mine;
+    if (rest.length) {
+      const handed = env.CRON_SECRET
+        ? await fetch(`${base}/api/cron/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.CRON_SECRET}` }, body: JSON.stringify({ text: JSON.stringify(rest), label, ...(body.file ? { file: body.file } : {}) }) }).then((r) => r.ok, () => false)
+        : false;
+      console.log(`import ${label}: ${mine.length} idea(s) here, ${rest.length} ${handed ? "handed to the next call" : "could not be handed on, researched here too"}`);
+      if (!handed) run = [...mine, ...rest];
+    }
     try {
-      await runImportJob(items.slice(0, 12), label, undefined, undefined, sourceFile(body.file));
+      await runImportJob(run, label, undefined, undefined, sourceFile(body.file));
     } catch (err) {
       console.error(`import failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   });
-  return NextResponse.json({ ok: true, accepted: Math.min(items.length, 12), skipped: errors, note: "researching in the background; cards appear on Candidates in a few minutes" }, { status: 202 });
+  return NextResponse.json({ ok: true, accepted: items.length, skipped: errors, note: "researching in the background; cards appear on Candidates in a few minutes" }, { status: 202 });
 }

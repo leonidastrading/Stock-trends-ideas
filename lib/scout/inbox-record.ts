@@ -33,17 +33,22 @@ export function trackRecord(files: InboxFileRow[], runs: ImportRun[]): RecordRow
     const label = labelOf(f.path);
     const r = f.result ?? {};
     if (typeof r.via === "string" && r.via.startsWith("twin of ")) continue; // the PDF whose text twin was read
-    const run = runs
+    const first = runs
       .filter((x) => !used.has(x.id) && (x.detail as { label?: string } | null)?.label === label && Date.parse(x.startedAt) >= Date.parse(f.readAt) - 60_000)
       .sort((a, b) => a.startedAt.localeCompare(b.startedAt))[0];
-    if (run) used.add(run.id);
+    // A file with many ideas is researched over several runs (12 ideas each): all of them are this file's.
+    const fileOf = (x: ImportRun) => (x.detail as { file?: { path?: string; sha?: string | null } } | null)?.file;
+    const mine = first ? [first, ...runs.filter((x) => x !== first && !used.has(x.id) && fileOf(x)?.path === f.path && fileOf(first)?.path === f.path && (fileOf(x)?.sha ?? null) === (fileOf(first)?.sha ?? null))] : [];
+    for (const x of mine) used.add(x.id);
+    const open = mine.find((x) => !x.finishedAt);
+    const run = first ? { finishedAt: open ? null : mine.map((x) => x.finishedAt!).sort().pop()!, status: open ? open.status : mine.find((x) => x.status !== "ok")?.status ?? first.status, results: mine.flatMap((x) => (x.detail as { results?: IdeaOutcome[] } | null)?.results ?? []) } : null;
     rows.push({
       receivedAt: f.readAt, how: "github", file: f.path, label,
       read: r.error ? "could not be read" : r.via === "block" ? "JSON ideas read directly" : r.via === "model" ? "ideas extracted by the model from the text" : String(r.via ?? "—"),
       format: typeof r.format === "string" ? r.format : null,
       ideas: typeof r.ideas === "number" ? r.ideas : null, error: typeof r.error === "string" ? r.error : null,
       researchedAt: run?.finishedAt ?? null, researchStatus: run ? run.status : r.ideas ? "queued" : null,
-      outcomes: ((run?.detail as { results?: IdeaOutcome[] } | null)?.results ?? []),
+      outcomes: run?.results ?? [],
     });
   }
   for (const run of runs.filter((x) => !used.has(x.id))) {

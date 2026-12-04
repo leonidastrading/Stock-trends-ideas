@@ -7,7 +7,7 @@
  * inbox_idea_outcomes.
  */
 import { docKind } from "./origin-tag";
-import { importTerm, type ImportItem } from "./importer";
+import { importItemSchema, importTerm, type ImportItem } from "./importer";
 import { mergeWithPlan } from "./dedupe";
 import { normalizeTicker } from "./tickers";
 
@@ -183,4 +183,38 @@ export async function backfillInboxIdeas(deadline = Infinity): Promise<string> {
     fromLog++;
   }
   return `inbox ideas: ${fromFile} file(s) rebuilt from their text, ${fromLog} from the import log; outcomes stored for ${outcomes} file(s)`;
+}
+
+/** Pure: a stored idea row back to the idea as it is sent to research (null when it has no name or no facts). */
+export function itemOfRow(r: Record<string, unknown>): ImportItem | null {
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const got = importItemSchema.safeParse({
+    term: text(r.term), observation: text(r.observation), kind: text(r.kind), tickers: list(r.tickers).slice(0, 8), direction: r.direction === "long" || r.direction === "short" ? r.direction : undefined,
+    catalyst_date: text(r.catalyst_date), source: "bot", confirmed: text(r.confirmed), company: text(r.company)?.slice(0, 120), invalidation: text(r.invalidation)?.slice(0, 400),
+    horizon_days: typeof r.horizon_days === "number" ? r.horizon_days : undefined, sources: list(r.sources).filter((u) => u.length <= 300).slice(0, 10), author: text(r.author), source_type: text(r.source_type), source_url: text(r.source_url), published_at: text(r.published_at),
+  });
+  return got.success ? got.data : null;
+}
+
+/**
+ * Ideas that were read from an inbox file but never researched (until 4 Dec the import took only the first 12 of a
+ * file) are sent to research again, file by file, at most once a day per file. Returns a line for the log, or null.
+ */
+export async function resendMissed(deliver: (items: ImportItem[], label: string, file?: { kind: "inbox"; repo: string | null; path: string; sha: string | null }) => Promise<string>, deadline = Infinity): Promise<string | null> {
+  const store = await import("./store");
+  const rows = await store.inboxIdeasNeverResearched();
+  const byFile = new Map<string, Array<Record<string, unknown>>>();
+  for (const r of rows) { const k = `${r.file_path}@${r.file_sha ?? ""}`; byFile.set(k, [...(byFile.get(k) ?? []), r]); }
+  const out: string[] = [];
+  for (const [key, list] of byFile) {
+    if (Date.now() > deadline) break;
+    const items = list.map(itemOfRow).filter((x): x is ImportItem => !!x);
+    if (!items.length || !(await store.tryLock(`inbox:resend:${key}`.slice(0, 300), 24 * 60))) continue;
+    const path = String(list[0].file_path);
+    const label = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "").slice(0, 40);
+    const sent = await deliver(items, label, { kind: "inbox", repo: (list[0].repo as string | null) ?? null, path, sha: (list[0].file_sha as string | null) ?? null }).catch((err) => `failed: ${err instanceof Error ? err.message : String(err)}`);
+    out.push(`${path}: ${items.length} never researched, ${sent}`);
+  }
+  return out.length ? `inbox ideas sent again: ${out.join("; ")}`.slice(0, 1500) : null;
 }
