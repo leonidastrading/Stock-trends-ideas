@@ -13,6 +13,8 @@ import * as store from "@/lib/scout/store";
 import { swingConfigured } from "@/lib/scout/swing";
 import { toEt } from "@/lib/time";
 import RememberFilters from "@/components/RememberFilters";
+import PerDayBars from "@/components/PerDayBars";
+import { perDay } from "@/lib/scout/per-day";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { isPennyShort } from "@/lib/scout/card";
 import { profilesForCards, shortPct, SIZE_KEYS, sizeKey } from "@/lib/scout/card-profiles";
@@ -130,6 +132,12 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     ...GROUPS.filter((g) => sel[g.param].size).map((g) => `${g.exclude ? "hiding" : g.title.toLowerCase()}: ${g.options.filter((o) => sel[g.param].has(o.value)).map((o) => o.label).join(g.exclude ? " and " : " or ")}`),
     `${rows.length} card${rows.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 
+  // Ideas per day (New York dates) for the cards in the list, from the first day of the period that has a card.
+  const etDay = (iso: string) => toEt(new Date(iso)).date;
+  const windowStart = toEt(new Date(Date.now() - (days - 1) * 86400_000)).date;
+  const firstDay = cards.reduce((m, c) => (etDay(c.createdAt) < m ? etDay(c.createdAt) : m), today);
+  const byDay = perDay(rows.map((c) => etDay(c.createdAt)), firstDay > windowStart ? firstDay : windowStart, today);
+
   return (
     <>
       <h1>Ideas</h1>
@@ -145,6 +153,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <span id="cards" />
       {/* All the filters fold away (remembered); tick any number per group, then Apply. */}
       <IdeasFilters days={String(days)} sort={sort} rev={rev} sorts={SORTS} groups={filterGroups} summary={summary} keep={{ penny: sp.penny ?? "" }} />
+      <PerDayBars days={byDay} title="Ideas per day" />
       {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
       <div className="toolbar" style={{ justifyContent: "space-between" }}><CollapseAll /><Pager params={params} name="page" page={page.page} pages={page.pages} total={page.total} label="cards" hash="#cards" /></div>
       {page.items.map((c) => {
