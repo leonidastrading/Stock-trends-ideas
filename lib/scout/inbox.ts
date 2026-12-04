@@ -19,7 +19,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { KINDS } from "@/config/scout";
-import { importItemSchema, parseImport, type ImportItem, type SourceFile } from "./importer";
+import { importItemSchema, formatNote, parseImport, type ImportItem, type LeftOut, type SourceFile } from "./importer";
+import { LEFT_OUT } from "./inbox-report";
 import { SOURCE_TYPES } from "./source-types";
 
 /** Hands a file's ideas to research; `file` is the exact inbox file they came from (kept with each card). */
@@ -141,9 +142,12 @@ export function parseInboxReply(text: string, max = 12): ImportItem[] {
 }
 
 /** Ideas from a file's text: the JSON block if present, otherwise the model. */
-export async function ideasFrom(text: string, name: string, deps: ResearchDeps, max = 12): Promise<{ items: ImportItem[]; via: "block" | "model" }> {
+export async function ideasFrom(text: string, name: string, deps: ResearchDeps, max = 12): Promise<{ items: ImportItem[]; via: "block" | "model"; note?: string | null; leftOut?: LeftOut[] }> {
   const block = parseImport(text);
-  if (block.items.length) return { items: block.items.map((i) => ({ ...i, source: "bot" as const })), via: "block" };
+  // Ideas that do not fit the format are never dropped in silence: the file's row on the Inbox tab says how many and
+  // why, and each one left out gets its own row in Inbox results.
+  const note = (modelKept: number | null) => (block.problems ? formatNote(block.problems, block.errors.length, block.total ?? block.errors.length + block.items.length, modelKept) : null);
+  if (block.items.length) return { items: block.items.map((i) => ({ ...i, source: "bot" as const })), via: "block", note: note(null), leftOut: block.leftOut ?? [] };
   const settings = await store.loadSettings();
   const today = toEt(deps.now).date;
   const spend = await store.spendOn(today);
@@ -151,7 +155,8 @@ export async function ideasFrom(text: string, name: string, deps: ResearchDeps, 
   const user = `Document: ${name}\n\n${text.replace(/\s+\n/g, "\n").slice(0, 60_000)}${text.length > 60_000 ? "\n[document cut at 60,000 characters]" : ""}\n\n${max > 12 ? `Up to ${max} ideas for this document. ` : ""}Reply with the JSON object.`;
   const reply = await deps.callModel({ model: settings.model, effort: "low", user, purpose: "inbox" });
   await store.logLlmCall({ etDate: today, model: settings.model, purpose: "inbox", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-  return { items: parseInboxReply(reply.text, max), via: "model" };
+  const items = parseInboxReply(reply.text, max);
+  return { items, via: "model", note: note(items.length) };
 }
 
 // --------------------------------------------------------------- the poll
@@ -192,11 +197,18 @@ async function readNew(cfg: InboxConfig, deps: ResearchDeps, max: number, fetchI
     const label = use.name.replace(/\.[^.]+$/, "").slice(0, 40);
     try {
       const text = await fileText(use.name, await downloadFile(cfg, use, fetchImpl));
-      const { items, via } = await ideasFrom(text, use.name, deps);
+      const { items, via, note, leftOut } = await ideasFrom(text, use.name, deps);
+      if (note) console.log(`inbox ${use.path}: ${note}`.slice(0, 600));
       // Every idea of this file version, kept one row each for analysis (before research, so rejected ideas are kept too).
       await import("./inbox-ideas").then(async ({ ideaRows, recordIdeas }) => { const { botOf } = await import("./card-files"); await recordIdeas(ideaRows(items, { path: use.path, sha: use.sha, repo: cfg.repo, bytes: use.size, via, readAt: new Date().toISOString(), kind: "inbox" }, text, botOf)); }).catch((err) => console.error(`inbox ideas not stored for ${use.path}: ${err instanceof Error ? err.message : String(err)}`));
+      if (leftOut?.length) await import("./inbox-ideas").then(async ({ leftOutRows, recordIdeas, recordOutcomes }) => {
+        const { botOf } = await import("./card-files");
+        const rows = leftOutRows(leftOut, items.length, { path: use.path, sha: use.sha, repo: cfg.repo, bytes: use.size, via, readAt: new Date().toISOString(), kind: "inbox" }, text, botOf);
+        await recordIdeas(rows);
+        await recordOutcomes({ path: use.path, sha: use.sha }, rows.map((r, k) => ({ term: r.importTerm, outcome: LEFT_OUT, reason: leftOut[k].why.join("; ") })));
+      }).catch((err) => console.error(`inbox left-out ideas not stored for ${use.path}: ${err instanceof Error ? err.message : String(err)}`));
       const sent = items.length ? await (deliver ?? sendToImport(deps.env, fetchImpl))(items, label, { kind: "inbox", repo: cfg.repo, path: use.path, sha: use.sha }) : "no ideas found";
-      for (const f of [use, ...also]) await store.markInbox(f.path, f.sha, f === use ? { via, ideas: items.length, sent } : { via: `twin of ${use.name}` }, f === use ? text.slice(0, 200_000) : null);
+      for (const f of [use, ...also]) await store.markInbox(f.path, f.sha, f === use ? { via, ideas: items.length, sent, ...(note ? { format: note } : {}) } : { via: `twin of ${use.name}` }, f === use ? text.slice(0, 200_000) : null);
       report.read.push({ file: use.path, via, ideas: items.length, sent });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

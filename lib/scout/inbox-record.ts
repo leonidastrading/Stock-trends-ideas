@@ -14,6 +14,8 @@ export interface RecordRow {
   file: string | null;
   label: string;
   read: string;
+  /** Set when ideas of the file did not fit the Inbox format: how many, why, and what the reader did instead. */
+  format?: string | null;
   ideas: number | null;
   error: string | null;
   researchedAt: string | null;
@@ -38,6 +40,7 @@ export function trackRecord(files: InboxFileRow[], runs: ImportRun[]): RecordRow
     rows.push({
       receivedAt: f.readAt, how: "github", file: f.path, label,
       read: r.error ? "could not be read" : r.via === "block" ? "JSON ideas read directly" : r.via === "model" ? "ideas extracted by the model from the text" : String(r.via ?? "—"),
+      format: typeof r.format === "string" ? r.format : null,
       ideas: typeof r.ideas === "number" ? r.ideas : null, error: typeof r.error === "string" ? r.error : null,
       researchedAt: run?.finishedAt ?? null, researchStatus: run ? run.status : r.ideas ? "queued" : null,
       outcomes: ((run?.detail as { results?: IdeaOutcome[] } | null)?.results ?? []),

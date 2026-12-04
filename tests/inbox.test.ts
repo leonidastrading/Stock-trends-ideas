@@ -165,3 +165,54 @@ describe("inbox webhook and lock", () => {
     expect(validSignature(body, sig, "")).toBe(false);
   });
 });
+
+describe("ideas that do not fit the Inbox format are never dropped in silence", () => {
+  const discord = { term: "Bitcoin Core devs target post-quantum proposals by end of January 2027", label: "verified", observation: "CoinDesk (Dec 3) reports Bitcoin Core developers promised quantum-fix proposals by the end of January 2027.", kind: "event", tickers: ["IBIT", "MSTR"], company: "Bitcoin (protocol)", confirmed: true, direction: "bullish", horizon_days: 60 };
+  const good = { term: "Widget demand", observation: "ACME said on 2026-12-01 that widget orders doubled.", kind: "event", tickers: ["ACME"] };
+
+  it("says why, and keeps what could be read of each one left out", async () => {
+    const { formatNote, looseItem } = await import("@/lib/scout/importer");
+    const r = parseImport(JSON.stringify({ bot: "discord", ideas: [good, discord] }));
+    expect(r.items.map((i) => i.term)).toEqual(["Widget demand"]);
+    expect(r.total).toBe(2);
+    expect(r.problems).toEqual({ '"confirmed" must be text (which facts, confirmed by whom), not true/false': 1, '"direction" must be exactly long or short (leave it out for no view)': 1 });
+    expect(r.leftOut).toHaveLength(1);
+    expect(r.leftOut![0].item).toMatchObject({ term: discord.term, tickers: ["IBIT", "MSTR"], company: "Bitcoin (protocol)", horizon_days: 60, source: "bot" });
+    expect(r.leftOut![0].item.direction).toBeUndefined(); // "bullish" is not long or short
+    expect(r.leftOut![0].item.confirmed).toBeUndefined(); // true is not text
+    expect(formatNote(r.problems!, 1, 2, null)).toMatch(/^1 of 2 ideas did not fit the Inbox format and were left out \(each is listed in Inbox results\): /);
+    expect(formatNote(r.problems!, 2, 2, 1)).toMatch(/^2 of 2 ideas did not fit the Inbox format, so the model read the file as plain text instead and kept 1 of its 2 ideas/);
+    expect(formatNote({}, 0, 3, null)).toBeNull();
+    expect(looseItem({ term: "x".repeat(200), tickers: "NVDA" })).toMatchObject({ term: "x".repeat(80), tickers: [], kind: "event" });
+    expect(looseItem(null).term).toBe("(idea with no term)");
+  });
+
+  it("gives each left-out idea its own row, numbered after the ones read, that no card can attach to", async () => {
+    const { leftOutRows } = await import("@/lib/scout/inbox-ideas");
+    const { fate, LEFT_OUT } = await import("@/lib/scout/inbox-report");
+    const { botOf } = await import("@/lib/scout/card-files");
+    const r = parseImport(JSON.stringify({ ideas: [good, discord] }));
+    const rows = leftOutRows(r.leftOut!, r.items.length, { path: "inbox/2026-12-03-discord-dumbmoney-11.json", sha: "s1", repo: "o/r", bytes: 10, via: "block", readAt: "2026-12-04T01:00:00Z", kind: "inbox" }, null, botOf);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ideaNo: 2, mergedInto: null, bot: "discord-dumbmoney", term: discord.term });
+    expect(rows[0].importTerm).toMatch(/^left out 2: Bitcoin Core devs/);
+    expect(fate({ mergedInto: null, cardId: null, lastOutcome: LEFT_OUT } as never)).toBe("left out");
+  });
+
+  it("the prompt states the limits the reader enforces and how to name several uploads a day", async () => {
+    const { botPrompt } = await import("@/lib/scout/inbox-spec");
+    const { botOf } = await import("@/lib/scout/card-files");
+    const p = botPrompt("vadim/scout-inbox", "inbox");
+    expect(p).toMatch(/at most 80 characters/);
+    expect(p).toMatch(/text, not true\/false/);
+    expect(p).toMatch(/exactly "long" or "short"/);
+    expect(p).toMatch(/inbox\/YYYY-MM-DD-HHMM-<your-name>\.json/);
+    expect(p).toMatch(/for 14 days/);
+    // The naming the prompt asks for, and the counters bots used before it, both give one bot.
+    expect(botOf("inbox/2026-11-16-1305-my-research-bot.json")).toBe("my-research-bot");
+    expect(botOf("inbox/2026-12-03-discord-dumbmoney-11.json")).toBe("discord-dumbmoney");
+    expect(botOf("inbox/2026-12-02-discord-wsb.json")).toBe("discord-wsb");
+    expect(botOf("inbox/2026-12-03-discord-meetkevin-alpha-report-2026-12-03.txt")).toBe("discord-meetkevin-alpha-report");
+    expect(botOf("inbox/2026-11-30-youtube-stockmarket.json")).toBe("youtube-tradingfraternity");
+  });
+});

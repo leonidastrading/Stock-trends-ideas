@@ -110,6 +110,14 @@ export function ideaRows(items: ImportItem[], meta: FileMeta, fileText: string |
   });
 }
 
+/**
+ * Pure: rows for the ideas of a file that did not fit the format and were left out. Numbered after the ideas that were
+ * read, never merged, and under a term of their own so no card or outcome of another idea can attach to them.
+ */
+export function leftOutRows(leftOut: Array<{ item: ImportItem }>, read: number, meta: FileMeta, fileText: string | null, botFromName: (path: string) => string): IdeaRow[] {
+  return leftOut.flatMap(({ item }, k) => ideaRows([item], meta, fileText, botFromName).map((row) => ({ ...row, ideaNo: read + k + 1, mergedInto: null, importTerm: `left out ${read + k + 1}: ${item.term}`.slice(0, 80) })));
+}
+
 /** Store the ideas of one file version (once: a second call for the same file version changes nothing). */
 export async function recordIdeas(rows: IdeaRow[]): Promise<number> {
   if (!rows.length) return 0;

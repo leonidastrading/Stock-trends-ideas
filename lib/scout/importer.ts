@@ -35,8 +35,32 @@ export const importItemSchema = z.object({
 });
 export type ImportItem = z.infer<typeof importItemSchema>;
 
+/** Why ideas of a file did not fit the format, in words a person can act on: reason → how many ideas. */
+export type FormatProblems = Record<string, number>;
+
+/** Pure: one zod issue as a plain reason. */
+function problemOf(path: string, code: string): string {
+  if (path === "confirmed") return '"confirmed" must be text (which facts, confirmed by whom), not true/false';
+  if (path === "direction") return '"direction" must be exactly long or short (leave it out for no view)';
+  if (path === "term") return code === "too_big" ? '"term" is over 80 characters' : '"term" is missing or too short';
+  if (path === "observation") return code === "too_big" ? '"observation" is over 2,000 characters' : '"observation" is missing or too short';
+  if (path.startsWith("tickers")) return '"tickers" must be a list of at most 8 symbols';
+  if (path === "invalidation") return '"invalidation" must be text of at most 400 characters';
+  if (path === "company") return '"company" must be text of at most 120 characters';
+  return `"${path || "idea"}" is not in the format`;
+}
+
+/** Pure: the sentence the Inbox tab shows for a file whose ideas did not fit (null when all fit). */
+export function formatNote(problems: FormatProblems, failed: number, total: number, modelKept: number | null): string | null {
+  if (!failed) return null;
+  const why = Object.entries(problems).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n})`).join("; ");
+  return modelKept !== null
+    ? `${failed} of ${total} ideas did not fit the Inbox format, so the model read the file as plain text instead and kept ${modelKept} of its ${total} ideas (an extra AI call; the bot's own horizon, invalidation and company fields are not used): ${why}`
+    : `${failed} of ${total} ideas did not fit the Inbox format and were left out (each is listed in Inbox results): ${why}`;
+}
+
 /** Accepts the JSON block as pasted, including PDF line wraps and ```json fences. */
-export function parseImport(text: string): { items: ImportItem[]; errors: string[] } {
+export function parseImport(text: string): { items: ImportItem[]; errors: string[]; problems?: FormatProblems; total?: number; leftOut?: LeftOut[] } {
   // A whole JSON file: { "ideas": [...] } (the Inbox format) or a bare array.
   try {
     const whole = JSON.parse(text.replace(/^\uFEFF/, ""));
@@ -65,15 +89,42 @@ export function parseImport(text: string): { items: ImportItem[]; errors: string
   return validateItems(raw);
 }
 
-function validateItems(raw: unknown[]): { items: ImportItem[]; errors: string[] } {
+/** An idea that did not fit the format: what could be read of it, and why it was left out. */
+export interface LeftOut { item: ImportItem; why: string[] }
+
+/**
+ * Pure: an idea that failed the format, as far as it can be read, for the record only (it is not researched): text
+ * fields cut to their limits, a field of the wrong type left empty. So the Inbox results can show what was left out.
+ */
+export function looseItem(raw: unknown): ImportItem {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+  const term = text(o.term, 80) ?? "(idea with no term)";
+  return {
+    term, observation: text(o.observation, 2000) ?? term, kind: (KINDS as readonly string[]).includes(String(o.kind)) ? (o.kind as Kind) : "event",
+    tickers: Array.isArray(o.tickers) ? o.tickers.filter((t): t is string => typeof t === "string").slice(0, 8) : [],
+    direction: o.direction === "long" || o.direction === "short" ? o.direction : undefined, catalyst_date: text(o.catalyst_date, 40), source: "bot",
+    confirmed: text(o.confirmed, 400), company: text(o.company, 120), invalidation: text(o.invalidation, 400),
+    horizon_days: typeof o.horizon_days === "number" && Number.isInteger(o.horizon_days) && o.horizon_days >= 1 && o.horizon_days <= 180 ? o.horizon_days : undefined,
+    sources: Array.isArray(o.sources) ? o.sources.filter((u): u is string => typeof u === "string" && u.length <= 300).slice(0, 10) : undefined,
+    author: text(o.author, 120), source_type: text(o.source_type, 30)?.toLowerCase(), source_url: text(o.source_url, 300), published_at: text(o.published_at, 40),
+  };
+}
+
+function validateItems(raw: unknown[]): { items: ImportItem[]; errors: string[]; problems: FormatProblems; total: number; leftOut: LeftOut[] } {
   const items: ImportItem[] = [];
   const errors: string[] = [];
+  const problems: FormatProblems = {};
+  const leftOut: LeftOut[] = [];
   raw.forEach((x, i) => {
     const r = importItemSchema.safeParse(x);
-    if (r.success) items.push(r.data);
-    else errors.push(`item ${i + 1}: ${r.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; ")}`);
+    if (r.success) { items.push(r.data); return; }
+    errors.push(`item ${i + 1}: ${r.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; ")}`);
+    const why = [...new Set(r.error.issues.map((e) => problemOf(e.path.join("."), e.code)))];
+    for (const w of why) problems[w] = (problems[w] ?? 0) + 1;
+    leftOut.push({ item: looseItem(x), why });
   });
-  return { items, errors };
+  return { items, errors, problems, total: raw.length, leftOut };
 }
 
 export const importTerm = (it: ImportItem) => (it.source === "you" ? it.term : it.source === "bot" ? `inbox: ${it.term}` : it.source === "site" ? `site: ${it.term}` : `stream ${it.source}: ${it.term}`).slice(0, 80);

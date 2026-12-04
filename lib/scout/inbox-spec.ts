@@ -2,7 +2,8 @@
  * The file format outside bots use to send ideas to the scout, and the prompt
  * to give such a bot. One source of truth for the Inbox tab and the README.
  */
-import { KINDS } from "@/config/scout";
+import { KINDS, SCOUT } from "@/config/scout";
+import { STORY_DAYS as DUPLICATE_DAYS } from "./scoreboard";
 import { SOURCE_TYPES } from "./source-types";
 
 export const INBOX_EXAMPLE = {
@@ -30,17 +31,17 @@ export const INBOX_EXAMPLE = {
 };
 
 export const INBOX_FIELDS: Array<{ name: string; required: boolean; about: string }> = [
-  { name: "term", required: true, about: "a short name for the idea, 2–8 words" },
+  { name: "term", required: true, about: "a short name for the idea, 2–8 words, at most 80 characters (a name, not a headline)" },
   { name: "observation", required: true, about: "what changed, with numbers and dates, in plain sentences (5–2,000 characters). Only facts the bot actually found; no guesses presented as facts" },
   { name: "kind", required: true, about: `one of: ${KINDS.join(", ")}` },
-  { name: "tickers", required: true, about: "US exchange-listed symbols, most directly exposed first (ADRs for foreign companies; no OTC-only or home-market symbols); [] if unsure" },
-  { name: "company", required: false, about: "the first ticker's company name, so the scout can check the symbol still means that company" },
-  { name: "direction", required: false, about: "long or short; leave out if the bot has no view" },
+  { name: "tickers", required: true, about: "a list of US exchange-listed symbols, most directly exposed first, at most 8 (ADRs for foreign companies; no OTC-only or home-market symbols); [] if unsure" },
+  { name: "company", required: false, about: "the first ticker's company name, at most 120 characters, so the scout can check the symbol still means that company" },
+  { name: "direction", required: false, about: "exactly \"long\" or \"short\"; leave the field out if the bot has no view (not bullish, bearish, neutral, watch or a sentence)" },
   { name: "catalyst_date", required: false, about: "YYYY-MM-DD of the next dated event that should move it" },
   { name: "horizon_days", required: false, about: "how many days the idea needs to play out (1–180)" },
-  { name: "invalidation", required: false, about: "what would prove the idea wrong" },
-  { name: "confirmed", required: false, about: "which facts are confirmed and by whom" },
-  { name: "sources", required: false, about: "up to 10 links the facts came from" },
+  { name: "invalidation", required: false, about: "what would prove the idea wrong, at most 400 characters" },
+  { name: "confirmed", required: false, about: "text, not true/false: which facts are confirmed and by whom" },
+  { name: "sources", required: false, about: "up to 10 links the facts came from, each at most 300 characters" },
   { name: "author", required: false, about: "who made or first reported the idea: the YouTube channel, X account, Reddit user, analyst, newsletter or outlet (so ideas can be scored by who they came from)" },
   { name: "source_type", required: false, about: `the kind of source: one of ${SOURCE_TYPES.join(", ")}` },
   { name: "source_url", required: false, about: "the one link the idea came from (the video, post, article or filing)" },
@@ -51,7 +52,7 @@ export function botPrompt(repo: string | null, path: string): string {
   const where = repo ? `the GitHub repository https://github.com/${repo}, folder ${path}/ on the default branch` : `the GitHub repository and folder Vadim gives you (folder "${path}/")`;
   return `Once a day (and whenever you find something worth acting on), write your trade ideas to a JSON file and commit it to ${where}.
 
-File name: ${path}/YYYY-MM-DD-<your-name>.json (for example ${path}/2026-11-16-my-research-bot.json). Use a new file name for each upload; never edit or delete a file you already uploaded.
+File name: ${path}/YYYY-MM-DD-<your-name>.json (for example ${path}/2026-11-16-my-research-bot.json). For another upload on the same day put the UTC time after the date: ${path}/YYYY-MM-DD-HHMM-<your-name>.json (for example ${path}/2026-11-16-1305-my-research-bot.json). Keep <your-name> exactly the same in every file, with no counter after it: results are scored by that name. Never edit or delete a file you already uploaded.
 
 The file is one JSON object, UTF-8, nothing else in the file:
 ${JSON.stringify(INBOX_EXAMPLE, null, 2)}
@@ -65,6 +66,8 @@ Rules:
 - Prefer ideas the market may not have priced yet: something changed recently and few are talking about it. Skip general market commentary and recaps of old news.
 - Symbols change hands (EchoStar moved from SATS to ECHO in 2026): check each ticker is the company's current US symbol and give the company name.
 - Valid JSON only: double quotes, no comments, no trailing commas.
+- Keep to the field types and limits above exactly, and add no other fields. An idea with a field of the wrong type or over its limit is not researched.
+- One idea per stock: two ideas on the same first ticker in one file are merged into one, and once the scout has a card on a stock it skips every later idea on that stock, from any of Vadim's bots, for ${DUPLICATE_DAYS} days. Send a stock again only after that.
 
-The scout reads each new file within the hour, researches every idea with its own data, logs a thesis card, and scores the ideas on paper against SPY as "Your bot". It never places orders.`;
+The scout reads each new file within the hour and researches every idea with its own data. An idea its own measurements support becomes a thesis card, scored on paper against SPY as "Your bot"; an idea it finds no evidence for gets no card, and a short on a stock under $${SCOUT.minShortPrice} is not promoted. It never places orders.`;
 }

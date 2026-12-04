@@ -146,12 +146,21 @@ export const BOT_ALIASES: Record<string, string> = {
   "youtube-joshanswers": "youtube-tradingfraternity",
 };
 
+/**
+ * Pure: one name per bot. A bot that uploads several files a day numbers them (discord-wsb, discord-wsb-2 …
+ * discord-wsb-18), and some end the name with the date again; both endings are dropped, so the reports count one bot
+ * and not eighteen. (A bot whose real name ends in "-<number>" loses the number too; none does today.)
+ */
+export function canonBot(raw: string): string {
+  const bot = raw.trim().replace(/[-_ ]\d{4}-\d{2}-\d{2}$/, "").replace(/[-_ ]\d{1,3}$/, "") || raw.trim();
+  return BOT_ALIASES[bot] ?? bot;
+}
+
 /** Pure: the bot's name from an inbox file name in the Inbox format (inbox/2026-11-20-<bot>.json), else the file name. */
 export function botOf(path: string): string {
   const name = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "");
   const m = /^\d{4}-\d{2}-\d{2}(?:[-_T ]\d{2}[-:]?\d{2}(?:[-:]?\d{2})?)?[-_ ]+(.+)$/.exec(name);
-  const bot = (m ? m[1] : name).trim() || name;
-  return BOT_ALIASES[bot] ?? bot;
+  return canonBot((m ? m[1] : name).trim() || name);
 }
 
 /** A link to the file: the stored copy on the Inbox tab, or the document itself in the repo. */

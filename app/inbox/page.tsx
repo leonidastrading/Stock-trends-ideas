@@ -128,7 +128,7 @@ export default async function InboxPage() {
               <tr key={`${r.receivedAt}${r.label}`}>
                 <td className="small">{fmtEtAgo(r.receivedAt)}</td>
                 <td className="small"><b>{r.label}</b><div className="muted">{r.how === "github" ? r.file : "pasted on the page or posted to the import"}</div></td>
-                <td className="small">{r.error ? <span className="neg">{r.error}</span> : r.read}</td>
+                <td className="small">{r.error ? <span className="neg">{r.error}</span> : r.read}{r.format ? <div className="warn">{r.format}</div> : null}</td>
                 <td className="num">{r.ideas ?? "—"}</td>
                 <td className="small">
                   {r.outcomes.length ? (
