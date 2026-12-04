@@ -68,7 +68,8 @@ ${JSON.stringify(example, null, 2)}
 - "observation": what happened, with the numbers and dates.
 - "tickers": US stock symbols, the main one first.
 - "direction": "long" or "short"; leave it out if you have no view.
-- "author" and "source_url": who said it, and the link.
+- "author": the name of the source: the YouTube channel, subreddit, Discord server, X account or website.
+- "source_url": the link to the video, post or article.
 
 Send every idea you find. Do not skip repeats.`;
 }

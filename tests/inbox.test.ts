@@ -218,6 +218,7 @@ describe("every idea in a bot's file is read, and nothing is left out in silence
     const p = botPrompt("vadim/scout-inbox", "inbox");
     expect(p).toMatch(/inbox\/YYYY-MM-DD-HHMM-<your-name>\.json/);
     expect(p).toMatch(/Send every idea you find\. Do not skip repeats\./);
+    expect(p).toMatch(/"author": the name of the source: the YouTube channel, subreddit/);
     // A bot filtered six ideas out itself on 3 Dec from a line about the 14-day rule; the prompt no longer describes the scout's rules.
     expect(p).not.toMatch(/14 days|Send a stock again/);
     expect(p.split("\n").length).toBeLessThan(35);
