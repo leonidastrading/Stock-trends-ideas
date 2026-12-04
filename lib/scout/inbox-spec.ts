@@ -54,13 +54,13 @@ const PROMPT_FIELDS = ["term", "observation", "tickers", "direction", "author", 
 export function botPrompt(repo: string | null, path: string): string {
   const where = repo ? `the GitHub repository https://github.com/${repo}, folder ${path}/` : `the GitHub repository and folder Vadim gives you (folder "${path}/")`;
   const idea = INBOX_EXAMPLE.ideas[0] as Record<string, unknown>;
-  const example = { bot: "<source>", ideas: [Object.fromEntries(PROMPT_FIELDS.map((k) => [k, idea[k]]))] };
+  const example = { bot: "<your-name>", ideas: [Object.fromEntries(PROMPT_FIELDS.map((k) => [k, idea[k]]))] };
   return `Write your trade ideas to a JSON file and commit it to ${where}.
 
-File name: ${path}/YYYY-MM-DD-<source>.json
-<source> is the platform and the name of the source, lowercase with hyphens: youtube-meetkevin, reddit-wallstreetbets, discord-dumbmoney. One file per source.
-A second file for the same source on the same day: ${path}/YYYY-MM-DD-HHMM-<source>.json
-Spell <source> the same every time. Never edit or delete a file you uploaded.
+File name: ${path}/YYYY-MM-DD-<source>-<your-name>.json (for example ${path}/2026-12-04-youtube-meetkevin-muse.json)
+<source> is the platform and the name of the source, lowercase with hyphens: youtube-meetkevin, reddit-wallstreetbets, discord-dumbmoney. <your-name> is your bot's name. One file per source.
+A second file for the same source on the same day: ${path}/YYYY-MM-DD-HHMM-<source>-<your-name>.json
+Spell <source> and <your-name> the same every time. Never edit or delete a file you uploaded.
 
 The file:
 ${JSON.stringify(example, null, 2)}
