@@ -95,9 +95,10 @@ export async function runCardPeek(origin: string, peek: { rev: number; ids: numb
   }
   if (peek.inbox) {
     // Each inbox file read in the last day: ideas stored, how many have a result or a card, and how many were never researched.
-    const rows = await query(`SELECT file_path, left(coalesce(file_sha, ''), 7) AS sha, min(read_at) AS read_at, count(*) AS ideas, count(*) FILTER (WHERE merged_into IS NOT NULL) AS merged,
+    const { query } = await import("../db");
+    const rows: Array<Record<string, unknown>> = await query(`SELECT file_path, left(coalesce(file_sha, ''), 7) AS sha, min(read_at) AS read_at, count(*) AS ideas, count(*) FILTER (WHERE merged_into IS NOT NULL) AS merged,
       count(*) FILTER (WHERE last_outcome IS NOT NULL) AS with_outcome, count(*) FILTER (WHERE card_id IS NOT NULL) AS with_card, count(*) FILTER (WHERE card_id IS NULL AND last_outcome IS NULL) AS never
-      FROM inbox_idea_results WHERE read_at > now() - interval '1 day' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 40`).catch((e) => [{ file_path: `failed: ${e instanceof Error ? e.message : String(e)}` }]);
+      FROM inbox_idea_results WHERE read_at > now() - interval '1 day' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 40`).catch((e: unknown) => [{ file_path: `failed: ${e instanceof Error ? e.message : String(e)}` }]);
     for (const r of rows) { console.log(`card-peek inbox ${r.file_path}@${r.sha ?? ""} read ${r.read_at ? new Date(r.read_at as string).toISOString().slice(11, 16) : "?"}Z | ideas ${r.ideas} | merged ${r.merged} | with a result ${r.with_outcome} | with a card ${r.with_card} | never researched ${r.never}`); n++; }
   }
   if (peek.lateness) {
