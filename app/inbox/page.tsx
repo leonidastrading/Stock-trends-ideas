@@ -162,7 +162,7 @@ export default async function InboxPage() {
 
       <section className="card">
         <h2>File format</h2>
-        <p className="small secondary">One JSON object per file, named <code>{path}/YYYY-MM-DD-&lt;bot-name&gt;.json</code>; a new name for every upload. Up to 12 ideas. Markdown, text or PDF files are read too (the model then pulls the ideas out of the prose), but JSON is read exactly as written.</p>
+        <p className="small secondary">One JSON object per file, named <code>{path}/YYYY-MM-DD-&lt;bot-name&gt;.json</code>; for another upload the same day put the time after the date (<code>YYYY-MM-DD-HHMM-&lt;bot-name&gt;.json</code>) and keep the bot name the same. No limit on the number of ideas in a JSON file. Markdown, text or PDF files are read too (the model then pulls the ideas out of the prose, at most 12 from one file), but JSON is read exactly as written.</p>
         <div className="table-wrap"><table>
           <thead><tr><th>Field</th><th></th><th>What it holds</th></tr></thead>
           <tbody>{INBOX_FIELDS.map((f) => <tr key={f.name}><td><code>{f.name}</code></td><td className="small">{f.required ? "required" : "optional"}</td><td className="small">{f.about}</td></tr>)}</tbody>

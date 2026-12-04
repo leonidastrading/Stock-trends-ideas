@@ -216,3 +216,14 @@ describe("ideas that do not fit the Inbox format are never dropped in silence", 
     expect(botOf("inbox/2026-11-30-youtube-stockmarket.json")).toBe("youtube-tradingfraternity");
   });
 });
+
+describe("no limit on ideas in a bot's JSON file", () => {
+  it("the prompt names none, and the reader takes every idea that fits", async () => {
+    const { botPrompt } = await import("@/lib/scout/inbox-spec");
+    const p = botPrompt("vadim/scout-inbox", "inbox");
+    expect(p).not.toMatch(/at most 12 ideas/i);
+    expect(p).toMatch(/No limit on the number of ideas in a file/);
+    const ideas = Array.from({ length: 30 }, (_, i) => ({ term: `Idea number ${i + 1}`, observation: `Company ${i + 1} said on 2026-12-01 that orders doubled.`, kind: "event", tickers: [`T${i}`] }));
+    expect(parseImport(JSON.stringify({ bot: "b", ideas })).items).toHaveLength(30);
+  });
+});

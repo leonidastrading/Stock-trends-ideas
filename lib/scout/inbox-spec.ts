@@ -61,7 +61,7 @@ Fields of each idea:
 ${INBOX_FIELDS.map((f) => `- "${f.name}"${f.required ? " (required)" : " (optional)"}: ${f.about}`).join("\n")}
 
 Rules:
-- At most 12 ideas per file, the most concrete and checkable first; one idea per distinct thesis.
+- No limit on the number of ideas in a file: send every idea that is concrete and checkable, the strongest first; one idea per distinct thesis.
 - Put the facts, numbers and dates in "observation"; a reader with no other context should understand why the idea might move the stock.
 - Prefer ideas the market may not have priced yet: something changed recently and few are talking about it. Skip general market commentary and recaps of old news.
 - Symbols change hands (EchoStar moved from SATS to ECHO in 2026): check each ticker is the company's current US symbol and give the company name.
