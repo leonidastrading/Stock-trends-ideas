@@ -5,7 +5,7 @@
  * stocks is logged too (to answer "why was there no card on X"). The log is the Vercel project's own.
  */
 export const CARD_PEEK = {
-  rev: 14, ids: [] as number[],
+  rev: 15, ids: [] as number[],
   /** Also log the scout's latest lessons set (lib/scout/lessons.ts), one lesson a line. */
   lessons: false,
   /** Also log every earnings-drift row that was measured again on the report day (first numbers against corrected ones). */
@@ -15,7 +15,9 @@ export const CARD_PEEK = {
   /** Also log the day's AI spend against the cap, by purpose. */
   spend: false,
   /** Also log the catch-up queue (what is waiting, what was done in the last 36 hours) and the latest research requests. */
-  queue: true,
+  queue: false,
   /** Also log results by how far the stock had already moved the call's way when written, and by why a card was marked late. */
-  lateness: true,
+  lateness: false,
+  /** Also log each inbox file read in the last day: ideas stored, with a result, with a card, never researched. */
+  inbox: true,
 };

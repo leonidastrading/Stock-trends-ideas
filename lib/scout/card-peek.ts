@@ -67,8 +67,8 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean; inbox?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness && !peek.inbox) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
@@ -92,6 +92,13 @@ export async function runCardPeek(origin: string, peek: { rev: number; ids: numb
     const set = await import("./lessons").then(({ latestLessons }) => latestLessons()).catch(() => null);
     console.log(set ? `card-peek lessons set #${set.id} at ${set.at}: ${set.lessons.length} lessons, ${set.reviewsN} reviews (${set.knowableN} knowable), ${set.winnersN} winners; causes ${set.causes.map((c) => `${c.cause} ${c.n}`).join(", ")}` : "card-peek lessons: no set yet"); n++;
     for (const [i, l] of (set?.lessons ?? []).entries()) { console.log(`card-peek lesson ${i + 1} [${l.cause}; losers ${l.loserIds.join(",")}; winners ${l.winnerIds.join(",") || "none"}] ${l.rule} APPLIES TO: ${l.appliesWhen}`.slice(0, 1800)); n++; }
+  }
+  if (peek.inbox) {
+    // Each inbox file read in the last day: ideas stored, how many have a result or a card, and how many were never researched.
+    const rows = await query(`SELECT file_path, left(coalesce(file_sha, ''), 7) AS sha, min(read_at) AS read_at, count(*) AS ideas, count(*) FILTER (WHERE merged_into IS NOT NULL) AS merged,
+      count(*) FILTER (WHERE last_outcome IS NOT NULL) AS with_outcome, count(*) FILTER (WHERE card_id IS NOT NULL) AS with_card, count(*) FILTER (WHERE card_id IS NULL AND last_outcome IS NULL) AS never
+      FROM inbox_idea_results WHERE read_at > now() - interval '1 day' GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 40`).catch((e) => [{ file_path: `failed: ${e instanceof Error ? e.message : String(e)}` }]);
+    for (const r of rows) { console.log(`card-peek inbox ${r.file_path}@${r.sha ?? ""} read ${r.read_at ? new Date(r.read_at as string).toISOString().slice(11, 16) : "?"}Z | ideas ${r.ideas} | merged ${r.merged} | with a result ${r.with_outcome} | with a card ${r.with_card} | never researched ${r.never}`); n++; }
   }
   if (peek.lateness) {
     try {
