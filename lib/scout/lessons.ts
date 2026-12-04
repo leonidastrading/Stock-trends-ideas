@@ -189,6 +189,9 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   if (last && current && last.reviewsN === reviews.length) return `lessons: nothing new (set #${last.id} covers all ${reviews.length} reviews)`;
   if (last && current && deps.now.getTime() - Date.parse(last.at) < LESSONS_EVERY_HOURS * 3_600_000) return `lessons: ${reviews.length - last.reviewsN} new reviews wait for the next set (set #${last.id} is under ${LESSONS_EVERY_HOURS} hours old)`;
   if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return "lessons: the scout's daily AI cap is reached; the next set waits";
+  // The lessons share the reviews' slice of the day's AI cap, so research always keeps the rest.
+  const { reviewBudget, reviewSpend } = await import("./loss-review");
+  if ((await reviewSpend(today)) >= reviewBudget(settings.dailyCapUsd)) return "lessons: today's budget for the reviews and lessons is used; the next set waits";
 
   const cards = new Map((await store.allCards()).map((c) => [c.id, c]));
   const losers: LoserRow[] = reviews.map((r) => {

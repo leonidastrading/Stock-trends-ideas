@@ -24,10 +24,18 @@ import type { DailyBarRow, StoredCard } from "./store";
 /** A card is reviewed once its stock has been this far against it (worst point since entry, %). */
 export const LOSS_TRIGGER_PCT = -10;
 /**
- * The reviews' own share of the day's AI budget, and how many are written per run (the job runs every 10 minutes). A
- * review costs about 4 cents, so this is room for about 200 a day: every loser is read, and research keeps its budget.
+ * The share of the day's AI cap (Settings) that the loss reviews and the lessons drawn from them may use together.
+ * Research comes first: on 3 Dec 2026 a backlog of 125 reviews was given $8 of a $10 cap, the cap was reached at
+ * 2:41 PM ET, and every desk's research queued for the rest of the day (the evening's earnings reactions among them).
+ * A review costs about 4 cents, so a fifth of a $10 cap is about 50 reviews a day; a backlog takes a few days.
  */
-export const LOSS_REVIEW_CAP_USD = 8;
+export const LOSS_REVIEW_SHARE = 0.2;
+/** Pure: today's budget for the reviews and the lessons together. */
+export const reviewBudget = (dailyCapUsd: number) => Math.round(dailyCapUsd * LOSS_REVIEW_SHARE * 100) / 100;
+/** What the reviews and the lessons have spent on an ET date. */
+export async function reviewSpend(etDate: string): Promise<number> {
+  return Number((await q(`SELECT coalesce(sum(cost_usd), 0) AS c FROM llm_calls WHERE et_date = $1 AND purpose IN ('loss_review', 'lessons')`, [etDate]))[0]?.c ?? 0);
+}
 export const LOSS_REVIEWS_PER_RUN = 6;
 /** Raise when the instructions or inputs change: a card may then be reviewed again, beside its earlier review. */
 export const LOSS_REVIEW_VERSION = 1;
@@ -189,11 +197,11 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
   const waiting = Number((await q(`SELECT count(*)::int AS n FROM call_excursions x JOIN tracks t ON t.card_id = x.card_id WHERE x.max_loss_pct <= $1 AND t.entry_date IS NOT NULL AND t.price_check IS NULL
     AND NOT EXISTS (SELECT 1 FROM loss_reviews r WHERE r.card_id = x.card_id AND r.prompt_version = $2)`, [LOSS_TRIGGER_PCT, LOSS_REVIEW_VERSION]))[0]?.n ?? 0);
   if (!due.length) return "loss reviews: none waiting";
-  const spentOwn = async () => Number((await q(`SELECT coalesce(sum(cost_usd), 0) AS c FROM llm_calls WHERE et_date = $1 AND purpose = 'loss_review'`, [today]))[0]?.c ?? 0);
+  const budget = reviewBudget(settings.dailyCapUsd);
   let written = 0, failed = 0, lastError = "", cost = 0;
   for (const r of due) {
     if (written >= LOSS_REVIEWS_PER_RUN || Date.now() > deadline) break;
-    if ((await spentOwn()) >= LOSS_REVIEW_CAP_USD) return `loss reviews: ${written} written; today's budget for them ($${LOSS_REVIEW_CAP_USD}) is used, ${waiting - written} wait`;
+    if ((await reviewSpend(today)) >= budget) return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}; today's budget for them ($${budget.toFixed(2)}, a fifth of the day's AI cap) is used, ${waiting - written} wait`;
     if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `loss reviews: ${written} written; the scout's daily AI cap is reached, ${waiting - written} wait`;
     try {
       const [c, t] = await Promise.all([store.getCard(Number(r.card_id)), store.getTrack(Number(r.card_id))]);

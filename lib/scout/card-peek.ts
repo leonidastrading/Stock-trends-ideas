@@ -67,12 +67,19 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
   let n = 0;
+  if (peek.spend) {
+    const { toEt } = await import("../time");
+    const today = toEt(new Date()).date, settings = await store.loadSettings();
+    const by = await import("../db").then(({ query }) => query(`SELECT et_date::text AS d, purpose, round(sum(cost_usd)::numeric, 2) AS c, count(*) AS n FROM llm_calls WHERE et_date >= $1::date - 1 GROUP BY 1, 2 ORDER BY 1, 3 DESC`, [today])).catch(() => []);
+    const day = (d: string) => by.filter((r) => String(r.d).slice(0, 10) === d);
+    for (const d of [...new Set(by.map((r) => String(r.d).slice(0, 10)))]) { console.log(`card-peek spend ${d} (cap $${settings.dailyCapUsd}): total $${day(d).reduce((a, r) => a + Number(r.c), 0).toFixed(2)}; ${day(d).map((r) => `${r.purpose} $${r.c} (${r.n})`).join(", ")}`.slice(0, 1800)); n++; }
+  }
   if (peek.lessons) {
     const set = await import("./lessons").then(({ latestLessons }) => latestLessons()).catch(() => null);
     console.log(set ? `card-peek lessons set #${set.id} at ${set.at}: ${set.lessons.length} lessons, ${set.reviewsN} reviews (${set.knowableN} knowable), ${set.winnersN} winners; causes ${set.causes.map((c) => `${c.cause} ${c.n}`).join(", ")}` : "card-peek lessons: no set yet"); n++;

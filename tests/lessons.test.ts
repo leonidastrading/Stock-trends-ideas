@@ -90,3 +90,13 @@ describe("lessons: part of the frozen rules", () => {
     expect(JOBS.lossreview.everyMin).toBe(10);
   });
 });
+
+describe("the reviews' budget", () => {
+  it("is a fifth of the day's AI cap, shared with the lessons, so research keeps the rest", async () => {
+    const { LOSS_REVIEW_SHARE, reviewBudget } = await import("../lib/scout/loss-review");
+    expect(LOSS_REVIEW_SHARE).toBe(0.2);
+    expect(reviewBudget(10)).toBe(2);
+    expect(reviewBudget(25)).toBe(5);
+    expect(reviewBudget(0)).toBe(0);
+  });
+});
