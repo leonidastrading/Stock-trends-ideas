@@ -54,7 +54,9 @@ export interface ChartMark { date: string; side: "buy" | "sell" | "note"; text: 
 export default function StockChart({ symbol, tvSymbol, height = 680, entry, line = false, marks: extraMarks, tvOnly = false, card = false }: { symbol: string; tvSymbol: string; height?: number; entry?: ChartEntry; line?: boolean; marks?: ChartMark[]; tvOnly?: boolean; /** On a thesis card: opens on daily bars (the last six months), and remembers its settings apart from the other charts. */ card?: boolean }) {
   // Currencies, gold and crypto have no US stock prices for the scout chart: TradingView only.
   const [tab, setTab] = useState<"scout" | "tv">(tvOnly ? "tv" : "scout");
-  const base: Prefs = card ? { ...DEFAULT, weekly: false } : DEFAULT;
+  // On an idea card the chart opens on one year; a range picked on a card before this default gives way to it once.
+  const base: Prefs = card ? { ...DEFAULT, weekly: false, range: "1Y" } : DEFAULT;
+  const rev = card ? RANGE_REV + 1 : RANGE_REV;
   const prefsKey = card ? `${PREFS_KEY}:card` : PREFS_KEY;
   const [prefs, setPrefs] = useState<Prefs>(base);
   const box = useRef<HTMLDivElement>(null);
@@ -69,8 +71,8 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
   useEffect(() => { if (window.matchMedia?.("(max-width: 640px)").matches) setH(Math.min(height, 460)); }, [height]);
 
   // Remembered per viewer (this browser only).
-  useEffect(() => { try { const p = JSON.parse(localStorage.getItem(prefsKey) ?? "null"); if (p) { const { range, rangeRev, ...rest } = p; setPrefs({ ...base, ...rest, ...(rangeRev === RANGE_REV && range ? { range } : {}) }); } } catch { /* no storage */ } }, []);
-  const set = (p: Partial<Prefs>) => setPrefs((old) => { const next = { ...old, ...p }; try { localStorage.setItem(prefsKey, JSON.stringify({ ...next, rangeRev: RANGE_REV })); } catch { /* no storage */ } return next; });
+  useEffect(() => { try { const p = JSON.parse(localStorage.getItem(prefsKey) ?? "null"); if (p) { const { range, rangeRev, ...rest } = p; setPrefs({ ...base, ...rest, ...(rangeRev === rev && range ? { range } : {}) }); } } catch { /* no storage */ } }, []);
+  const set = (p: Partial<Prefs>) => setPrefs((old) => { const next = { ...old, ...p }; try { localStorage.setItem(prefsKey, JSON.stringify({ ...next, rangeRev: rev })); } catch { /* no storage */ } return next; });
 
   useEffect(() => {
     const el = box.current;
