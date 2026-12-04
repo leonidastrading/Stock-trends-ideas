@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstSentences, industryLabel, industryToShow, isStale, saysNothing } from "../lib/scout/company-line";
+import { aboutPeople, COMPANY_LINE, firstSentences, fromDescription, industryLabel, industryToShow, isStale, saysNothing } from "../lib/scout/company-line";
 import { thesisFor, tidyThesis } from "../lib/scout/thesis";
 
 describe("one line on what a company does", () => {
@@ -21,7 +21,7 @@ describe("one line on what a company does", () => {
   });
   it("looks a stock up again after 45 days, or after 3 when nothing was found", () => {
     const now = new Date("2026-11-25T12:00:00Z");
-    const a = (daysAgo: number, about: string | null) => ({ symbol: "X", at: new Date(now.getTime() - daysAgo * 86400_000).toISOString(), about, article: null, industry: null, rev: 3 });
+    const a = (daysAgo: number, about: string | null) => ({ symbol: "X", at: new Date(now.getTime() - daysAgo * 86400_000).toISOString(), about, article: null, industry: null, rev: COMPANY_LINE.rev });
     // A line written by an older version of the lookup (Redwire's, with an industry but no description) is done again at once.
     expect(isStale({ ...a(0, null), rev: undefined }, now)).toBe(true);
     expect(isStale({ ...a(0, "Makes things."), rev: 1 }, now)).toBe(true);
@@ -43,6 +43,28 @@ describe("the line says what the company does, not where it is", () => {
     for (const t of ["Plexus Corp. is an American multinational corporation that provides electronics design, manufacturing and aftermarket services.", "Ashland Inc. is an American chemical company.", "Redwire Corporation is an American aerospace manufacturer and space infrastructure technology company headquartered in Jacksonville, Florida.", "The company develops blood purification technology."]) expect(saysNothing(t), t).toBe(false);
     // Nothing but the placing sentence: no line at all (the data vendor's description is tried instead).
     expect(firstSentences("CytoSorbents Corporation is a publicly traded company located in Princeton, New Jersey.")).toBeNull();
+  });
+  it("uses the sentence that says what it does, never the one that lists executives (Quantum Space's article)", () => {
+    const first = "Quantum Space is a company founded in 2022 that plans to develop a line of spacecraft called Ranger, which will operate in geosynchronous and cislunar space.";
+    const extract = `${first} Corporate leadership includes Dr. Kam Ghaffarian, Kerry Wisnosky and Ben Reed. Ghaffarian is also chairman of Axiom Space. In May of 2026, Jim Bridenstine became CEO. The company is based in Rockville, Maryland.`;
+    // "is a company founded in 2022 that plans to develop ..." says what it does: it is not passed over.
+    expect(saysNothing(first)).toBe(false);
+    expect(firstSentences(extract)).toBe(first);
+    for (const t of ["Corporate leadership includes Dr. Kam Ghaffarian, Kerry Wisnosky and Ben Reed.", "Its chairman and CEO is Warren Buffett.", "The company's founders are two former engineers.", "Management has said little."]) expect(aboutPeople(t), t).toBe(true);
+    for (const t of ["The company is based in Rockville, Maryland.", "It was founded in 1979.", "It is headquartered in Neenah, Wisconsin."]) expect(saysNothing(t), t).toBe(true);
+    expect(saysNothing("It was founded in 1979 and makes circuit boards.")).toBe(false);
+    // A short first sentence takes the next one only when that is about the business too.
+    expect(firstSentences("Acme Rockets is a launch company. Ghaffarian is also chairman of Axiom Space. It flies small satellites.")).toBe("Acme Rockets is a launch company.");
+    expect(firstSentences("Acme Rockets is a launch company. In May of 2026, Jim Bridenstine became CEO.")).toBe("Acme Rockets is a launch company.");
+    expect(firstSentences("Acme Rockets is a launch company. The company is based in Rockville, Maryland.")).toBe("Acme Rockets is a launch company.");
+    expect(firstSentences("Acme Rockets is a launch company. It flies small satellites for governments.")).toBe("Acme Rockets is a launch company. It flies small satellites for governments.");
+    // An opening that never says what it does gives no line from its sentences...
+    expect(firstSentences("Acme Corp. is an American company headquartered in Austin, Texas. Corporate leadership includes Jane Doe. Its chairman is John Roe. In 2019 it bought a rival that makes rockets.")).toBeNull();
+    // ...and Wikipedia's short description stands in, unless that says nothing either.
+    expect(fromDescription("American spacecraft manufacturer")).toBe("American spacecraft manufacturer.");
+    expect(fromDescription("American company")).toBeNull();
+    expect(fromDescription("Topics referred to by the same term")).toBeNull();
+    expect(fromDescription(undefined)).toBeNull();
   });
   it("shows an industry only when it adds something to the sector", () => {
     expect(industryToShow("Health care", "Health Care", "Surgical & medical instruments & apparatus")).toBe("Surgical & medical instruments & apparatus");
