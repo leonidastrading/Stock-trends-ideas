@@ -22,6 +22,14 @@ export async function GET(request: Request) {
   // Quiet hours: nothing from 8 PM to 6 AM ET, hourly on weekends, so the database can sleep (lib/quiet-hours.ts).
   const resting = quietReply(request, "minute");
   if (resting) return NextResponse.json(resting);
+  // Inbox ideas that were read but never researched go to research (at most every 5 minutes; the stories job's own inbox check only runs when it has time left).
+  await (async () => {
+    const store = await import("@/lib/scout/store");
+    if (!(await store.tryLock("lock:inbox-resend", 5))) return;
+    const [{ resendMissed }, { sendToImport }] = await Promise.all([import("@/lib/scout/inbox-ideas"), import("@/lib/scout/inbox")]);
+    const line = await resendMissed(sendToImport(process.env), Date.now() + 20_000);
+    if (line) console.log(line);
+  })().catch((e) => console.warn(`inbox re-send failed: ${e instanceof Error ? e.message : e}`));
   // The catch-up queue is worked by the stories job (every 5 minutes, 2.5-minute budget): a research call can outlast
   // this job's 60 seconds, which timed it out.
   try {
