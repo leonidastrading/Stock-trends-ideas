@@ -13,15 +13,15 @@ export default function PerDayBars({ days, title }: { days: Array<{ date: string
   return (
     <section className="card section">
       <div className="small"><b>{title}</b> <span className="muted">· {total} in {days.length} day{days.length === 1 ? "" : "s"} · most in one day: {max}</span></div>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: few ? 4 : 1, height: H + 18, marginTop: 8, borderBottom: "1px solid var(--border)" }}>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: few ? 4 : 2, height: H + 18, marginTop: 8, borderBottom: "1px solid var(--border)" }}>
         {days.map((d) => (
           <div key={d.date} title={`${weekday(d.date)} ${label(d.date)}: ${d.n} idea${d.n === 1 ? "" : "s"}`} style={{ ...cell, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end" }}>
-            {few && d.n > 0 && <span className="muted" style={{ fontSize: 11, lineHeight: "14px" }}>{d.n}</span>}
+            {days.length <= 31 && d.n > 0 && <span className="muted" style={{ fontSize: few ? 11 : 9, lineHeight: "14px" }}>{d.n}</span>}
             <div style={{ width: "100%", height: d.n ? Math.max(2, Math.round((d.n / max) * H)) : 0, background: "var(--accent)", borderRadius: "3px 3px 0 0" }} />
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", gap: few ? 4 : 1, marginTop: 2 }}>
+      <div style={{ display: "flex", gap: few ? 4 : 2, marginTop: 2 }}>
         {days.map((d, i) => (
           <div key={d.date} className="muted" style={{ ...cell, fontSize: 11, textAlign: few ? "center" : "left", whiteSpace: "nowrap", overflow: "visible" }}>{few || i % step === 0 ? label(d.date) : ""}</div>
         ))}
