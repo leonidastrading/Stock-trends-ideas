@@ -149,15 +149,22 @@ export function rumorDoc(sub: string, day: string, posts: Array<{ title: string;
 /** Once a day per subreddit: yesterday's posts from the rumor subreddits go to the Rumors tab (each day read once). */
 export async function readRedditRumors(deps: Parameters<typeof import("../scout/rumors").readRumorDoc>[2], day: string): Promise<string> {
   const { readRumorDoc } = await import("../scout/rumors");
-  const out: string[] = [];
-  for (const sub of ARCTIC.rumors) {
-    const path = `reddit:${sub.toLowerCase()}:${day}`;
-    if ((await q(`SELECT 1 FROM rumor_docs WHERE path = $1`, [path])).length) continue;
-    const posts = (await q(`SELECT title, body, comments, url FROM reddit_posts WHERE sub = $1 AND created_at >= $2::date AND created_at < $2::date + interval '1 day' ORDER BY comments DESC LIMIT 60`, [sub.toLowerCase(), day]))
-      .map((r) => ({ title: String(r.title), body: String(r.body ?? ""), comments: Number(r.comments), url: String(r.url) }));
-    if (posts.length < 5) continue; // the copy does not reach that day yet
-    const r = await readRumorDoc(rumorDoc(sub, day, posts), `Reddit r/${sub}, ${day} (${posts.length} busiest posts)`, deps, path);
-    out.push(`r/${sub}: ${r.rumors} rumors${r.error ? ` (${r.error})` : ""}`);
+  // One reader at a time: the job that calls this runs every five minutes and can overlap its own next run. Without
+  // the lock both runs found the day unread, both paid the model for it, and the second failed to store it (4 Dec 2026).
+  if (!(await store.tryLock("lock:reddit-rumors", 10))) return "another call is reading the rumor subreddits";
+  try {
+    const out: string[] = [];
+    for (const sub of ARCTIC.rumors) {
+      const path = `reddit:${sub.toLowerCase()}:${day}`;
+      if ((await q(`SELECT 1 FROM rumor_docs WHERE path = $1`, [path])).length) continue;
+      const posts = (await q(`SELECT title, body, comments, url FROM reddit_posts WHERE sub = $1 AND created_at >= $2::date AND created_at < $2::date + interval '1 day' ORDER BY comments DESC LIMIT 60`, [sub.toLowerCase(), day]))
+        .map((r) => ({ title: String(r.title), body: String(r.body ?? ""), comments: Number(r.comments), url: String(r.url) }));
+      if (posts.length < 5) continue; // the copy does not reach that day yet
+      const r = await readRumorDoc(rumorDoc(sub, day, posts), `Reddit r/${sub}, ${day} (${posts.length} busiest posts)`, deps, path);
+      out.push(`r/${sub}: ${r.rumors} rumors${r.error ? ` (${r.error})` : ""}`);
+    }
+    return out.join("; ") || "nothing to read";
+  } finally {
+    await store.unlock("lock:reddit-rumors").catch(() => undefined);
   }
-  return out.join("; ") || "nothing to read";
 }

@@ -267,7 +267,14 @@ export async function readRumorDoc(text: string, source: string, deps: ResearchD
   if ((opts.bundle ?? 0) > 1) found.splice(0, found.length, ...mergeRumors(found));
   const tickers = [...new Set(found.flatMap((r) => r.tickers))];
   const news = deps.data && tickers.length ? await deps.data.getNews(tickers.slice(0, 60), new Date(deps.now.getTime() - 7 * 86400_000), deps.now, 500).catch(() => [] as NewsItem[]) : [];
-  const docId = Number((await q(`INSERT INTO rumor_docs (source, path, chars, rumors, cost_usd, error) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [source.slice(0, 200), path, text.length, found.length, cost, error]))[0].id);
+  // Two calls can read the same document at once (a job that overlaps its own next run): the first to finish stores
+  // it, and the other stores nothing, so no rumor is listed twice and the call does not fail on the path's unique key.
+  const stored = await q(`INSERT INTO rumor_docs (source, path, chars, rumors, cost_usd, error) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (path) DO NOTHING RETURNING id`, [source.slice(0, 200), path, text.length, found.length, cost, error]);
+  if (!stored.length) {
+    const first = await q(`SELECT id FROM rumor_docs WHERE path = $1`, [path]);
+    return { docId: Number(first[0]?.id ?? 0), rumors: 0, error: "already read: another call stored this document first" };
+  }
+  const docId = Number(stored[0].id);
   const ids: number[] = [];
   for (const r of found.slice(0, RUMORS.perDoc * RUMORS.maxChunks)) {
     const row = await q(`INSERT INTO rumors (doc_id, claim, tickers, direction, category, specificity, timeframe, confirm, source, quote, mainstream) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
@@ -300,7 +307,7 @@ export async function pollRumors(deps: ResearchDeps & { data: MarketData | null 
         const r = await readRumorDoc(text, use.name, deps, `${use.path}@${use.sha}`);
         out.push({ file: use.name, rumors: r.rumors, error: r.error });
       } catch (err) {
-        await q(`INSERT INTO rumor_docs (source, path, chars, rumors, error) VALUES ($1, $2, 0, 0, $3)`, [use.name, `${use.path}@${use.sha}`, err instanceof Error ? err.message.slice(0, 300) : String(err)]);
+        await q(`INSERT INTO rumor_docs (source, path, chars, rumors, error) VALUES ($1, $2, 0, 0, $3) ON CONFLICT (path) DO NOTHING`, [use.name, `${use.path}@${use.sha}`, err instanceof Error ? err.message.slice(0, 300) : String(err)]);
         out.push({ file: use.name, error: err instanceof Error ? err.message : String(err) });
       }
     }

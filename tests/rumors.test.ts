@@ -178,4 +178,16 @@ describe("rumors: an upload of several files about one story", () => {
     expect(ids).not.toContain(now[0].id);
     expect(now[0].claim).toMatch(/^Hygon doubled IP fees\.\nSupporting points/);
   });
+
+  it("a document two calls read at once is stored once, and the second call does not fail", async () => {
+    const reply = { rumors: [{ claim: "Posters claim Boeing will lose a $4B Air Force contract next week", tickers: ["BA"], direction: "short", category: "corporate", specificity: 4, timeframe: "next week", confirm: "a DoD contract notice", source: "r/conspiracy", quote: "BA is done" }] };
+    const callModel: CallModel = async ({ purpose }) => ({ text: JSON.stringify(purpose === "rumor_check" ? { results: [] } : reply), stopReason: "end_turn", modelServed: "m", usage: { input_tokens: 1, output_tokens: 1 }, costUsd: 0 });
+    const deps = { data: null, sources: [], callModel, now: new Date("2026-12-04T11:00:00Z"), env: {} as NodeJS.ProcessEnv, fetchImpl: emptyRss };
+    const path = "reddit:conspiracy:2026-12-03";
+    const first = await readRumorDoc("BA is done, insiders say.", "Reddit r/conspiracy, 2026-12-03", deps, path);
+    const second = await readRumorDoc("BA is done, insiders say.", "Reddit r/conspiracy, 2026-12-03", deps, path);
+    expect(first).toMatchObject({ rumors: 1, error: null });
+    expect(second).toMatchObject({ docId: first.docId, rumors: 0, error: "already read: another call stored this document first" });
+    expect((await rumorsSince(7)).filter((x) => x.docId === first.docId)).toHaveLength(1);
+  });
 });
