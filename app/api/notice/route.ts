@@ -75,7 +75,7 @@ export async function POST(request: Request) {
       after(async () => {
         await runImportJob(mine, label, deps, doc ? from : undefined, upFile).catch((err) => console.error(`pasted import failed: ${err instanceof Error ? err.message : String(err)}`));
         // The ideas in line start as soon as the first six are done (day or night), in calls of their own.
-        if (later.length) await import("@/lib/scout/jobs").then(({ startJob }) => startJob(origin, "/api/cron/catchup", "lock:catchup:kick", 1)).catch(() => undefined);
+        if (later.length) await import("@/lib/scout/catchup").then(({ kickCatchUp }) => kickCatchUp(origin)).catch(() => undefined);
       });
       return NextResponse.json({ ok: true, extracted: mine.map((m) => ({ term: m.term, tickers: m.tickers, direction: m.direction ?? null })), queued: later.map((m) => ({ term: m.term, tickers: m.tickers })), found: items.length, cut: observation.length > 60_000 }, { status: 202 });
     }

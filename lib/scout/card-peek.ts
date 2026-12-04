@@ -67,8 +67,8 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
@@ -79,6 +79,14 @@ export async function runCardPeek(origin: string, peek: { rev: number; ids: numb
     const by = await import("../db").then(({ query }) => query(`SELECT et_date::text AS d, purpose, round(sum(cost_usd)::numeric, 2) AS c, count(*) AS n FROM llm_calls WHERE et_date >= $1::date - 1 GROUP BY 1, 2 ORDER BY 1, 3 DESC`, [today])).catch(() => []);
     const day = (d: string) => by.filter((r) => String(r.d).slice(0, 10) === d);
     for (const d of [...new Set(by.map((r) => String(r.d).slice(0, 10)))]) { console.log(`card-peek spend ${d} (cap $${settings.dailyCapUsd}): total $${day(d).reduce((a, r) => a + Number(r.c), 0).toFixed(2)}; ${day(d).map((r) => `${r.purpose} $${r.c} (${r.n})`).join(", ")}`.slice(0, 1800)); n++; }
+  }
+  if (peek.queue) {
+    const { query } = await import("../db");
+    const rows = await query(`SELECT id, created_at, kind, key, status, attempts, done_at, result FROM catchup_queue WHERE status = 'pending' OR created_at > now() - interval '36 hours' ORDER BY id DESC LIMIT 60`).catch(() => []);
+    console.log(`card-peek queue: ${rows.filter((r) => r.status === "pending").length} waiting, ${rows.filter((r) => r.status === "done").length} done in the last 36 hours`); n++;
+    for (const r of rows) { console.log(`card-peek queue #${r.id} ${r.kind} ${r.status} (tries ${r.attempts}) asked ${new Date(r.created_at as string).toISOString().slice(0, 16)}${r.done_at ? ` done ${new Date(r.done_at as string).toISOString().slice(0, 16)}` : ""}: ${String(r.key).slice(0, 140)} → ${String(r.result ?? "").slice(0, 400)}`); n++; }
+    const reqs = await query(`SELECT id, created_at, finished_at, term, status, card_id, queue_id, reason FROM research_requests ORDER BY id DESC LIMIT 12`).catch(() => []);
+    for (const r of reqs) { console.log(`card-peek request #${r.id} ${r.status}${r.card_id ? ` card #${r.card_id}` : ""}${r.queue_id ? ` queue #${r.queue_id}` : ""} asked ${new Date(r.created_at as string).toISOString().slice(0, 16)}${r.finished_at ? ` done ${new Date(r.finished_at as string).toISOString().slice(0, 16)}` : ""}: ${String(r.term).slice(0, 120)} → ${String(r.reason ?? "").slice(0, 300)}`); n++; }
   }
   if (peek.lessons) {
     const set = await import("./lessons").then(({ latestLessons }) => latestLessons()).catch(() => null);

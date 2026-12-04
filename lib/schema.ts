@@ -590,6 +590,9 @@ CREATE TABLE IF NOT EXISTS research_requests (
   reason text
 );
 CREATE INDEX IF NOT EXISTS research_requests_finished_idx ON research_requests (finished_at);
+-- A request whose research had to wait: the catch-up queue item that will run it (the row gets the result then).
+ALTER TABLE research_requests ADD COLUMN IF NOT EXISTS queue_id integer;
+CREATE INDEX IF NOT EXISTS research_requests_queue_idx ON research_requests (queue_id) WHERE queue_id IS NOT NULL;
 -- Bubbles: fixed-date events with a run-up into them ("buy the rumor, sell the news"), and what the stock did after.
 CREATE TABLE IF NOT EXISTS bubble_events (
   id serial PRIMARY KEY,
@@ -970,7 +973,7 @@ ALTER TABLE earnings_tracks ADD COLUMN IF NOT EXISTS exit_moves jsonb NOT NULL D
 -- Where an idea sent to research came from (the page and a link back to it), e.g. "Dots", "/dots?run=12#dot-121".
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS source_label text;
 ALTER TABLE candidates ADD COLUMN IF NOT EXISTS source_url text;
--- Anything the daily AI budget turned away, worked through after the midnight reset (nothing is skipped).
+-- Anything the daily AI budget (or a run's time limit) turned away, worked through as soon as there is budget (nothing is skipped).
 CREATE TABLE IF NOT EXISTS catchup_queue (
   id serial PRIMARY KEY,
   created_at timestamptz NOT NULL DEFAULT now(),

@@ -56,7 +56,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h2>LLM spend</h2>
         <p>Today: <b>${(todaySpend?.cost ?? 0).toFixed(2)}</b> of ${settings.dailyCapUsd} cap over {todaySpend?.calls ?? 0} calls.</p>
         <p className="small">
-          <b>Waiting to be researched: {waiting.length}</b>{waiting.length ? " (queued because a run was out of time or the daily budget was used; worked through oldest first, within minutes or after the midnight ET budget reset; nothing is skipped)" : " (nothing was turned away)"}.
+          <b>Waiting to be researched: {waiting.length}</b>{waiting.length ? " (queued because a run was out of time or the daily budget was used; worked through as soon as there is budget, what you asked for first, then oldest first: at once when you save a higher daily cap here, otherwise after the midnight ET reset; nothing is skipped)" : " (nothing was turned away)"}.
           {caughtUp.length ? <> Last caught up: {caughtUp.slice(0, 3).map((r) => `${what(r)} → ${r.result ?? "done"}`).join("; ")}.</> : null}
         </p>
         {waiting.length > 0 && <details className="small"><summary>What is waiting ({waiting.length})</summary><ul>{waiting.map((r) => <li key={r.id}>{r.createdAt.slice(0, 16).replace("T", " ")} UTC · {what(r)}{r.attempts ? <span className="muted"> · tried {r.attempts}×</span> : null}</li>)}</ul></details>}

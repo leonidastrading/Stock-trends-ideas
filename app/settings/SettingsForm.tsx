@@ -15,7 +15,7 @@ export default function SettingsForm({ initial }: { initial: FormSettings }) {
     const res = await fetch("/api/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(s) });
     const j = await res.json().catch(() => ({ errors: [`HTTP ${res.status}`] }));
     setBusy(false);
-    setMsg(res.ok && j.ok ? "Saved. Takes effect on the next run." : (j.errors ?? ["failed"]).join("; "));
+    setMsg(res.ok && j.ok ? `Saved. Takes effect on the next run.${j.resumed ? ` ${j.resumed} waiting ${j.resumed === 1 ? "item is" : "items are"} being researched now (results on the Research tab and Candidates).` : ""}` : (j.errors ?? ["failed"]).join("; "));
   }
   return (
     <form onSubmit={save}>

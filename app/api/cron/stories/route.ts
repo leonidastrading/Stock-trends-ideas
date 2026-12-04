@@ -38,7 +38,6 @@ export async function GET(request: Request) {
     return NextResponse.json(resting);
   }
   const params = new URL(request.url).searchParams;
-  // Anything the daily AI budget turned away is worked through once it resets (a no-op when nothing waits).
   background(async () => {
     // Right after a deploy: do the investigation keys work? (logged and shown on Settings; never the keys themselves)
     await import("@/lib/scout/key-check").then(({ checkKeysOnce }) => checkKeysOnce()).then((line) => line && console.log(line)).catch((err) => console.error(`key check failed: ${err instanceof Error ? err.message : String(err)}`));
@@ -64,7 +63,8 @@ export async function GET(request: Request) {
     if (et.minutes >= 60) await readRedditRumors({ ...defaultDeps(), data: defaultDeps().data ?? null }, addDays(et.date, -1)).catch((err) => console.error(`reddit rumors failed: ${err instanceof Error ? err.message : String(err)}`));
     // A fresh story on a card stock about regulators, China or export controls, a short report or related parties: investigate (2 a day).
     await import("@/lib/scout/auto-investigate").then(({ maybeAutoInvestigate }) => maybeAutoInvestigate(new Date(), new URL(request.url).origin)).then((r) => console.log(r)).catch((err) => console.error(`auto-investigate failed: ${err instanceof Error ? err.message : String(err)}`));
-    await import("@/lib/scout/catchup").then(({ catchUp }) => catchUp(150_000));
+    // Anything waiting for budget or time is worked in a call of its own (a no-op when nothing waits or the budget is used).
+    await import("@/lib/scout/catchup").then(({ kickCatchUp }) => kickCatchUp(new URL(request.url).origin)).catch((err) => console.error(`catch-up start failed: ${err instanceof Error ? err.message : String(err)}`));
   });
   if (params.get("force") !== "1") {
     const last = await store.lastStarted("stories").catch(() => null);

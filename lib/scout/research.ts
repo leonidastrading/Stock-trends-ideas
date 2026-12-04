@@ -99,6 +99,20 @@ export const CUT_OFF = "waiting: this run reached its time limit mid-research; q
  * Research one idea. With a hard stop (`finishBy`), research still going at that moment is left behind and the idea is
  * queued, so the run that called it ends cleanly instead of being killed at 5 minutes with nothing recorded.
  */
+/**
+ * An idea that cannot be researched now goes on the catch-up queue. When it is research you asked for, its line on
+ * the Research tab stays open as waiting and gets the result when the queue runs it.
+ */
+async function queueForLater(input: ResearchInput, reason: string): Promise<void> {
+  try {
+    const { enqueue, queuedResearch, researchKey } = await import("./catchup");
+    const id = await enqueue("research", researchKey(input), queuedResearch(input));
+    if (id) await import("./research-requests").then(({ holdForQueue }) => holdForQueue(id, reason));
+  } catch (err) {
+    console.error(`queue failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 export async function researchCandidate(input: ResearchInput, deps: ResearchDeps): Promise<ResearchOutcome> {
   const left = deps.finishBy ? deps.finishBy - Date.now() : Infinity;
   if (!Number.isFinite(left) || input.queued || left <= 0) return researchNow(input, deps);
@@ -111,7 +125,7 @@ export async function researchCandidate(input: ResearchInput, deps: ResearchDeps
   work.catch(() => undefined);
   console.log(`research cut off at the run's time limit: ${input.term} (${input.tickersHint.join(",") || "no ticker"}); queued`);
   const version = await currentVersion(await store.loadSettings());
-  await import("./catchup").then(({ enqueue, queuedResearch }) => enqueue("research", `${input.origin}:${input.term.toLowerCase()}:${input.tickersHint.join(",")}`, queuedResearch(input))).catch((err) => console.error(`queue failed: ${err instanceof Error ? err.message : String(err)}`));
+  await queueForLater(input, CUT_OFF);
   const candidate = await store.addCandidate({ versionId: version.id, origin: input.origin, term: input.term, kindHint: input.kindHint, tickersHint: input.tickersHint, observation: input.observation, trigger: input.trigger ?? null, cardId: null, sourceLabel: input.source?.label ?? null, sourceUrl: input.source?.url ?? null, outcome: "rejected", reason: CUT_OFF });
   return { outcome: "capped", reason: CUT_OFF, candidate };
 }
@@ -125,15 +139,15 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   // Out of time in this run (a function is stopped at 5 minutes): the idea goes on the catch-up queue, worked through within minutes.
   if (deps.startBy && Date.now() > deps.startBy && !input.queued) {
     const reason = OUT_OF_TIME;
-    await import("./catchup").then(({ enqueue, queuedResearch }) => enqueue("research", `${input.origin}:${input.term.toLowerCase()}:${input.tickersHint.join(",")}`, queuedResearch(input))).catch((err) => console.error(`queue failed: ${err instanceof Error ? err.message : String(err)}`));
+    await queueForLater(input, reason);
     return { outcome: "capped", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
   // Spend cap: logged as a rejection so the candidates page shows why nothing happened.
   const spend = await store.spendOn(et.date);
   if (spend.cost >= settings.dailyCapUsd) {
-    const reason = `waiting: daily LLM cap reached ($${spend.cost.toFixed(2)} of $${settings.dailyCapUsd}); queued, researched after the midnight ET reset`;
-    // Nothing is skipped: the idea goes on the catch-up queue and is researched once the budget resets.
-    if (!input.queued) await import("./catchup").then(({ enqueue, queuedResearch }) => enqueue("research", `${input.origin}:${input.term.toLowerCase()}:${input.tickersHint.join(",")}`, queuedResearch(input))).catch((err) => console.error(`queue failed: ${err instanceof Error ? err.message : String(err)}`));
+    const reason = `waiting: daily LLM cap reached ($${spend.cost.toFixed(2)} of $${settings.dailyCapUsd}); queued, researched as soon as there is budget again (a higher daily cap in Settings, or the midnight ET reset)`;
+    // Nothing is skipped: the idea goes on the catch-up queue and is researched as soon as the budget allows.
+    if (!input.queued) await queueForLater(input, reason);
     return { outcome: "capped", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
 
@@ -226,7 +240,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
       // The Anthropic API account is out of credit: nothing is lost, the idea waits in the catch-up queue like an over-budget one.
       if (CREDIT_OUT.test(msg)) {
         const reason = "waiting: daily AI cap reached in effect (the Anthropic API credit balance is empty; add credit at console.anthropic.com → Plans & Billing); queued, researched once there is credit";
-        if (!input.queued) await import("./catchup").then(({ enqueue, queuedResearch }) => enqueue("research", `${input.origin}:${input.term.toLowerCase()}:${input.tickersHint.join(",")}`, queuedResearch(input))).catch(() => undefined);
+        if (!input.queued) await queueForLater(input, reason);
         await alertCreditOut(deps.env, et.date).catch(() => undefined);
         return { outcome: "capped", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
       }

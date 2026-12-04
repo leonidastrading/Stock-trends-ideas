@@ -4,7 +4,7 @@ import SetupNotice from "@/components/SetupNotice";
 import Ticker from "@/components/Ticker";
 import { hasDatabase } from "@/lib/db";
 import { paperResult } from "@/lib/scout/paper-result";
-import { fromCandidates, isStale, listRequests, type ResearchRequest } from "@/lib/scout/research-requests";
+import { fromCandidates, isStale, listRequests, settleCappedRequests, type ResearchRequest } from "@/lib/scout/research-requests";
 import * as store from "@/lib/scout/store";
 import { fmtEtAgo } from "@/lib/time";
 import ResearchForm, { RefreshWhileRunning } from "./ResearchForm";
@@ -15,6 +15,8 @@ export const runtime = "nodejs";
 /** Research: ask the scout about a stock or an idea, and every research you started from any tab, with its result. */
 export default async function ResearchPage() {
   if (!hasDatabase()) return <SetupNotice />;
+  // Requests closed as "capped" before they were tied to the wait queue get the result the queue has since produced.
+  await settleCappedRequests().catch(() => 0);
   const [logged, cards, tracks, cands] = await Promise.all([listRequests(200).catch(() => [] as ResearchRequest[]), store.cardsSince(365), store.allTracks(), store.candidatesSince(120).catch(() => [] as store.Candidate[])]);
   const now = new Date();
   // Research from before requests were logged comes from the scout's own record, in the same list.
@@ -57,7 +59,7 @@ export default async function ResearchPage() {
                   <td className="small">{r.tickers.length > 0 && <>{r.tickers.map((t, i) => <span key={t}>{i ? ", " : ""}<Ticker symbol={t} /></span>)} · </>}{r.term}</td>
                   <td className="small">{r.fromUrl ? <a href={r.fromUrl}>{r.fromLabel ?? "link"}</a> : r.fromLabel ?? "—"}</td>
                   <td className="small">
-                    {r.status === "queued" ? <span className="muted">waiting its turn: researched one after another, about a minute each</span>
+                    {r.status === "queued" ? <span className={r.reason ? "warn" : "muted"}>{r.reason ?? "waiting its turn: researched one after another, about a minute each"}</span>
                       : r.status === "running" ? (stale ? <span className="neg">did not finish (the server stopped it); try again</span> : <span className="warn">researching… a minute or two</span>)
                       : c ? result(c)
                       : r.cardId ? <a href={`/cards/${r.cardId}`}>card #{r.cardId}{r.cardStatus ? ` (${r.cardStatus.replace("_", " ")})` : ""}</a>

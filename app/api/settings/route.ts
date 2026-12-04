@@ -27,12 +27,15 @@ const schema = z.object({
   themesCapUsd: z.number().min(0).max(100).default(1),
 });
 
-/** Changing the model or effort starts a new version; results are reported per version. */
+/** Changing the model or effort starts a new version; results are reported per version. Saving also restarts waiting research when the budget now has room. */
 export async function POST(request: Request) {
   if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!hasDatabase()) return NextResponse.json({ ok: false, errors: ["database not connected"] }, { status: 503 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 422 });
   await store.saveSettings(parsed.data);
-  return NextResponse.json({ ok: true });
+  // Research that was waiting for budget starts at once when the new settings leave room for it (day or night).
+  const resumed = await import("@/lib/scout/catchup").then(({ kickCatchUp }) => kickCatchUp(new URL(request.url).origin)).catch((err) => { console.error(`catch-up start failed: ${err instanceof Error ? err.message : String(err)}`); return 0; });
+  if (resumed) console.log(`settings saved: catch-up started, ${resumed} waiting`);
+  return NextResponse.json({ ok: true, resumed });
 }

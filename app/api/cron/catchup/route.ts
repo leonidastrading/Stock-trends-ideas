@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { checkCronSecret, cronAuthProblem } from "@/lib/auth";
-import { query } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
- * Work the wait queue now, in this call's own 5 minutes (started by an upload whose later ideas are in line, so they
- * do not wait for the scheduled pass, which rests at night). While ideas are still waiting and the day's AI budget
- * is not used up, the next call starts itself.
+ * Work the wait queue now, in this call's own 5 minutes, day or night (lib/scout/catchup.ts starts it: the
+ * 5-minute schedule, Settings being saved, an upload with ideas in line). No new item starts after 3 minutes, so
+ * the last one has time to finish. While work is still waiting and the day's AI budget has room, the next call
+ * starts itself.
  */
 export async function GET(request: Request) {
   if (!checkCronSecret(request.headers.get("authorization"))) {
@@ -17,13 +17,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorized", reason: why.reason }, { status: 401 });
   }
   try {
-    const result = await import("@/lib/scout/catchup").then(({ catchUp }) => catchUp(230_000));
-    console.log(`catch-up now: ${result}`);
-    const waiting = Number((await query(`SELECT count(*) AS n FROM catchup_queue WHERE status = 'pending'`))[0]?.n ?? 0);
-    // Out of budget or another runner has it: stop here (the scheduled pass picks the rest up).
-    // ...and so does a pass that got nothing done (an item that keeps failing must not start call after call).
-    const more = waiting > 0 && /^[1-9]\d* caught up/.test(result) && !/budget|cap reached|another catch-up|switched off/i.test(result);
-    if (more) await import("@/lib/scout/jobs").then(({ startJob }) => startJob(new URL(request.url).origin, "/api/cron/catchup", "lock:catchup:kick", 1)).catch(() => undefined);
+    const { catchUp, catchUpState, kickCatchUp } = await import("@/lib/scout/catchup");
+    const result = await catchUp(180_000);
+    const { waiting, room } = await catchUpState();
+    console.log(`catch-up now: ${result}${waiting ? ` (${waiting} waiting, budget ${room ? "has room" : "used"})` : ""}`);
+    // Go on only after a pass that got something done: an item that keeps failing must not start call after call
+    // (the 5-minute schedule tries it again), and another runner or a used budget ends it here.
+    const more = /^[1-9]\d* caught up/.test(result) && (await kickCatchUp(new URL(request.url).origin)) > 0;
     return NextResponse.json({ status: "ok", result, waiting, more });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
