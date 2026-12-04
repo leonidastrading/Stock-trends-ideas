@@ -113,7 +113,7 @@ describe("Inbox format and track record", () => {
     expect(obs).toMatch(/company named: Coinbase Global, Inc\..*expected horizon 30 days.*would be proven wrong by: US retail crypto.*sources: https/);
     const p = botPrompt("vadim/scout-inbox", "inbox");
     expect(p).toMatch(/commit it to the GitHub repository https:\/\/github\.com\/vadim\/scout-inbox, folder inbox\//);
-    expect(p).toMatch(/inbox\/YYYY-MM-DD-<your-name>\.json/);
+    expect(p).toMatch(/inbox\/YYYY-MM-DD-<source>\.json/);
     expect(p).toMatch(/- "term": a short name/);
     expect(botPrompt(null, "inbox")).toMatch(/the GitHub repository and folder Vadim gives you/);
     // A bare array and prose with a block still work; junk does not.
@@ -216,7 +216,7 @@ describe("every idea in a bot's file is read, and nothing is left out in silence
     const { botPrompt } = await import("@/lib/scout/inbox-spec");
     const { botOf } = await import("@/lib/scout/card-files");
     const p = botPrompt("vadim/scout-inbox", "inbox");
-    expect(p).toMatch(/inbox\/YYYY-MM-DD-HHMM-<your-name>\.json/);
+    expect(p).toMatch(/inbox\/YYYY-MM-DD-HHMM-<source>\.json/);
     expect(p).toMatch(/Send every idea you find\. Do not skip repeats\./);
     expect(p).toMatch(/"author": the name of the source: the YouTube channel, subreddit/);
     // A bot filtered six ideas out itself on 3 Dec from a line about the 14-day rule; the prompt no longer describes the scout's rules.
