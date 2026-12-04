@@ -8,10 +8,9 @@ import { finishRequest, isStale, listRequests, startRequest } from "@/lib/scout/
 const idea = (i: number) => ({ observation: `Stock ${i} has a catalyst in March with its own facts and numbers.`, term: `Idea ${i}`, kind: "event", tickers: [`T${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`], direction: "long", catalyst_date: "", confirmed: "" });
 
 describe("a document that covers many stocks", () => {
-  it("keeps twelve ideas by default and as many as asked for an upload", () => {
+  it("keeps every idea the model returns: there is no limit", () => {
     const reply = JSON.stringify({ ideas: Array.from({ length: 30 }, (_, i) => idea(i)) });
-    expect(parseInboxReply(reply)).toHaveLength(12);
-    expect(parseInboxReply(reply, 24)).toHaveLength(24);
+    expect(parseInboxReply(reply)).toHaveLength(30);
   });
 
   it("an idea waiting in line is researched with the same input as one researched at once", () => {

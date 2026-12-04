@@ -129,7 +129,7 @@ export default function ResearchForm() {
         <button className="primary" type="submit" disabled={working}>{state === "reading" ? "Reading the document…" : state === "busy" ? (files.length && !idea.trim() && !tickers.trim() ? "Finding the ideas in it…" : "Starting…") : "Research it"}</button>
         {typeof state === "object" && <span className={`small ${state.ok ? "pos" : "neg"}`}>{state.msg}</span>}
       </div>
-      <p className="small muted" style={{ margin: "6px 0 0" }}>Upload, drop or paste a document (PDF, Word, PowerPoint, Excel, text, images, a zip of them). With a ticker or an idea, it is read as material for that one research. On its own, the scout pulls out its ideas (one per stock for a list or survey of stocks, up to 24) and researches each: six at once, the rest one after another.</p>
+      <p className="small muted" style={{ margin: "6px 0 0" }}>Upload, drop or paste a document (PDF, Word, PowerPoint, Excel, text, images, a zip of them). With a ticker or an idea, it is read as material for that one research. On its own, the scout pulls out its ideas (one per stock for a list or survey of stocks, with no limit on how many) and researches each: six at once, the rest one after another.</p>
       {steps.length > 0 && (working || steps.some((s) => s.state === "failed" || s.state === "skipped")) && (
         <ul className="small" style={{ margin: "6px 0 0", paddingLeft: 18, maxHeight: 160, overflow: "auto" }}>
           {steps.map((s, i) => (

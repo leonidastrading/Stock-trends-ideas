@@ -14,8 +14,9 @@ export const maxDuration = 300;
 const PASTE_CHARS = 1500;
 /** An uploaded document: this many ideas are researched at once (inside this call's 5 minutes, three at a time)... */
 const UPLOAD_IDEAS = 6;
-/** ...and up to this many in all: the rest wait in line and are researched one after another, straight after. */
-const UPLOAD_IDEAS_MAX = 24;
+/** ...and every other idea in the document waits in line and is researched one after another, straight after (no limit on how many). */
+/** Pasted text: this many are researched inside the call; any more wait in line the same way. */
+const PASTE_IDEAS = 12;
 
 const schema = z.object({
   observation: z.string().trim().min(5).max(200_000),
@@ -57,16 +58,16 @@ export async function POST(request: Request) {
     if ((observation.length > PASTE_CHARS || doc) && !direct) {
       const deps = defaultDeps();
       const { ideasFrom } = await import("@/lib/scout/inbox");
-      const { items } = await ideasFrom(observation, doc ? `document Vadim uploaded: ${doc}` : "text pasted into I noticed something", deps, doc ? UPLOAD_IDEAS_MAX : 12);
+      const { items } = await ideasFrom(observation, doc ? `document Vadim uploaded: ${doc}` : "text pasted into I noticed something", deps);
       if (!items.length) return NextResponse.json({ ok: false, errors: [`No tradeable ideas found in the ${doc ? "document" : "pasted text"}. Add a sentence saying what you noticed, or name the tickers.`] }, { status: 422 });
       const { importResearchInput } = await import("@/lib/scout/importer");
       const { mergeSameStock } = await import("@/lib/scout/dedupe");
-      const pre = items.slice(0, doc ? UPLOAD_IDEAS_MAX : 12).map((it) => ({ ...it, source: "you" as const, kind: kind ?? it.kind, tickers: tickers?.length ? [...new Set([...tickers, ...it.tickers])].slice(0, 8) : it.tickers }));
+      const pre = items.map((it) => ({ ...it, source: "you" as const, kind: kind ?? it.kind, tickers: tickers?.length ? [...new Set([...tickers, ...it.tickers])].slice(0, 8) : it.tickers }));
       const all = mergeSameStock(pre);
       const label = `${doc ? `uploaded ${doc.slice(0, 60)}` : "pasted"} ${new Date().toISOString().slice(0, 10)}`;
       // An upload: the first six are researched inside this call's 5 minutes, three at a time; the rest wait in line.
-      const mine = doc ? all.slice(0, UPLOAD_IDEAS) : all, later = doc ? all.slice(UPLOAD_IDEAS) : [];
-      const from = { label: "Uploaded document", url: "/research" };
+      const now = doc ? UPLOAD_IDEAS : PASTE_IDEAS, mine = all.slice(0, now), later = all.slice(now);
+      const from = { label: doc ? "Uploaded document" : "Pasted text", url: "/research" };
       // The uploaded document's name, kept with each card it leads to (a paste has no file).
       // Its version: a hash of the text, so the same name uploaded again with new text is a new version.
       const upFile = doc ? { kind: "upload" as const, path: doc.slice(0, 300), sha: (await import("node:crypto")).createHash("sha1").update(observation).digest("hex") } : null;

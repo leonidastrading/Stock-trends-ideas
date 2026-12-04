@@ -50,17 +50,20 @@ function problemOf(path: string, code: string): string {
   return `"${path || "idea"}" is not in the format`;
 }
 
-/** Pure: the sentence the Inbox tab shows for a file whose ideas did not fit (null when all fit). */
-export function formatNote(problems: FormatProblems, failed: number, total: number, modelKept: number | null): string | null {
-  if (!failed) return null;
+/**
+ * Pure: the sentence the Inbox tab shows for a file whose ideas did not all fit the format as written (null when all
+ * did). `failed` could not be read at all; `repaired` had small slips and were read all the same.
+ */
+export function formatNote(problems: FormatProblems, failed: number, total: number, modelKept: number | null, repaired = 0): string | null {
+  if (!failed && !repaired) return null;
   const why = Object.entries(problems).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} (${n})`).join("; ");
-  return modelKept !== null
-    ? `${failed} of ${total} ideas did not fit the Inbox format, so the model read the file as plain text instead and kept ${modelKept} of its ${total} ideas (an extra AI call; the bot's own horizon, invalidation and company fields are not used): ${why}`
-    : `${failed} of ${total} ideas did not fit the Inbox format and were left out (each is listed in Inbox results): ${why}`;
+  if (modelKept !== null) return `none of the file's ${total} ideas could be read as written, so the model read the file as plain text instead and kept ${modelKept} (an extra AI call): ${why}`;
+  const parts = [repaired ? `${repaired} of ${total} ideas had small format slips and were read all the same` : "", failed ? `${failed} of ${total} could not be read and were left out (each is listed in Inbox results)` : ""].filter(Boolean);
+  return `${parts.join("; ")}: ${why}`;
 }
 
 /** Accepts the JSON block as pasted, including PDF line wraps and ```json fences. */
-export function parseImport(text: string): { items: ImportItem[]; errors: string[]; problems?: FormatProblems; total?: number; leftOut?: LeftOut[] } {
+export function parseImport(text: string): { items: ImportItem[]; errors: string[]; problems?: FormatProblems; total?: number; leftOut?: LeftOut[]; repaired?: number } {
   // A whole JSON file: { "ideas": [...] } (the Inbox format) or a bare array.
   try {
     const whole = JSON.parse(text.replace(/^\uFEFF/, ""));
@@ -89,42 +92,59 @@ export function parseImport(text: string): { items: ImportItem[]; errors: string
   return validateItems(raw);
 }
 
-/** An idea that did not fit the format: what could be read of it, and why it was left out. */
+/** An idea that could not be read: what there was of it, and why it was left out. */
 export interface LeftOut { item: ImportItem; why: string[] }
 
+const LONG = /^(long|buy|bull(ish)?|up)\b/i, SHORT = /^(short|sell|bear(ish)?|down)\b/i;
+
 /**
- * Pure: an idea that failed the format, as far as it can be read, for the record only (it is not researched): text
- * fields cut to their limits, a field of the wrong type left empty. So the Inbox results can show what was left out.
+ * Pure: an idea as far as it can be read, small slips put right: text cut to its limit, "bullish"/"up for X" read as
+ * long and "bearish"/"down ..." as short (anything else: no view), "confirmed": true/false turned into words (with the
+ * bot's own label, such as "verified" or "rumor", when it gives one), a field of the wrong type left empty.
  */
 export function looseItem(raw: unknown): ImportItem {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
   const term = text(o.term, 80) ?? "(idea with no term)";
+  const dir = typeof o.direction === "string" ? o.direction.trim() : "";
+  const label = text(o.label, 40);
+  const confirmed = typeof o.confirmed === "boolean" ? `${o.confirmed ? "marked confirmed" : "marked not confirmed"} by the bot${label ? ` (its label: ${label})` : ""}` : text(o.confirmed, 400);
   return {
     term, observation: text(o.observation, 2000) ?? term, kind: (KINDS as readonly string[]).includes(String(o.kind)) ? (o.kind as Kind) : "event",
     tickers: Array.isArray(o.tickers) ? o.tickers.filter((t): t is string => typeof t === "string").slice(0, 8) : [],
-    direction: o.direction === "long" || o.direction === "short" ? o.direction : undefined, catalyst_date: text(o.catalyst_date, 40), source: "bot",
-    confirmed: text(o.confirmed, 400), company: text(o.company, 120), invalidation: text(o.invalidation, 400),
+    direction: LONG.test(dir) ? "long" : SHORT.test(dir) ? "short" : undefined, catalyst_date: text(o.catalyst_date, 40), source: (["host", "agent", "bot", "you", "site"] as const).find((x) => x === o.source) ?? "host", stream_time: text(o.stream_time, 40),
+    confirmed, company: text(o.company, 120), invalidation: text(o.invalidation, 400),
     horizon_days: typeof o.horizon_days === "number" && Number.isInteger(o.horizon_days) && o.horizon_days >= 1 && o.horizon_days <= 180 ? o.horizon_days : undefined,
     sources: Array.isArray(o.sources) ? o.sources.filter((u): u is string => typeof u === "string" && u.length <= 300).slice(0, 10) : undefined,
     author: text(o.author, 120), source_type: text(o.source_type, 30)?.toLowerCase(), source_url: text(o.source_url, 300), published_at: text(o.published_at, 40),
   };
 }
 
-function validateItems(raw: unknown[]): { items: ImportItem[]; errors: string[]; problems: FormatProblems; total: number; leftOut: LeftOut[] } {
+/** Pure: can an idea that failed the format be read all the same? It needs its own name and its own facts; nothing else is essential. */
+const readable = (raw: unknown) => { const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>; return typeof o.term === "string" && o.term.trim().length >= 2 && typeof o.observation === "string" && o.observation.trim().length >= 5; };
+
+/**
+ * Every idea in the file is read. One written exactly to the format is taken as is; one with small slips (a headline
+ * for a term, "bullish" for long, true for "confirmed") is put right and taken too, in the file's order, and the
+ * slips are counted so the Inbox tab can say so. Only an idea with no name or no facts is left out, and listed.
+ */
+function validateItems(raw: unknown[]): { items: ImportItem[]; errors: string[]; problems: FormatProblems; total: number; leftOut: LeftOut[]; repaired: number } {
   const items: ImportItem[] = [];
   const errors: string[] = [];
   const problems: FormatProblems = {};
   const leftOut: LeftOut[] = [];
+  let repaired = 0;
   raw.forEach((x, i) => {
     const r = importItemSchema.safeParse(x);
     if (r.success) { items.push(r.data); return; }
-    errors.push(`item ${i + 1}: ${r.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; ")}`);
     const why = [...new Set(r.error.issues.map((e) => problemOf(e.path.join("."), e.code)))];
     for (const w of why) problems[w] = (problems[w] ?? 0) + 1;
+    const fixed = readable(x) ? importItemSchema.safeParse(looseItem(x)) : null;
+    if (fixed?.success) { items.push(fixed.data); repaired++; return; }
+    errors.push(`item ${i + 1}: ${r.error.issues.map((e) => `${e.path.join(".")}: ${e.message}`).join("; ")}`);
     leftOut.push({ item: looseItem(x), why });
   });
-  return { items, errors, problems, total: raw.length, leftOut };
+  return { items, errors, problems, total: raw.length, leftOut, repaired };
 }
 
 export const importTerm = (it: ImportItem) => (it.source === "you" ? it.term : it.source === "bot" ? `inbox: ${it.term}` : it.source === "site" ? `site: ${it.term}` : `stream ${it.source}: ${it.term}`).slice(0, 80);

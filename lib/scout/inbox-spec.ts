@@ -66,7 +66,7 @@ Rules:
 - Prefer ideas the market may not have priced yet: something changed recently and few are talking about it. Skip general market commentary and recaps of old news.
 - Symbols change hands (EchoStar moved from SATS to ECHO in 2026): check each ticker is the company's current US symbol and give the company name.
 - Valid JSON only: double quotes, no comments, no trailing commas.
-- Keep to the field types and limits above exactly, and add no other fields. An idea with a field of the wrong type or over its limit is not researched.
+- Keep to the field types and limits above exactly. Text over its limit is cut, and an idea with no "term" or no "observation" is not researched.
 - One idea per stock: two ideas on the same first ticker in one file are merged into one, and once the scout has a card on a stock it skips every later idea on that stock, from any of Vadim's bots, for ${DUPLICATE_DAYS} days. Send a stock again only after that.
 
 The scout reads each new file within the hour and researches every idea with its own data. An idea its own measurements support becomes a thesis card, scored on paper against SPY as "Your bot"; an idea it finds no evidence for gets no card, and a short on a stock under $${SCOUT.minShortPrice} is not promoted. It never places orders.`;

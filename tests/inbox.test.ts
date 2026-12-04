@@ -166,36 +166,49 @@ describe("inbox webhook and lock", () => {
   });
 });
 
-describe("ideas that do not fit the Inbox format are never dropped in silence", () => {
-  const discord = { term: "Bitcoin Core devs target post-quantum proposals by end of January 2027", label: "verified", observation: "CoinDesk (Dec 3) reports Bitcoin Core developers promised quantum-fix proposals by the end of January 2027.", kind: "event", tickers: ["IBIT", "MSTR"], company: "Bitcoin (protocol)", confirmed: true, direction: "bullish", horizon_days: 60 };
+describe("every idea in a bot's file is read, and nothing is left out in silence", () => {
+  const discord = { term: "Bitcoin Core developers promise post-quantum signature proposals by the end of January 2027", label: "verified", observation: "CoinDesk (Dec 3) reports Bitcoin Core developers promised quantum-fix proposals by the end of January 2027.", kind: "event", tickers: ["IBIT", "MSTR"], company: "Bitcoin (protocol)", confirmed: true, direction: "bullish", horizon_days: 60 };
   const good = { term: "Widget demand", observation: "ACME said on 2026-12-01 that widget orders doubled.", kind: "event", tickers: ["ACME"] };
+  const empty = { term: "No facts here", tickers: ["ZZZ"], confirmed: false, label: "rumor" };
 
-  it("says why, and keeps what could be read of each one left out", async () => {
-    const { formatNote, looseItem } = await import("@/lib/scout/importer");
-    const r = parseImport(JSON.stringify({ bot: "discord", ideas: [good, discord] }));
-    expect(r.items.map((i) => i.term)).toEqual(["Widget demand"]);
-    expect(r.total).toBe(2);
-    expect(r.problems).toEqual({ '"confirmed" must be text (which facts, confirmed by whom), not true/false': 1, '"direction" must be exactly long or short (leave it out for no view)': 1 });
-    expect(r.leftOut).toHaveLength(1);
-    expect(r.leftOut![0].item).toMatchObject({ term: discord.term, tickers: ["IBIT", "MSTR"], company: "Bitcoin (protocol)", horizon_days: 60, source: "bot" });
-    expect(r.leftOut![0].item.direction).toBeUndefined(); // "bullish" is not long or short
-    expect(r.leftOut![0].item.confirmed).toBeUndefined(); // true is not text
-    expect(formatNote(r.problems!, 1, 2, null)).toMatch(/^1 of 2 ideas did not fit the Inbox format and were left out \(each is listed in Inbox results\): /);
-    expect(formatNote(r.problems!, 2, 2, 1)).toMatch(/^2 of 2 ideas did not fit the Inbox format, so the model read the file as plain text instead and kept 1 of its 2 ideas/);
-    expect(formatNote({}, 0, 3, null)).toBeNull();
+  it("an idea with small slips is put right and read, in the file's order", async () => {
+    const { formatNote } = await import("@/lib/scout/importer");
+    const r = parseImport(JSON.stringify({ bot: "discord", ideas: [discord, good] }));
+    expect(r.items).toHaveLength(2);
+    expect(r.items[0]).toMatchObject({ term: discord.term.slice(0, 80), direction: "long", confirmed: "marked confirmed by the bot (its label: verified)", tickers: ["IBIT", "MSTR"], company: "Bitcoin (protocol)", horizon_days: 60 });
+    expect(r.items[1].term).toBe("Widget demand");
+    expect(r.repaired).toBe(1);
+    expect(r.leftOut).toEqual([]);
+    expect(r.problems).toEqual({ '"term" is over 80 characters': 1, '"confirmed" must be text (which facts, confirmed by whom), not true/false': 1, '"direction" must be exactly long or short (leave it out for no view)': 1 });
+    expect(formatNote(r.problems!, 0, 2, null, 1)).toMatch(/^1 of 2 ideas had small format slips and were read all the same: /);
+    expect(formatNote({}, 0, 3, null, 0)).toBeNull();
+  });
+
+  it("reads a direction given in other words, and takes none from a sentence that names no side", async () => {
+    const { looseItem } = await import("@/lib/scout/importer");
+    const dir = (d: string) => looseItem({ ...good, direction: d }).direction;
+    expect([dir("bullish"), dir("up for AMD"), dir("Long"), dir("buy")]).toEqual(["long", "long", "long", "long"]);
+    expect([dir("bearish"), dir("down for long bonds while the 10Y holds above 5%"), dir("short")]).toEqual(["short", "short", "short"]);
+    expect([dir("neutral"), dir("watch"), dir("oil risk premium stays elevated"), dir("supportive headline for NVDA")]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(looseItem({ ...good, confirmed: false, label: "rumor" }).confirmed).toBe("marked not confirmed by the bot (its label: rumor)");
     expect(looseItem({ term: "x".repeat(200), tickers: "NVDA" })).toMatchObject({ term: "x".repeat(80), tickers: [], kind: "event" });
     expect(looseItem(null).term).toBe("(idea with no term)");
   });
 
-  it("gives each left-out idea its own row, numbered after the ones read, that no card can attach to", async () => {
+  it("only an idea with no facts is left out, and it gets its own row that no card can attach to", async () => {
+    const { formatNote } = await import("@/lib/scout/importer");
     const { leftOutRows } = await import("@/lib/scout/inbox-ideas");
     const { fate, LEFT_OUT } = await import("@/lib/scout/inbox-report");
     const { botOf } = await import("@/lib/scout/card-files");
-    const r = parseImport(JSON.stringify({ ideas: [good, discord] }));
+    const r = parseImport(JSON.stringify({ ideas: [good, empty] }));
+    expect(r.items.map((i) => i.term)).toEqual(["Widget demand"]);
+    expect(r.leftOut).toHaveLength(1);
+    expect(formatNote(r.problems!, 1, 2, null, 0)).toMatch(/^1 of 2 could not be read and were left out \(each is listed in Inbox results\): /);
+    expect(formatNote(r.problems!, 2, 2, 0)).toMatch(/^none of the file's 2 ideas could be read as written, so the model read the file as plain text instead and kept 0/);
     const rows = leftOutRows(r.leftOut!, r.items.length, { path: "inbox/2026-12-03-discord-dumbmoney-11.json", sha: "s1", repo: "o/r", bytes: 10, via: "block", readAt: "2026-12-04T01:00:00Z", kind: "inbox" }, null, botOf);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ ideaNo: 2, mergedInto: null, bot: "discord-dumbmoney", term: discord.term });
-    expect(rows[0].importTerm).toMatch(/^left out 2: Bitcoin Core devs/);
+    expect(rows[0]).toMatchObject({ ideaNo: 2, mergedInto: null, bot: "discord-dumbmoney", term: "No facts here" });
+    expect(rows[0].importTerm).toBe("left out 2: No facts here");
     expect(fate({ mergedInto: null, cardId: null, lastOutcome: LEFT_OUT } as never)).toBe("left out");
   });
 
