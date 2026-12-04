@@ -220,7 +220,11 @@ describe("every idea in a bot's file is read, and nothing is left out in silence
     expect(p).toMatch(/text, not true\/false/);
     expect(p).toMatch(/exactly "long" or "short"/);
     expect(p).toMatch(/inbox\/YYYY-MM-DD-HHMM-<your-name>\.json/);
-    expect(p).toMatch(/for 14 days/);
+    expect(p).toMatch(/from the last 14 days/);
+    // A bot filtered six ideas out itself on 3 Dec, reading "send a stock again only after that" as its own job.
+    expect(p).toMatch(/Do not filter repeats yourself/);
+    expect(p).toMatch(/do not read the other files in the folder/);
+    expect(p).not.toMatch(/Send a stock again only after/);
     // The naming the prompt asks for, and the counters bots used before it, both give one bot.
     expect(botOf("inbox/2026-11-16-1305-my-research-bot.json")).toBe("my-research-bot");
     expect(botOf("inbox/2026-12-03-discord-dumbmoney-11.json")).toBe("discord-dumbmoney");
