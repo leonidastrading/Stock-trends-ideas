@@ -36,6 +36,16 @@ const schema = z.object({
  * A long paste (a whole page or article) is read for ideas first, like an inbox document; each idea is then
  * researched in the background and scored as Vadim's.
  */
+/** The listed tickers a typed idea names, at most 5 (the form's own limit). Empty when the listings cannot be read. */
+async function namedTickers(text: string): Promise<string[]> {
+  try {
+    const listed = new Set((await import("@/lib/scout/symbol-search").then(({ listings }) => listings())).map((l) => l.s));
+    return (await import("@/lib/scout/live-context")).tickersAsked(text, listed, 5);
+  } catch {
+    return [];
+  }
+}
+
 export async function POST(request: Request) {
   if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!hasDatabase()) return NextResponse.json({ ok: false, errors: ["database not connected"] }, { status: 503 });
@@ -81,9 +91,12 @@ export async function POST(request: Request) {
     }
     const { tracked } = await import("@/lib/scout/research-requests");
     const label = term || observation.split(/[.!?\n]/)[0].slice(0, 80);
+    // No ticker in the ticker box: the ones named in the idea itself are used ("goog googl, I think will lead ..."),
+    // read the way the chat reads them ($NVDA, NVDA, or a lower-case word that is a listed symbol and not an English word).
+    const named = tickers?.length ? tickers : await namedTickers(label);
     const source = from ?? (background ? { label: "Research tab", url: "/research" } : { label: "Your note", url: "/notice" });
-    const run = () => tracked({ term: label, tickers, from: source }, async () => {
-      const r = await researchCandidate({ origin: "human", term: label, kindHint: kind ?? null, tickersHint: tickers ?? [], observation, source }, defaultDeps());
+    const run = () => tracked({ term: label, tickers: named, from: source }, async () => {
+      const r = await researchCandidate({ origin: "human", term: label, kindHint: kind ?? null, tickersHint: named, observation, source }, defaultDeps());
       return r.outcome === "card" ? { outcome: "card", cardId: r.card.id, status: r.card.status } : { outcome: r.outcome, reason: r.reason };
     });
     if (background) {

@@ -10,6 +10,10 @@ describe("live data for chat questions", () => {
     expect(tickersAsked("what is going on with all of it now?", listed)).toEqual([]);
     expect(tickersAsked("Compare $NOW with NVDA and urgn", listed)).toEqual(["NOW", "NVDA", "URGN"]);
     expect(tickersAsked("IT spending is up", listed)).toEqual([]);
+    // An idea typed on the Research tab with the tickers in the sentence instead of the ticker box: Alphabet is found
+    // ("goog" in lower case is also an English word, so only the unambiguous one is taken; "ai", "lead", "will" are words).
+    expect(tickersAsked("goog googl, I think will lead ai revolution", new Set(["GOOG", "GOOGL", "AI", "LEAD", "WILL"]), 5)).toEqual(["GOOGL"]);
+    expect(tickersAsked("GOOG GOOGL, I think will lead ai revolution", new Set(["GOOG", "GOOGL", "AI", "LEAD", "WILL"]), 5)).toEqual(["GOOG", "GOOGL"]);
   });
 
   it("writes the price, moves and the week's headlines", () => {
