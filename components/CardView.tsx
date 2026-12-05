@@ -50,7 +50,7 @@ const pct = (x: number | null | undefined, d = 1) => (x === null || x === undefi
 /** One thesis card, fully laid out. Server component; actions are passed in. */
 const VERDICT: Record<string, [string, string]> = { played_out: ["✓ played out", "pos"], did_not: ["✗ did not play out", "neg"], mixed: ["~ mixed", "warn"], too_early: ["… too early to tell", "muted"] };
 
-export default async function CardView({ c, track, actions, feedback, opposing, review }: { c: StoredCard; track?: Track | null; actions?: React.ReactNode; feedback?: FeedbackRow | null; opposing?: number[]; review?: StoredReview | null }) {
+export default async function CardView({ c, track, actions, feedback, opposing, review, startOpen }: { c: StoredCard; track?: Track | null; actions?: React.ReactNode; feedback?: FeedbackRow | null; opposing?: number[]; review?: StoredReview | null; /** The card's own page: it opens whole, whatever was folded on the lists. */ startOpen?: boolean }) {
   const k = c.card;
   let info = hasDatabase() ? (await store.symbolInfo([c.primaryTicker]).catch(() => new Map())).get(c.primaryTicker) ?? null : null;
   // Not looked up yet (an older card): look it up now, for at most a few seconds; anything slower finishes after the response.
@@ -115,7 +115,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
     return { g, play, line: `${gapLine(g, false)}${play === null ? "" : play ? " · an earnings play (the report is the catalyst)" : " · not an earnings play"}` };
   }).catch(() => null) : null;
   return (
-    <CardCollapse id={c.id}>
+    <CardCollapse id={c.id} startOpen={startOpen}>
       <div>
         <div className="inline">
           {hasDatabase() && <FavoriteStar cardId={c.id} initial={starred} />}
@@ -140,6 +140,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
         {lossReview && (
           <div className="loss-review">
             <div className="loss-review-label">What went wrong · {Number(lossReview.worst_pct).toFixed(1)}% against the card at its worst ({String(lossReview.worst_date).slice(0, 10)})</div>
+            {result && track?.entryPrice ? <div><b className={result.ret >= 0 ? "pos" : "neg"}>{result.closed ? "Result since" : "Now"}: {pct(result.ret * 100)}</b> <span className="muted">from the ${track.entryPrice.toFixed(2)} entry{result.ret > 0 ? " · the trade has turned in the card's favour since this review" : ""}</span></div> : null}
             <div><b>{LOSS_CAUSES[lossReview.cause as keyof typeof LOSS_CAUSES] ?? lossReview.cause}</b> <span className="muted">· knowable when the card was written: {lossReview.knowable}</span></div>
             <div style={{ marginTop: 4 }}>{lossReview.paragraph}</div>
             <div className="small" style={{ marginTop: 4 }}><b>What the card missed:</b> {lossReview.missed}</div>

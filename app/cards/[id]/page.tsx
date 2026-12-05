@@ -41,7 +41,7 @@ export default async function CardPage({ params }: { params: Promise<{ id: strin
           {file.matched === "from the import log" ? " · linked later from the import log" : ""}
         </div>
       )}
-      <CardView c={c} track={track} feedback={feedback} opposing={opp} review={review} actions={<CardActions cardId={c.id} canSend={c.status !== "not_promoted"} sent={!!track?.tappedAt} open={!!track && !track.exitDate && !track.invalidatedAt} swingConfigured={swingConfigured()} excluded={!!track?.excluded} />} />
+      <CardView c={c} track={track} feedback={feedback} opposing={opp} review={review} startOpen actions={<CardActions cardId={c.id} canSend={c.status !== "not_promoted"} sent={!!track?.tappedAt} open={!!track && !track.exitDate && !track.invalidatedAt} swingConfigured={swingConfigured()} excluded={!!track?.excluded} />} />
       <NeverExited call={call} direction={c.direction} exitDate={track?.exitDate ?? null} />
       <section className="card">
         <h2>Other cards on {c.primaryTicker}</h2>

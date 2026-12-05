@@ -16,13 +16,14 @@ const collapsedByDefault = () => { try { return localStorage.getItem(MODE_KEY) =
 export const isCollapsed = (key: string, collapsed: Set<string>, opened: Set<string>, byDefault: boolean) => (collapsed.has(key) ? true : opened.has(key) ? false : byDefault);
 
 /** A card that folds down to its header (status, ticker, price, title). Remembered per card; "collapse all" reaches every card on the page. */
-export default function CardCollapse({ id, children, prefix = "card", className = "" }: { id: number; children: ReactNode; prefix?: string; className?: string }) {
+/** startOpen: the card's own page, where it always opens whole (folding there is for the visit only). */
+export default function CardCollapse({ id, children, prefix = "card", className = "", startOpen = false }: { id: number; children: ReactNode; prefix?: string; className?: string; startOpen?: boolean }) {
   const key = prefix === "card" ? String(id) : `${prefix}-${id}`;
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     // A card opened from a link (#card-N) always starts open.
     const linked = location.hash === `#${prefix}-${id}`;
-    setCollapsed(!linked && isCollapsed(key, read(), readSet(OPEN_KEY), collapsedByDefault()));
+    setCollapsed(!linked && !startOpen && isCollapsed(key, read(), readSet(OPEN_KEY), collapsedByDefault()));
     // Opened from a link: the page streams in, so the browser's own jump to #card-N can miss; scroll here and flash it.
     let t: ReturnType<typeof setTimeout> | undefined;
     if (linked) {
@@ -34,13 +35,14 @@ export default function CardCollapse({ id, children, prefix = "card", className 
         setTimeout(() => el.classList.remove("card-linked"), 2600);
       }, 60);
     }
-    const on = (e: Event) => setCollapsed((e as CustomEvent<boolean>).detail);
+    const on = (e: Event) => { if (!startOpen) setCollapsed((e as CustomEvent<boolean>).detail); };
     window.addEventListener("cards:collapse", on);
     return () => { window.removeEventListener("cards:collapse", on); if (t) clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, prefix]);
   function set(v: boolean) {
     setCollapsed(v);
+    if (startOpen) return;
     const s = read(), o = readSet(OPEN_KEY);
     if (v) { s.add(key); o.delete(key); } else { s.delete(key); o.add(key); }
     write(s);
