@@ -464,15 +464,14 @@ nav.side { display: block; padding: 0; border-bottom: 0; background: var(--surfa
 .side .nav-link { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 10px; border-radius: 7px; font-size: 14px; line-height: 1.3; }
 .side .nav-badge { margin-left: 0; vertical-align: 0; flex: none; }
 @media (min-width: 900px) {
-  body { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; }
-  /* The column scrolls by itself. dvh is the part of the window actually visible (on a tablet 100vh runs under the browser's bars, hiding the last items). */
-  nav.side { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: scroll; border-right: 1px solid var(--border); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent; -webkit-overflow-scrolling: touch; }
+  /* The column is pinned to the window's left edge, top to bottom, and scrolls by itself; the page sits beside it. */
+  nav.side { position: fixed; top: 0; left: 0; bottom: 0; width: 196px; z-index: 65; overflow-y: scroll; border-right: 1px solid var(--border); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--text-secondary) transparent; -webkit-overflow-scrolling: touch; }
+  .page { margin-left: 196px; }
   .side-toggle, .side-here { display: none; }
   .side-bar { padding: 12px 12px 8px; }
-  .side-links { padding: 0 6px 16px; }
+  .side-links { padding: 0 6px 48px; }
   .side .nav-link { padding: 3px 10px; font-size: 13.5px; }
   .side-group { margin-bottom: 7px; }
-  .page { min-width: 0; }
   html { scroll-padding-top: 48px; }
 }
 @media (max-width: 899px) {
