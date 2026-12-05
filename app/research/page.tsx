@@ -3,7 +3,8 @@ import LinkedText from "@/components/LinkedText";
 import SetupNotice from "@/components/SetupNotice";
 import Ticker from "@/components/Ticker";
 import { hasDatabase } from "@/lib/db";
-import { paperResult } from "@/lib/scout/paper-result";
+import { marketDataFromEnv } from "@/lib/alpaca";
+import { paperResult, vsSpy } from "@/lib/scout/paper-result";
 import { fromCandidates, isStale, listRequests, settleCappedRequests, type ResearchRequest } from "@/lib/scout/research-requests";
 import * as store from "@/lib/scout/store";
 import { fmtEtAgo } from "@/lib/time";
@@ -26,14 +27,21 @@ export default async function ResearchPage() {
   const track = new Map(tracks.map((t) => [t.cardId, t]));
   const running = requests.some((r) => (r.status === "running" && !isStale(r, now)) || (r.status === "queued" && now.getTime() - Date.parse(r.createdAt) < 90 * 60_000));
 
+  // Today's prices for the listed cards whose paper trade is open, so each row shows its result so far (not only closed ones).
+  const openSyms = [...new Set(requests.map((r) => (r.cardId ? byId.get(r.cardId) : undefined)).filter((c): c is store.StoredCard => !!c && !!track.get(c.id)?.entryPrice && !track.get(c.id)?.exitDate).map((c) => c.primaryTicker))];
+  const px: Record<string, { price: number }> = openSyms.length ? await (marketDataFromEnv()?.getSnapshots?.([...openSyms, "SPY"]) ?? Promise.resolve({})).catch(() => ({})) : {};
+  const pct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
   const result = (c: store.StoredCard) => {
     const t = track.get(c.id);
-    const r = t ? paperResult(t, null, null) : null;
+    const r = t ? paperResult(t, px[c.primaryTicker]?.price ?? null, px.SPY?.price ?? null) : null;
+    const beat = r ? vsSpy(c.direction, r) : null;
     return (
       <>
         <Direction direction={c.direction} ticker={c.primaryTicker} size="small" /> <a href={`/cards/${c.id}`}>{c.title}</a>{" "}
         <span className={`tag ${c.status}`}>{c.status.replace("_", " ")}</span>
-        {r?.closed && <span className={`small ${r.ret >= 0 ? "pos" : "neg"}`}> {r.ret >= 0 ? "+" : "−"}{Math.abs(r.ret * 100).toFixed(1)}%</span>}
+        {r ? <span className="small"> · <b className={r.ret >= 0 ? "pos" : "neg"}>{pct(r.ret)}</b> {r.closed ? "closed" : "so far"} on paper{beat !== null ? <span className="muted"> ({pct(beat)} vs SPY)</span> : null}</span>
+          : c.status === "not_promoted" ? <span className="small muted"> · not promoted, so not tracked</span>
+          : <span className="small muted"> · no result yet: the paper trade enters at the next market open</span>}
         {t?.invalidatedAt && <span className="tag neg">invalidated</span>}
       </>
     );
