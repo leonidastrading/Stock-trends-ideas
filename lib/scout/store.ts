@@ -891,6 +891,12 @@ export async function filingAlertsSince(from: string): Promise<FilingAlert[]> {
 
 // ------------------------------------------------------------ GitHub inbox
 
+/** Inbox files read per New York day over the last `days` days (a PDF read through its text twin counts once). */
+export async function inboxFilesPerDay(days = 30): Promise<Array<{ date: string; n: number }>> {
+  return (await q(`SELECT (read_at AT TIME ZONE 'America/New_York')::date::text AS d, count(*) AS n FROM inbox_files
+    WHERE read_at > now() - make_interval(days => $1) AND coalesce(result->>'via', '') NOT LIKE 'twin of %' GROUP BY 1 ORDER BY 1`, [days + 1])).map((r) => ({ date: String(r.d), n: Number(r.n) }));
+}
+
 export async function inboxSeen(): Promise<Set<string>> {
   return new Set((await q(`SELECT path, sha FROM inbox_files`)).map((r) => `${r.path}@${r.sha}`));
 }

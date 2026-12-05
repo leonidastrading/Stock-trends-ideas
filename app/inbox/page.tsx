@@ -13,6 +13,8 @@ import ImportForm from "../notice/ImportForm";
 import CopyBox from "./CopyBox";
 import RefreshDigest from "./RefreshDigest";
 import Ticker from "@/components/Ticker";
+import PerDayBars from "@/components/PerDayBars";
+import { perDay } from "@/lib/scout/per-day";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,6 +29,9 @@ export default async function InboxPage() {
   // Every scout card from the last 60 days on any of an item's stocks, newest first.
   const cardsOn = (tickers: string[]) => briefs.filter((c) => tickers.some((t) => c.primaryTicker === t || c.tickers.includes(t)));
   const rows = trackRecord(files, runs);
+  // Uploads per New York day over the last 30 days (every file read from the inbox, not only the 100 listed below).
+  const uploads = await store.inboxFilesPerDay(30).catch(() => [] as Array<{ date: string; n: number }>);
+  const uploadsByDay = perDay(uploads.flatMap((u) => Array.from({ length: u.n }, () => u.date)), toEt(new Date(Date.now() - 29 * 86400_000)).date, toEt(new Date()).date);
   // When each document arrived, by its label, for the summary's time stamps.
   const received = new Map<string, string>();
   for (const f of files) if (!received.has(label(f.path))) received.set(label(f.path), f.readAt);
@@ -113,6 +118,8 @@ export default async function InboxPage() {
             : <span className="warn">Not connected yet: set GITHUB_INBOX_REPO (owner/name) and GITHUB_INBOX_TOKEN (fine-grained, read-only Contents on that repo) in Vercel and redeploy.</span>}
         </div>
       </section>
+
+      <PerDayBars days={uploadsByDay} title="Uploads per day, last 30 days" unit="file" />
 
       <section className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
