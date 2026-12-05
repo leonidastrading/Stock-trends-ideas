@@ -9,7 +9,7 @@ interface Item { id: string; at: string; headline: string; url: string; symbols:
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 const NEW_FOR_MS = 15 * 60_000;
 
-/** The running breaking-news ticker under the menu: the last 3 hours' breaking stories, checked every 15 seconds. */
+/** The running news ticker at the top of every page: the News tab's top news and nothing else, checked every 30 seconds. */
 export default function NewsTicker() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState(false);
@@ -22,7 +22,7 @@ export default function NewsTicker() {
     let stop = false;
     const poll = async () => {
       try {
-        const r = await fetch("/api/news?breaking=1", { cache: "no-store" });
+        const r = await fetch("/api/news?top=1", { cache: "no-store" });
         const j = await r.json();
         if (!r.ok || !j.ok) throw new Error();
         if (stop) return;
@@ -64,10 +64,10 @@ export default function NewsTicker() {
   ));
 
   return (
-    <div className="newsbar" role="region" aria-label="Breaking news">
+    <div className="newsbar" role="region" aria-label="Top news">
       <div className="newsbar-viewport">
-        {items === null ? <span className="newsbar-empty">{error ? "News feed not reachable; retrying…" : "Loading breaking news…"}</span>
-          : shown.length === 0 ? <span className="newsbar-empty">No breaking stories in the last 3 hours.</span>
+        {items === null ? <span className="newsbar-empty">{error ? "News feed not reachable; retrying…" : "Loading top news…"}</span>
+          : shown.length === 0 ? <span className="newsbar-empty">No top news right now.</span>
           : <div className="newsbar-track" style={{ ["--newsbar-duration" as string]: `${duration}s` }}>{row(0)}{row(1)}</div>}
       </div>
       <a className="newsbar-more" href="/news">All news →</a>

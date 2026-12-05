@@ -5,13 +5,18 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openTab, PREV_KEY, SEEN_KEY } from "@/lib/last-visit";
 
-const LINKS: Array<{ href: string; label: string; badge?: string; also?: string[] }> = [
-  { href: "/", label: "Home" }, { href: "/ideas", label: "Ideas", badge: "ideas" }, { href: "/research", label: "Research", badge: "research" }, { href: "/favorites", label: "★ Favorites" }, { href: "/news", label: "News", badge: "news" }, { href: "/prs", label: "Press releases" }, { href: "/calendar", label: "Calendar" },
-  { href: "/drift", label: "Drift", badge: "drift", also: ["earnings"] }, { href: "/longterm", label: "Long term" }, { href: "/rumors", label: "Rumors", badge: "rumors" }, { href: "/themes", label: "Themes", badge: "themes" }, { href: "/bubbles", label: "Bubbles", badge: "bubbles" }, { href: "/daytrade", label: "Daytrade" }, { href: "/stocktwits", label: "Stocktwits", badge: "stocktwits" }, { href: "/dots", label: "Dots" }, { href: "/pharma", label: "Pharma" }, { href: "/court", label: "Court" }, { href: "/positioning", label: "Positioning" }, { href: "/chart", label: "Chart" }, { href: "/investigate", label: "Investigate", badge: "investigate" },
-  { href: "/map", label: "Map" }, { href: "/chat", label: "Chat" }, { href: "/notice", label: "I noticed something" }, { href: "/inbox", label: "Inbox", badge: "inbox" },
-  { href: "/filings", label: "Filings", badge: "filings" }, { href: "/congress", label: "Congress", badge: "congress" }, { href: "/watchlist", label: "Watch-list", badge: "watchlist" },
-  { href: "/scoreboard", label: "Scoreboard" }, { href: "/book", label: "Book" }, { href: "/scoring", label: "Scoring" }, { href: "/chatter", label: "Chatter test" }, { href: "/signals", label: "Signal studies" }, { href: "/settings", label: "Settings" },
+interface NavLink { href: string; label: string; badge?: string; also?: string[] }
+/** The menu, grouped by what the pages are for. */
+const GROUPS: Array<{ title: string; links: NavLink[] }> = [
+  { title: "Ideas", links: [{ href: "/", label: "Home" }, { href: "/ideas", label: "Ideas", badge: "ideas" }, { href: "/favorites", label: "★ Favorites" }, { href: "/map", label: "Map" }] },
+  { title: "Ask the scout", links: [{ href: "/research", label: "Research", badge: "research" }, { href: "/notice", label: "I noticed something" }, { href: "/investigate", label: "Investigate", badge: "investigate" }, { href: "/chat", label: "Chat" }, { href: "/inbox", label: "Inbox", badge: "inbox" }] },
+  { title: "News", links: [{ href: "/news", label: "News", badge: "news" }, { href: "/prs", label: "Press releases" }, { href: "/calendar", label: "Calendar" }, { href: "/rumors", label: "Rumors", badge: "rumors" }, { href: "/stocktwits", label: "Stocktwits", badge: "stocktwits" }] },
+  { title: "Desks", links: [{ href: "/drift", label: "Drift", badge: "drift", also: ["earnings"] }, { href: "/filings", label: "Filings", badge: "filings" }, { href: "/congress", label: "Congress", badge: "congress" }, { href: "/themes", label: "Themes", badge: "themes" }, { href: "/bubbles", label: "Bubbles", badge: "bubbles" }, { href: "/dots", label: "Dots" }, { href: "/pharma", label: "Pharma" }, { href: "/court", label: "Court" }, { href: "/longterm", label: "Long term" }, { href: "/daytrade", label: "Daytrade" }] },
+  { title: "Stocks", links: [{ href: "/chart", label: "Chart" }, { href: "/positioning", label: "Positioning" }, { href: "/watchlist", label: "Watch-list", badge: "watchlist" }] },
+  { title: "Results", links: [{ href: "/scoreboard", label: "Scoreboard" }, { href: "/book", label: "Book" }, { href: "/scoring", label: "Scoring" }, { href: "/signals", label: "Signal studies" }, { href: "/chatter", label: "Chatter test" }] },
+  { title: "Setup", links: [{ href: "/settings", label: "Settings" }] },
 ];
+const LINKS: NavLink[] = GROUPS.flatMap((g) => g.links);
 /**
  * Pages that sit under another tab, with their own "new" count: the Drift tab's second page is the earnings view.
  * Opening one page marks only that page as seen, so the menu keeps its count for the other until you open it.
@@ -71,20 +76,38 @@ export default function NavBar() {
     return () => { clearInterval(t); window.removeEventListener("focus", onFocus); };
   }, [poll]);
 
+  // On a phone the menu folds away behind a button; it closes when a page is opened.
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+  // A tab's count is its own page's plus its other pages', less the page that is open now.
+  const countOf = (l: NavLink) => [l.badge, ...(l.also ?? [])].filter((t): t is string => !!t && t !== current).reduce((a, t) => a + (counts[t] ?? 0), 0);
+  const anyNew = LINKS.some((l) => countOf(l) > 0);
+  if (path === "/login") return null;
+
   return (
-    <nav>
-      <Link href="/" className="brand" aria-label="Scout home"><img src="/icon.svg" alt="" width={22} height={22} className="brand-logo" /> Scout</Link>
-      {stale && <button type="button" className="chip nav-update" onClick={() => window.location.reload()} title="The site was updated since this page was opened">Updated · reload</button>}
-      {LINKS.map((l) => {
-        // A tab's count is its own page's plus its other pages', less the page that is open now.
-        const c = [l.badge, ...(l.also ?? [])].filter((t): t is string => !!t && t !== current).reduce((a, t) => a + (counts[t] ?? 0), 0);
-        return (
-          <Link key={l.href} href={l.href} className={`nav-link${l.href === active ? " active" : ""}`} aria-current={l.href === active ? "page" : undefined}>
-            {l.label}
-            {c > 0 && <span className="nav-badge" title={`${c >= 100 ? "100+" : c} new since you last looked`}>{c >= 100 ? "99+" : c}</span>}
-          </Link>
-        );
-      })}
+    <nav className={`side${open ? " open" : ""}`} aria-label="Menu">
+      <div className="side-bar">
+        <Link href="/" className="brand" aria-label="Scout home"><img src="/icon.svg" alt="" width={22} height={22} className="brand-logo" /> Scout</Link>
+        <span className="side-here">{LINKS.find((l) => l.href === active)?.label ?? ""}</span>
+        {stale && <button type="button" className="chip nav-update" onClick={() => window.location.reload()} title="The site was updated since this page was opened">Updated · reload</button>}
+        <button type="button" className="chip side-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Close" : "Menu"}{!open && anyNew && <span className="side-dot" title="Something new since you last looked" />}</button>
+      </div>
+      <div className="side-links">
+        {GROUPS.map((g) => (
+          <div key={g.title} className="side-group">
+            <div className="side-title">{g.title}</div>
+            {g.links.map((l) => {
+              const c = countOf(l);
+              return (
+                <Link key={l.href} href={l.href} className={`nav-link${l.href === active ? " active" : ""}`} aria-current={l.href === active ? "page" : undefined}>
+                  <span>{l.label}</span>
+                  {c > 0 && <span className="nav-badge" title={`${c >= 100 ? "100+" : c} new since you last looked`}>{c >= 100 ? "99+" : c}</span>}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </nav>
   );
 }

@@ -13,11 +13,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <header className="site-top">
-          <NavBar />
-          <NewsTicker />
-        </header>
-        <main>{children}</main>
+        <NavBar />
+        <div className="page">
+          <header className="site-top">
+            <NewsTicker />
+          </header>
+          <main>{children}</main>
+        </div>
         <BackToTop />
       </body>
     </html>

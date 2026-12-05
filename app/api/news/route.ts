@@ -16,7 +16,13 @@ export async function GET(request: Request) {
       const { cardNews } = await import("@/lib/scout/card-news");
       return NextResponse.json({ ok: true, at: new Date().toISOString(), items: await cardNews(syms, u.searchParams.get("since"), new Date()) }, { headers: { "cache-control": "no-store" } });
     }
-    // ?breaking=1: the running ticker's short list (every page polls it).
+    // ?top=1: the running ticker's list (every page polls it): the News tab's top news, and nothing else.
+    if (u.searchParams.get("top") === "1") {
+      const { topNews } = await import("@/lib/scout/top-news");
+      const top = await topNews(await newsFeed());
+      return NextResponse.json({ ok: true, at: new Date().toISOString(), items: top.picks }, { headers: { "cache-control": "no-store" } });
+    }
+    // ?breaking=1: breaking stories of the last 3 hours (the ticker used this before it showed the top news).
     if (new URL(request.url).searchParams.get("breaking") === "1") return NextResponse.json({ ok: true, at: new Date().toISOString(), items: breakingNews(await newsFeed(), new Date()) }, { headers: { "cache-control": "no-store" } });
     return NextResponse.json({ ok: true, at: new Date().toISOString(), items: await newsFeed() }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
