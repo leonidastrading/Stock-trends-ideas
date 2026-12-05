@@ -465,7 +465,8 @@ nav.side { display: block; padding: 0; border-bottom: 0; background: var(--surfa
 .side .nav-badge { margin-left: 0; vertical-align: 0; flex: none; }
 @media (min-width: 900px) {
   body { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; }
-  nav.side { position: sticky; top: 0; height: 100vh; overflow-y: auto; border-right: 1px solid var(--border); overscroll-behavior: contain; }
+  /* The column scrolls by itself. dvh is the part of the window actually visible (on a tablet 100vh runs under the browser's bars, hiding the last items). */
+  nav.side { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: scroll; border-right: 1px solid var(--border); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent; -webkit-overflow-scrolling: touch; }
   .side-toggle, .side-here { display: none; }
   .side-bar { padding: 12px 12px 8px; }
   .side-links { padding: 0 6px 16px; }
@@ -478,7 +479,7 @@ nav.side { display: block; padding: 0; border-bottom: 0; background: var(--surfa
   nav.side { position: sticky; top: 0; z-index: 70; border-bottom: 1px solid var(--border); }
   .side-bar { height: 46px; padding: 0 12px; }
   .side-links { display: none; }
-  .side.open .side-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 8px; position: absolute; left: 0; right: 0; top: 46px; max-height: calc(100vh - 46px); overflow-y: auto; padding: 8px 8px 16px; background: var(--surface-1); border-bottom: 1px solid var(--border); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
+  .side.open .side-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 8px; position: absolute; left: 0; right: 0; top: 46px; max-height: calc(100vh - 46px); max-height: calc(100dvh - 46px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 8px 16px; background: var(--surface-1); border-bottom: 1px solid var(--border); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
   .side.open .nav-link { padding: 8px 10px; }
   .site-top { top: 46px; }
   html { scroll-padding-top: 96px; }
