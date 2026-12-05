@@ -10,6 +10,7 @@ import { decodeEntities } from "../entities";
 import { z } from "zod";
 import { LIGHT_MODEL } from "@/config/scout";
 import type { FeedItem } from "./newsfeed";
+import type { ImportItem } from "./importer";
 import type { ResearchDeps } from "./research";
 import { topReason } from "./top-story";
 import * as store from "./store";
@@ -204,7 +205,40 @@ export async function runTopNews(deps: ResearchDeps): Promise<string> {
   const picks = applyPicks(cands, reply.parse(JSON.parse(r.text)).picks, TOP_NEWS.picks, names);
   if (!picks.length) return "top news: the model picked nothing usable";
   await store.cachePut("topnews", { at: deps.now.toISOString(), by: "ai", picks } satisfies TopNews);
-  return `top news: ${picks.length} picked from ${cands.length} (${general.length} general headlines)`;
+  // The scout researches each new top story on a stock by itself (what the "Research it" button did by hand), once per story.
+  let sent = "";
+  try {
+    const [cards, read] = await Promise.all([store.cardBriefsSince(3), store.candidatesSince(3)]);
+    const fresh: ImportItem[] = [];
+    for (const it of autoResearch(picks, cards, read)) if (await store.tryLock(`topnews:auto:${storyKey(it.term)}`, 72 * 60)) fresh.push(it);
+    if (fresh.length) sent = `; ${await import("./inbox").then(({ sendToImport }) => sendToImport(deps.env, deps.fetchImpl)(fresh, AUTO_LABEL))} (${fresh.map((f) => f.tickers[0]).join(", ")})`;
+  } catch (err) {
+    sent = `; not sent to research: ${err instanceof Error ? err.message.slice(0, 160) : String(err)}`;
+  }
+  return `top news: ${picks.length} picked from ${cands.length} (${general.length} general headlines)${sent}`;
+}
+
+/** The name the scout's own Top news research carries on its cards and in the import log. */
+export const AUTO_LABEL = "Top news";
+/** A story is the same one when its headline is, whichever feed or copy it came from. */
+export const storyKey = (headline: string) => headline.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
+
+/**
+ * Pure: the top stories the scout sends to research by itself, as the "Research it" button would: a story on one to
+ * three stocks of its own (index funds do not count) that the scout has no card on and has not already read and passed.
+ */
+export function autoResearch(picks: TopPick[], cards: Parameters<typeof considered>[1], read: Parameters<typeof considered>[2]): ImportItem[] {
+  const out: ImportItem[] = [];
+  for (const p of picks) {
+    const own = p.symbols.filter((s) => !BROAD_FUNDS.has(s));
+    if (!own.length || own.length > 3 || considered(p, cards, read)) continue;
+    out.push({
+      term: p.headline.slice(0, 80), kind: "event", tickers: own, source: "site",
+      observation: `Top news (${p.source}), ${p.at.slice(0, 16).replace("T", " ")} UTC: ${p.headline}.${p.why ? ` Why it matters: ${p.why}` : ""} Tickers tagged: ${own.join(", ")}. Link: ${p.url}`.slice(0, 2000),
+      sources: p.url ? [p.url.slice(0, 300)] : undefined, author: p.source.slice(0, 120), source_type: "news", source_url: p.url ? p.url.slice(0, 300) : undefined, published_at: p.at,
+    });
+  }
+  return out;
 }
 
 /** The latest pick when fresh enough, else the rules' ten from the live feed. */

@@ -37,7 +37,7 @@ export default async function ResearchPage() {
     const beat = r ? vsSpy(c.direction, r) : null;
     return (
       <>
-        <Direction direction={c.direction} ticker={c.primaryTicker} size="small" /> <a href={`/cards/${c.id}`}>{c.title}</a>{" "}
+        <a className="chip" href={`/cards/${c.id}`}>#{c.id}</a> <Direction direction={c.direction} ticker={c.primaryTicker} size="small" /> <a href={`/cards/${c.id}`}>{c.title}</a>{" "}
         <span className={`tag ${c.status}`}>{c.status.replace("_", " ")}</span>
         {r ? <span className="small"> · <b className={r.ret >= 0 ? "pos" : "neg"}>{pct(r.ret)}</b> {r.closed ? "closed" : "so far"} on paper{beat !== null ? <span className="muted"> ({pct(beat)} vs SPY)</span> : null}</span>
           : c.status === "not_promoted" ? <span className="small muted"> · not promoted, so not tracked</span>

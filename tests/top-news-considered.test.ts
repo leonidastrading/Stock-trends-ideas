@@ -23,3 +23,19 @@ describe("has the scout already considered a top story", () => {
     expect(considered({ at: pick.at, symbols: [] }, [card({})], [])).toBeNull();
   });
 });
+
+describe("the scout researches new top stories by itself", () => {
+  const pick = (over: Partial<import("@/lib/scout/top-news").TopPick>) => ({ id: "a", at: "2026-12-05T16:01:00Z", headline: "Freedom Holding rejects SEC fraud charges", url: "https://example.com/a", source: "fiscal.ai", symbols: ["FRHC"], why: "Stock fell 25%.", kind: "news" as never, ...over });
+  it("sends a story on a stock of its own, with its tickers and link", async () => {
+    const { autoResearch } = await import("@/lib/scout/top-news");
+    const [it1, ...rest] = autoResearch([pick({}), pick({ id: "b", headline: "Stocks slip", symbols: ["SPY"] }), pick({ id: "c", headline: "Chip makers rally", symbols: ["NVDA", "AMD", "MU", "INTC"] })], [], []);
+    expect(rest).toEqual([]);
+    expect(it1).toMatchObject({ tickers: ["FRHC"], source: "site", kind: "event", source_url: "https://example.com/a" });
+    expect(it1.observation).toContain("Freedom Holding rejects SEC fraud charges");
+  });
+  it("skips a story the scout already has a card on, or read and passed", async () => {
+    const { autoResearch } = await import("@/lib/scout/top-news");
+    expect(autoResearch([pick({})], [{ id: 784, createdAt: "2026-12-05T23:02:00Z", status: "rejected", primaryTicker: "FRHC" }], [])).toEqual([]);
+    expect(autoResearch([pick({})], [], [{ createdAt: "2026-12-05T17:00:00Z", tickersHint: ["FRHC"], outcome: "rejected", reason: "no evidence", cardId: null }])).toEqual([]);
+  });
+});
