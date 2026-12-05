@@ -70,7 +70,7 @@ export default function ResearchForm() {
     setState({
       ok: true,
       msg: found.length
-        ? `Found ${queued.length ? `${found.length + queued.length} ideas in ${name}; researching ${found.length} now, the other ${queued.length} wait in line and follow one after another (${queued.map((f) => f.tickers[0] ?? f.term).join(", ")})` : j.found > found.length ? `${j.found} ideas in ${name}; researching the first ${found.length}` : `${found.length} idea${found.length === 1 ? "" : "s"} in ${name}; researching ${found.length === 1 ? "it" : "each"}`}: ${found.map((f) => (f.tickers.length ? `${f.tickers[0]} (${f.term})` : f.term)).join("; ")}.${j.cut ? " The document is long: only its first 60,000 characters were read." : ""} Results appear below over the next few minutes.`
+        ? `Found ${queued.length ? `${found.length + queued.length} ideas in ${name}; researching ${found.length} now, the other ${queued.length} wait in line and follow one after another (${queued.map((f) => f.tickers[0] ?? f.term).join(", ")})` : j.found > found.length ? `${j.found} ideas in ${name}; researching the first ${found.length}` : `${found.length} idea${found.length === 1 ? "" : "s"} in ${name}; researching ${found.length === 1 ? "it" : "each"}`}: ${found.map((f) => (f.tickers.length ? `${f.tickers[0]} (${f.term})` : f.term)).join("; ")}. Results appear below over the next few minutes.`
         : `Started${doc ? `, with ${name} attached${doc.length > RESEARCH_DOC.attachChars ? ` (its first ${RESEARCH_DOC.attachChars.toLocaleString("en-US")} characters)` : ""}` : ""}. It takes a minute or two; the result appears below.`,
     });
     router.refresh();

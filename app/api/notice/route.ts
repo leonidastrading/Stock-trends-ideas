@@ -88,7 +88,7 @@ export async function POST(request: Request) {
         // The ideas in line start as soon as the first six are done (day or night), in calls of their own.
         if (later.length) await import("@/lib/scout/catchup").then(({ kickCatchUp }) => kickCatchUp(origin)).catch(() => undefined);
       });
-      return NextResponse.json({ ok: true, extracted: mine.map((m) => ({ term: m.term, tickers: m.tickers, direction: m.direction ?? null })), queued: later.map((m) => ({ term: m.term, tickers: m.tickers })), found: items.length, cut: observation.length > 60_000 }, { status: 202 });
+      return NextResponse.json({ ok: true, extracted: mine.map((m) => ({ term: m.term, tickers: m.tickers, direction: m.direction ?? null })), queued: later.map((m) => ({ term: m.term, tickers: m.tickers })), found: items.length }, { status: 202 });
     }
     const { tracked } = await import("@/lib/scout/research-requests");
     const label = term || observation.split(/[.!?\n]/)[0].slice(0, 80);

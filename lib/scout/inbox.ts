@@ -141,8 +141,21 @@ export function parseInboxReply(text: string): ImportItem[] {
   });
 }
 
-/** How much of a prose document the model is shown (characters). */
+/** How much of a prose document the model is shown in one call (characters). A longer document is read in parts, all of it. */
 export const READ_CHARS = 60_000;
+
+/** Pure: a document's text in parts of at most `size` characters, split at a line break where there is one, nothing left out. */
+export function readParts(text: string, size = READ_CHARS): string[] {
+  const t = text.replace(/\s+\n/g, "\n");
+  const out: string[] = [];
+  for (let i = 0; i < t.length; ) {
+    let end = Math.min(t.length, i + size);
+    if (end < t.length) { const nl = t.lastIndexOf("\n", end - 1); if (nl > i + size / 2) end = nl + 1; }
+    out.push(t.slice(i, end));
+    i = end;
+  }
+  return out.length ? out : [""];
+}
 
 /** Ideas from a file's text: the JSON block if present, otherwise the model. */
 export async function ideasFrom(text: string, name: string, deps: ResearchDeps): Promise<{ items: ImportItem[]; via: "block" | "model"; note?: string | null; leftOut?: LeftOut[] }> {
@@ -153,15 +166,24 @@ export async function ideasFrom(text: string, name: string, deps: ResearchDeps):
   if (block.items.length) return { items: block.items.map((i) => ({ ...i, source: "bot" as const })), via: "block", note: note(null), leftOut: block.leftOut ?? [] };
   const settings = await store.loadSettings();
   const today = toEt(deps.now).date;
-  const spend = await store.spendOn(today);
-  if (spend.cost >= settings.dailyCapUsd) throw new Error(`daily LLM cap reached ($${spend.cost.toFixed(2)} of $${settings.dailyCapUsd})`);
-  const user = `Document: ${name}\n\n${text.replace(/\s+\n/g, "\n").slice(0, READ_CHARS)}${text.length > READ_CHARS ? "\n[document cut at 60,000 characters]" : ""}\n\nReply with the JSON object.`;
-  const reply = await deps.callModel({ model: settings.model, effort: "low", user, purpose: "inbox" });
-  await store.logLlmCall({ etDate: today, model: settings.model, purpose: "inbox", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-  const items = parseInboxReply(reply.text);
-  // A document longer than the model is shown is said to be so (its later pages were not read).
-  const cut = text.length > READ_CHARS ? `the document is ${text.length.toLocaleString("en-US")} characters and only the first ${READ_CHARS.toLocaleString("en-US")} were read` : null;
-  return { items, via: "model", note: [note(items.length), cut].filter(Boolean).join("; ") || null };
+  // The whole document is read: one call for each part of 60,000 characters, three at a time, the ideas in the document's order.
+  const parts = readParts(text);
+  const got: ImportItem[][] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < parts.length) {
+      const k = next++;
+      const spend = await store.spendOn(today);
+      if (spend.cost >= settings.dailyCapUsd) throw new Error(`daily LLM cap reached ($${spend.cost.toFixed(2)} of $${settings.dailyCapUsd})`);
+      const user = `Document: ${name}${parts.length > 1 ? ` (part ${k + 1} of ${parts.length})` : ""}\n\n${parts[k]}\n\nReply with the JSON object.`;
+      const reply = await deps.callModel({ model: settings.model, effort: "low", user, purpose: "inbox" });
+      await store.logLlmCall({ etDate: today, model: settings.model, purpose: "inbox", usage: reply.usage, costUsd: reply.costUsd, ok: true });
+      got[k] = parseInboxReply(reply.text);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, parts.length) }, worker));
+  const items = got.flat();
+  return { items, via: "model", note: note(items.length) };
 }
 
 // --------------------------------------------------------------- the poll

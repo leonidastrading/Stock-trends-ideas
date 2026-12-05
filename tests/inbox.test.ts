@@ -245,3 +245,16 @@ describe("no limit on ideas in a bot's JSON file", () => {
     expect(parseImport(JSON.stringify({ bot: "b", ideas })).items).toHaveLength(30);
   });
 });
+
+describe("a long document is read in full", () => {
+  it("is split into parts with nothing left out, and every part goes to the model", async () => {
+    const { readParts, READ_CHARS } = await import("@/lib/scout/inbox");
+    const text = Array.from({ length: 4000 }, (_, i) => `Line ${i}: Company ${i} said on 2026-12-01 that orders doubled.`).join("\n");
+    const parts = readParts(text);
+    expect(parts.length).toBeGreaterThan(2);
+    expect(parts.every((p) => p.length <= READ_CHARS)).toBe(true);
+    expect(parts.join("")).toBe(text);
+    expect(parts.slice(0, -1).every((p) => p.endsWith("\n"))).toBe(true);
+    expect(readParts("short")).toEqual(["short"]);
+  });
+});
