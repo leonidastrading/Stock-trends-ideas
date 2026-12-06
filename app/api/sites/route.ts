@@ -61,15 +61,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, message: `${site.label}: login saved. ${r.status === "down" ? `The site still refused: ${"error" in r && r.error ? r.error : "check the user name and password"}` : "The feed opens with it."}` });
     }
     if (b.action === "all") {
-      // The entire feed, 10 articles a call: each call reads one batch, hands its ideas to the import (its own function,
-      // so research does not eat this call's time), then calls this route again for the next batch until the feed ends.
+      // The entire feed, 10 articles a batch; each batch hands its ideas to the import (its own function, so research does
+      // not eat this call's time).
       const site = await store.getSite(b.id);
       if (!site) return NextResponse.json({ ok: false, errors: ["no such site"] }, { status: 404 });
       const from = b.from ?? 0, auth = request.headers.get("authorization");
+      // Batches run one after another in this call (about 15 seconds each); only when its time runs short does it call
+      // this route again for the rest. Calling itself for every batch tripped Vercel's loop guard (508) after four.
+      const started = Date.now();
       after(async () => {
-        const r = await readArticles(site, defaultDeps(), sendToImport(process.env), from, LATEST.articles).catch((err) => ({ line: `failed: ${err instanceof Error ? err.message : String(err)}`, total: 0 }));
-        console.log(`site all (from ${from}): ${r.line}`);
-        if (r.total > from + LATEST.articles && auth) await fetch(new URL(request.url), { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify({ action: "all", id: site.id, from: from + LATEST.articles }) }).catch((err) => console.error(`site all: next batch not started: ${err instanceof Error ? err.message : String(err)}`));
+        let at = from;
+        for (;;) {
+          const r = await readArticles(site, defaultDeps(), sendToImport(process.env), at, LATEST.articles).catch((err) => ({ line: `failed: ${err instanceof Error ? err.message : String(err)}`, total: 0 }));
+          console.log(`site all (from ${at}): ${r.line}`);
+          at += LATEST.articles;
+          if (r.total <= at) return;
+          if (Date.now() - started > 200_000) break;
+        }
+        if (auth) await fetch(new URL(request.url), { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify({ action: "all", id: site.id, from: at }) }).catch((err) => console.error(`site all: next batch not started: ${err instanceof Error ? err.message : String(err)}`));
       });
       return NextResponse.json({ ok: true, message: `${site.label}: reading every article in the feed now, ${LATEST.articles} at a time (a few minutes per ${LATEST.articles}; this row updates as each batch is done, refresh to see).` });
     }
