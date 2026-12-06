@@ -38,6 +38,7 @@ export default function SchwabPanel({ configured, connected, hoursLeft, expiresL
       {configured && (
         <div className="toolbar">
           {mode === "own" && <a className="button primary" href="/api/schwab/login">{connected ? "Sign in again (renews 7 days)" : "Connect Schwab"}</a>}
+          {mode !== "own" && <a className={`button${connected ? "" : " primary"}`} href="https://oo-trading.vercel.app" target="_blank" rel="noreferrer">{connected ? "Open oo-trading ↗" : "Sign in to Schwab in oo-trading ↗"}</a>}
           {connected && (
             <>
               <input value={sym} onChange={(e) => setSym(e.target.value.toUpperCase())} aria-label="Ticker to test" style={{ width: 90 }} />
