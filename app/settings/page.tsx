@@ -1,3 +1,4 @@
+import PerDayBars from "@/components/PerDayBars";
 import SetupNotice from "@/components/SetupNotice";
 import { watchedHealth } from "@/lib/scout/health";
 import { SCOUT } from "@/config/scout";
@@ -8,7 +9,7 @@ import TestKeys from "./TestKeys";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { allSources } from "@/lib/sources";
 import * as store from "@/lib/scout/store";
-import { etLabelAgo, toEt } from "@/lib/time";
+import { addDays, etLabelAgo, toEt } from "@/lib/time";
 import RunButtons from "./RunButtons";
 import PushSettings from "./PushSettings";
 import SettingsForm from "./SettingsForm";
@@ -52,6 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <h1>Settings</h1>
       <section className="card"><h2>Scout</h2><SettingsForm initial={settings} /></section>
       <section className="card" id="alerts"><h2>Phone alerts (ntfy)</h2><PushSettings initialOff={(await loadPushPrefs().catch(() => ({ off: [] }))).off} configured={pushConfigured()} /></section>
+      <PerDayBars money title="AI spend per day, last 30 days" days={Array.from({ length: 30 }, (_, i) => addDays(today, i - 29)).map((date) => ({ date, n: spend.find((x) => x.date === date)?.cost ?? 0 }))} />
       <section className="card">
         <h2>LLM spend</h2>
         <p>Today: <b>${(todaySpend?.cost ?? 0).toFixed(2)}</b> of ${settings.dailyCapUsd} cap over {todaySpend?.calls ?? 0} calls.</p>
