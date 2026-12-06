@@ -62,6 +62,24 @@ export interface ResearchInput {
 }
 
 /** The latest price of a stock (snapshot, else the last daily close), or null. */
+/** How far back "no real trades" looks: a stock with no trade on the whole US market in this many days gets no card. */
+export const NO_TRADES_DAYS = 30;
+/**
+ * Pure: the stock traded once (bars in the year) but not in the last NO_TRADES_DAYS (no bar with volume since `since`),
+ * e.g. EFTY, halted since Oct 2025 with its last price repeated. No bars at all is not this: the prices could not be read.
+ */
+export const noRealTrades = (bars: Array<{ symbol: string; date: string; v: number }>, symbol: string, since: string) => {
+  const own = bars.filter((b) => b.symbol === symbol);
+  return own.length > 0 && !own.some((b) => b.date >= since && b.v > 0);
+};
+/** The reason when a stock has had no real trade lately; null when it has, or when the prices could not be read. */
+async function notTrading(data: ResearchDeps["data"], symbol: string | undefined, today: string): Promise<string | null> {
+  if (!data || !symbol) return null;
+  const bars = await data.getDailyBars([symbol], addDays(today, -400), today, { feed: "sip" }).catch(() => null);
+  if (!bars || !noRealTrades(bars, symbol, addDays(today, -NO_TRADES_DAYS))) return null;
+  return `no real trades: ${symbol} has not traded on any US exchange in the last ${NO_TRADES_DAYS} days (halted or no longer trading), so the card could never be entered: no card`;
+}
+
 async function lastPrice(data: ResearchDeps["data"], symbol: string | undefined, today: string): Promise<number | null> {
   if (!data || !symbol) return null;
   const snap = await data.getSnapshots?.([symbol]).catch(() => null);
@@ -160,6 +178,10 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     const reason = duplicateReason(early, input);
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
+
+  // No card on a stock with no real trades (halted, dead listing): checked before anything is spent on it.
+  const idle = await notTrading(deps.data, input.tickersHint[0], et.date);
+  if (idle) return { outcome: "rejected", reason: idle, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: idle }) };
 
   // No shorts under $5 (hard to borrow, squeeze-prone): a proposed one is skipped before anything is spent on it.
   if (input.proposedDirection === "short") {
@@ -297,6 +319,10 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     const reason = `no US price data for ${gated.card.tickers[0].symbol} (foreign or thinly traded), so it could not be tracked: no card`;
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
+
+  // The model may have chosen a different stock than the hint: that one must have traded too.
+  const idleLate = gated.card.tickers[0].symbol !== input.tickersHint[0] ? await notTrading(deps.data, gated.card.tickers[0].symbol, et.date) : null;
+  if (idleLate) return { outcome: "rejected", reason: idleLate, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: idleLate }) };
 
   // The model may have chosen a different stock than the hint, or a parallel import may have just logged the same call.
   const late = duplicateOf(await recentCalls(), { origin: input.origin, term: input.term, symbol: gated.card.tickers[0].symbol, direction: gated.card.direction, now: deps.now });
