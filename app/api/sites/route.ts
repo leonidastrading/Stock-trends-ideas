@@ -4,7 +4,8 @@ import { checkBasicAuth } from "@/lib/auth";
 import { hasDatabase } from "@/lib/db";
 import { defaultDeps, runImportJob } from "@/lib/scout/engine";
 import type { ImportItem } from "@/lib/scout/importer";
-import { addSite, checkSite, LATEST, readLatest } from "@/lib/scout/sites";
+import { addSite, checkSite, LATEST, readArticles, readLatest } from "@/lib/scout/sites";
+import { sendToImport } from "@/lib/scout/inbox";
 import * as store from "@/lib/scout/store";
 
 export const runtime = "nodejs";
@@ -14,6 +15,7 @@ export const maxDuration = 300;
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), url: z.string().trim().min(3).max(500), label: z.string().trim().max(60).optional(), kind: z.enum(["ideas", "rumors"]).optional(), readLatest: z.boolean().optional() }),
   z.object({ action: z.literal("latest"), id: z.number().int() }),
+  z.object({ action: z.literal("all"), id: z.number().int(), from: z.number().int().min(0).optional() }),
   z.object({ action: z.literal("kind"), id: z.number().int(), kind: z.enum(["ideas", "rumors"]) }),
   z.object({ action: z.literal("pause"), id: z.number().int(), active: z.boolean() }),
   z.object({ action: z.literal("remove"), id: z.number().int() }),
@@ -45,6 +47,19 @@ export async function POST(request: Request) {
       if (!site) return NextResponse.json({ ok: false, errors: ["no such site"] }, { status: 404 });
       latestLater(site);
       return NextResponse.json({ ok: true, message: `${site.label}: reading the latest ${LATEST.articles} articles or reports now (a few minutes; this row updates when done, refresh to see).` });
+    }
+    if (b.action === "all") {
+      // The entire feed, 10 articles a call: each call reads one batch, hands its ideas to the import (its own function,
+      // so research does not eat this call's time), then calls this route again for the next batch until the feed ends.
+      const site = await store.getSite(b.id);
+      if (!site) return NextResponse.json({ ok: false, errors: ["no such site"] }, { status: 404 });
+      const from = b.from ?? 0, auth = request.headers.get("authorization");
+      after(async () => {
+        const r = await readArticles(site, defaultDeps(), sendToImport(process.env), from, LATEST.articles).catch((err) => ({ line: `failed: ${err instanceof Error ? err.message : String(err)}`, total: 0 }));
+        console.log(`site all (from ${from}): ${r.line}`);
+        if (r.total > from + LATEST.articles && auth) await fetch(new URL(request.url), { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify({ action: "all", id: site.id, from: from + LATEST.articles }) }).catch((err) => console.error(`site all: next batch not started: ${err instanceof Error ? err.message : String(err)}`));
+      });
+      return NextResponse.json({ ok: true, message: `${site.label}: reading every article in the feed now, ${LATEST.articles} at a time (a few minutes per ${LATEST.articles}; this row updates as each batch is done, refresh to see).` });
     }
     if (b.action === "kind") {
       await store.setSiteKind(b.id, b.kind);

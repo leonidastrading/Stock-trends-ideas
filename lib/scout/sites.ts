@@ -134,17 +134,26 @@ export const LATEST = { articles: 10, ideas: 4, chars: 5000 };
  * an ideas site's trade ideas to research (up to 4).
  */
 export async function readLatest(site: store.Site, deps: ResearchDeps, deliver: (items: ImportItem[], label: string) => Promise<string>, n = LATEST.articles, fetchImpl?: typeof fetch): Promise<string> {
+  return (await readArticles(site, deps, deliver, 0, n, fetchImpl)).line;
+}
+
+/**
+ * Read `n` of a site's articles starting at `from` (0 = the newest), the same way as readLatest. `total` is how many
+ * the feed or page lists, so "Read the entire feed" can go on with the next batch.
+ */
+export async function readArticles(site: store.Site, deps: ResearchDeps, deliver: (items: ImportItem[], label: string) => Promise<string>, from: number, n: number, fetchImpl?: typeof fetch): Promise<{ line: string; total: number }> {
   let read;
   try {
     read = await readSite(site.url, site.feedUrl, fetchImpl);
   } catch (err) {
     const error = friendlyError(err).slice(0, 300);
     await store.siteChecked(site.id, "down", error);
-    return `${site.label}: ${error}`;
+    return { line: `${site.label}: ${error}`, total: 0 };
   }
   await store.addSiteArticles(site.id, read.articles, false);
-  const latest = read.articles.slice(0, n);
-  if (!latest.length) return `${site.label}: nothing to read`;
+  const latest = read.articles.slice(from, from + n);
+  if (!latest.length) return { line: `${site.label}: nothing to read`, total: read.articles.length };
+  const batch = from ? `articles ${from + 1}-${from + latest.length} of ${read.articles.length}` : `latest ${n}`;
   const withText = await Promise.all(latest.map(async (a) => ({ ...a, text: read.via === "feed" && a.summary.length > 600 ? a.summary : await articleText(a.url, LATEST.chars, fetchImpl) })));
   const parts: string[] = [];
   const digested = await import("./site-digest").then(({ digestArticles }) => digestArticles(site, withText, deps)).catch((e) => { parts.push(e instanceof Error && e.message === "capped" ? "digests waiting for the AI budget" : `digests failed: ${e instanceof Error ? e.message.slice(0, 80) : String(e)}`); return 0; });
@@ -153,22 +162,22 @@ export async function readLatest(site: store.Site, deps: ResearchDeps, deliver: 
   try {
     if (site.kind === "rumors") {
       const { readRumorDoc } = await import("./rumors");
-      const r = await readRumorDoc(doc, `${site.label} (latest ${latest.length})`, { ...deps, data: deps.data ?? null });
+      const r = await readRumorDoc(doc, `${site.label} (${from ? batch : `latest ${latest.length}`})`, { ...deps, data: deps.data ?? null });
       parts.push(`${r.rumors} rumor(s) to the Rumors tab${r.error ? ` (${r.error})` : ""}`);
-      await store.setArticleOutcome(latest.map((a) => a.url), `read (latest ${n}): ${r.rumors} rumor(s)`);
+      await store.setArticleOutcome(latest.map((a) => a.url), `read (${batch}): ${r.rumors} rumor(s)`);
     } else {
       const { ideasFrom } = await import("./inbox");
       const { items } = await ideasFrom(articlesDocument(site.label, withText), `the latest articles on ${site.label}`, deps);
       const ideas = items.slice(0, LATEST.ideas).map((it) => ({ ...it, source: "site" as const, sources: [...new Set([...(it.sources ?? []), ...latest.map((a) => a.url)])].slice(0, 10) }));
       parts.push(ideas.length ? await deliver(ideas, site.label.slice(0, 40)) : "no tradeable idea");
-      for (const [url, outcome] of articleOutcomes(withText, items.slice(0, LATEST.ideas), `read (latest ${n})`)) await store.setArticleOutcome([url], outcome);
+      for (const [url, outcome] of articleOutcomes(withText, items.slice(0, LATEST.ideas), `read (${batch})`)) await store.setArticleOutcome([url], outcome);
     }
   } catch (err) {
     parts.push(`ideas not read: ${err instanceof Error ? err.message.slice(0, 120) : String(err)}`);
   }
   const line = `${site.label}: ${parts.join("; ")}`;
   await store.siteChecked(site.id, "ok", line.slice(0, 300), { feedUrl: read.feedUrl, via: read.via });
-  return line;
+  return { line, total: read.articles.length };
 }
 
 /** The daily pass, from housekeeping: each active site not read in the last `everyHours`, until the deadline. */
