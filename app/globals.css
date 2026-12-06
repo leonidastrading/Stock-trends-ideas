@@ -683,3 +683,9 @@ summary.recheck-full { display: inline-block; cursor: pointer; color: var(--acce
 .th-sort:hover { color: var(--text-primary); }
 .loss-review { border: 1px solid var(--border); border-left: 3px solid var(--neg); border-radius: 6px; padding: 8px 10px; margin-top: 6px; background: var(--surface-0); }
 .loss-review-label { font-size: 12px; font-weight: 600; color: var(--neg); margin-bottom: 2px; }
+
+/* "+N more" after a row of card chips: a click shows the rest in place. */
+details.more-cards { display: inline; }
+details.more-cards > summary { display: inline; cursor: pointer; color: var(--accent); text-decoration: underline; list-style: none; }
+details.more-cards > summary::-webkit-details-marker { display: none; }
+details.more-cards[open] > summary { display: none; }

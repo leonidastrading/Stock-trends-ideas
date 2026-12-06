@@ -37,7 +37,13 @@ export default function CardChips({ cards, max = 4, symbol }: { cards: CardBrief
   return (
     <>
       {all.slice(0, max).map(({ c, related: r }) => <CardChip key={c.id} c={c} related={r} />)}
-      {all.length > max && <span className="small muted">+{all.length - max} more</span>}
+      {all.length > max && (
+        // Click "+N more" to see the rest, in place.
+        <details className="more-cards">
+          <summary className="small" title="Show all the cards">+{all.length - max} more</summary>
+          {all.slice(max).map(({ c, related: r }) => <CardChip key={c.id} c={c} related={r} />)}
+        </details>
+      )}
     </>
   );
 }
