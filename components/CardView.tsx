@@ -206,7 +206,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             <li><b>Confidence</b>: the AI&apos;s stated chance that the trade beats the S&amp;P 500 within the card&apos;s time limit. The Scoreboard checks whether these chances come true (calibration).</li>
             <li><b>Rank</b>: novelty × materiality, used to sort cards. It ignores confidence and evidence.</li>
             <li>Novelty, materiality, evidence and early are the AI&apos;s own ratings when it writes the card, not measurements.</li>
-            <li>Colours: <b className="pos">green</b> 70% and up, <b className="warn">amber</b> 50 to 69%, <b className="neg">red</b> under 50% (for rank: 50% and up, 30 to 49%, under 30%). Higher is better for every score; these are the same bands as the Ideas page&apos;s filters.</li>
+            <li>Colours: <b className="pos">green</b> 70% and up, <b className="warn">amber</b> 50 to 69%, <b className="neg">red</b> under 50% (for rank: 50% and up, 30 to 49%, under 30%). Higher is better for every score; the Ideas page&apos;s filters split the top band further (70 to 79%, 80 to 89%, 90% and up).</li>
           </ul>
         </details>
       </div>

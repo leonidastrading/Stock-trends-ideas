@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import "./globals.css";
 import BackToTop from "@/components/BackToTop";
 import NavBar from "@/components/NavBar";
-import NewsTicker from "@/components/NewsTicker";
 
 export const metadata: Metadata = {
   title: "Trend scout",
@@ -15,9 +14,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <NavBar />
         <div className="page">
-          <header className="site-top">
-            <NewsTicker />
-          </header>
           <main>{children}</main>
         </div>
         <BackToTop />

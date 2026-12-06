@@ -451,8 +451,6 @@ main { overflow-wrap: break-word; }
 .chart-foot span[class^="key-"] { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 8px; }
 .setup-list { margin-top: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; display: grid; gap: 4px; }
 
-/* The menu and the breaking-news strip stay at the top while scrolling. On phones the menu is one row that scrolls sideways. */
-.site-top { position: sticky; top: 0; z-index: 60; background: var(--surface-1); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
 /* The menu: a grouped column on the left; on a narrow screen a bar with a Menu button that unfolds it. */
 nav.side { display: block; padding: 0; border-bottom: 0; background: var(--surface-1); }
 .side-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
@@ -480,7 +478,6 @@ nav.side { display: block; padding: 0; border-bottom: 0; background: var(--surfa
   .side-links { display: none; }
   .side.open .side-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 8px; position: absolute; left: 0; right: 0; top: 46px; max-height: calc(100vh - 46px); max-height: calc(100dvh - 46px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 8px 16px; background: var(--surface-1); border-bottom: 1px solid var(--border); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25); overscroll-behavior: contain; }
   .side.open .nav-link { padding: 8px 10px; }
-  .site-top { top: 46px; }
   html { scroll-padding-top: 96px; }
 }
 
