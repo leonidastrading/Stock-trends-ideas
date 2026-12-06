@@ -54,14 +54,19 @@ const PROMPT_FIELDS = ["term", "observation", "tickers", "direction", "author", 
 export function botPrompt(repo: string | null, path: string): string {
   const where = repo ? `the GitHub repository https://github.com/${repo}, folder ${path}/` : `the GitHub repository and folder Vadim gives you (folder "${path}/")`;
   const idea = INBOX_EXAMPLE.ideas[0] as Record<string, unknown>;
-  const example = { bot: "<your-name>", ideas: [Object.fromEntries(PROMPT_FIELDS.map((k) => [k, idea[k]]))] };
+  const example = { bot: "<bot>", ideas: [Object.fromEntries(PROMPT_FIELDS.map((k) => [k, idea[k]]))] };
   return `Write your trade ideas to a JSON file and commit it to ${where}.
 
-File name: ${path}/YYYY-MM-DD-<source>-<your-name>.json (for example ${path}/2026-12-04-youtube-meetkevin-muse.json)
-<source> is the platform and the name of the source, lowercase with hyphens: youtube-meetkevin, reddit-wallstreetbets, discord-dumbmoney. <your-name> is your bot's name.
-One file per video, post or article. Never put two videos in one file.
-When a file with that name already exists (a second video from the same source that day), add the time: ${path}/YYYY-MM-DD-HHMM-<source>-<your-name>.json
-Spell <source> and <your-name> the same every time. Never edit or delete a file you uploaded.
+File name: ${path}/YYYY-MM-DD-<platform>-<channel>-<title>-<bot>.json
+For example: ${path}/2026-12-04-youtube-meetkevin-firing-the-ceo-of-nvidia-again-muse.json
+- <platform>: where it comes from: youtube, reddit, discord, x, website.
+- <channel>: the channel, subreddit, chatroom, account or site: meetkevin, wallstreetbets, dumbmoney.
+- <title>: the name of the video, thread or article, in a few words. For a chatroom with no title, the room's name.
+- <bot>: your own name: grok, muse, claude, gemini.
+All lowercase, words joined with hyphens. Spell the platform, the channel and your name the same every time.
+One file per video, thread or article. Never put two videos in one file.
+If a file with that name already exists, add the time after the date: ${path}/YYYY-MM-DD-HHMM-<platform>-<channel>-<title>-<bot>.json
+Never edit or delete a file you uploaded.
 
 The file:
 ${JSON.stringify(example, null, 2)}
