@@ -926,6 +926,11 @@ export async function addInboxDigest(docs: string[], digest: unknown, costUsd: n
   await q(`INSERT INTO inbox_digests (docs, digest, cost_usd) VALUES ($1, $2, $3)`, [docs, JSON.stringify(digest), costUsd]);
 }
 
+/** Every Inbox summary ever written, oldest first (for the top ideas' track record). */
+export async function inboxDigests<T>(): Promise<Array<{ createdAt: string; digest: T }>> {
+  return (await q(`SELECT created_at, digest FROM inbox_digests ORDER BY id`)).map((r) => ({ createdAt: iso(r.created_at)!, digest: r.digest as T }));
+}
+
 export async function latestInboxDigest<T>(): Promise<{ createdAt: string; docs: string[]; digest: T } | null> {
   const r = (await q(`SELECT created_at, docs, digest FROM inbox_digests ORDER BY id DESC LIMIT 1`))[0];
   return r ? { createdAt: iso(r.created_at)!, docs: r.docs ?? [], digest: r.digest as T } : null;

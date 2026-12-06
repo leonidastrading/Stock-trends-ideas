@@ -76,7 +76,7 @@ export default async function InboxPage() {
       {digest && (
         <div className="panels-grid digest-grid">
           <section className="card panel">
-            <div className="panel-head"><span>Top ideas</span><span className="small muted">breaking, important and recent first</span></div>
+            <div className="panel-head"><span>Top ideas</span><span className="small muted">breaking, important and recent first · <a href="/inbox/top-ideas">track record →</a></span></div>
             {ideas.length === 0 && <p className="small muted">No ideas in these documents.</p>}
             {ideas.map((x, i) => {
               const c = x.card_id ? cardById.get(x.card_id) : undefined;
