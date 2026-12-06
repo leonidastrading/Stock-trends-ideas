@@ -28,17 +28,19 @@ export const SITES = {
 const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 /** Add a site: read it once now so you see what the scout found, and record what is already there as the starting point. */
-export async function addSite(raw: string, label: string | undefined, fetchImpl?: typeof fetch, kind: "ideas" | "rumors" = "ideas"): Promise<{ site: store.Site; found: number }> {
+export async function addSite(raw: string, label: string | undefined, fetchImpl?: typeof fetch, kind: "ideas" | "rumors" = "ideas", login?: { user: string; password: string }): Promise<{ site: store.Site; found: number }> {
   const url = cleanSiteUrl(raw);
   if (!url) throw new Error("that is not a public web address (try https://example.com/news)");
   const existing = await store.listSites();
   if (existing.some((s) => s.url === url)) throw new Error("that site is already on the list");
   if (existing.length >= SITES.maxSites) throw new Error(`at most ${SITES.maxSites} sites`);
-  const read = await readSite(url, null, fetchImpl).catch((err) => { throw new Error(friendlyError(err)); });
+  const { basicAuth, saveSiteLogin, withLogin } = await import("./site-login");
+  const read = await readSite(url, null, withLogin(fetchImpl, url, login ? basicAuth(login) : null)).catch((err) => { throw new Error(friendlyError(err)); });
   const detail = isPolymarketUrl(url)
     ? `${read.articles.length} events whose odds moved ${PM_BREAKING.minMovePts} points or more in a day (Polymarket's data feed; sports and bets on a quoted price left out); read every ${PM_BREAKING.everyHours} hours`
     : `${read.articles.length} articles via ${read.via === "feed" ? `its feed (${read.feedUrl})` : "the links on the page"}; new ones are read from the next daily check`;
   const site = await store.insertSite({ url, label: label?.trim().slice(0, 60) || host(url), kind, feedUrl: read.feedUrl, via: read.via, status: "ok", detail });
+  if (login) await saveSiteLogin(site.id, login);
   await store.addSiteArticles(site.id, read.articles, true);
   return { site, found: read.articles.length };
 }
@@ -70,6 +72,7 @@ export interface SiteCheck { site: string; status: string; newArticles?: number;
 
 /** Read one site now: record new articles and hand their ideas to research. */
 export async function checkSite(site: store.Site, deps: ResearchDeps, deliver: (items: ImportItem[], label: string) => Promise<string>, fetchImpl?: typeof fetch): Promise<SiteCheck> {
+  fetchImpl = await import("./site-login").then(({ siteFetch }) => siteFetch(site, fetchImpl));
   let read;
   try {
     read = await readSite(site.url, site.feedUrl, fetchImpl);
@@ -142,6 +145,7 @@ export async function readLatest(site: store.Site, deps: ResearchDeps, deliver: 
  * the feed or page lists, so "Read the entire feed" can go on with the next batch.
  */
 export async function readArticles(site: store.Site, deps: ResearchDeps, deliver: (items: ImportItem[], label: string) => Promise<string>, from: number, n: number, fetchImpl?: typeof fetch): Promise<{ line: string; total: number }> {
+  fetchImpl = await import("./site-login").then(({ siteFetch }) => siteFetch(site, fetchImpl));
   let read;
   try {
     read = await readSite(site.url, site.feedUrl, fetchImpl);
