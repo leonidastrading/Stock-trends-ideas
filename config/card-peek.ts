@@ -5,7 +5,7 @@
  * stocks is logged too (to answer "why was there no card on X"). The log is the Vercel project's own.
  */
 export const CARD_PEEK = {
-  rev: 17, ids: [784, 791, 798] as number[],
+  rev: 18, ids: [716] as number[],
   /** Also log the scout's latest lessons set (lib/scout/lessons.ts), one lesson a line. */
   lessons: false,
   /** Also log every earnings-drift row that was measured again on the report day (first numbers against corrected ones). */
