@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const auth = request.headers.get("authorization");
   if (!bearerOk(auth, process.env.SCOUT_READ_TOKEN)) {
     // Why, without any part of either token: so a session can tell "nothing was sent" from "a different token was sent".
-    const why = !process.env.SCOUT_READ_TOKEN ? "SCOUT_READ_TOKEN is not set on the site" : !auth ? "no Authorization header arrived" : !/^Bearer\s+\S+\s*$/i.test(auth) ? "the Authorization header is not 'Bearer <token>'" : "a bearer token arrived but it is not SCOUT_READ_TOKEN";
+    const why = !process.env.SCOUT_READ_TOKEN ? "SCOUT_READ_TOKEN is not set on the site" : !auth ? "no Authorization header arrived" : !/^Bearer\s+\S+\s*$/i.test(auth) ? "the Authorization header is not 'Bearer <token>'" : process.env.SCOUT_READ_TOKEN.trim().length < 32 ? "SCOUT_READ_TOKEN on the site is shorter than 32 characters, which is refused as too easy to guess: use a longer one" : `a bearer token arrived but it is not SCOUT_READ_TOKEN (it has ${auth.replace(/^Bearer\s+/i, "").trim().length} characters, the site's has ${process.env.SCOUT_READ_TOKEN.trim().length})`;
     return json({ error: "unauthorized", why }, 401);
   }
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
