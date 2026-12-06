@@ -33,6 +33,8 @@ export interface PromptInput {
   /** Story context from the story desk, when the candidate is a story trade. */
   context?: string;
   today: string;
+  /** The weekday and whether the market is open (lib/scout/market-day.ts). */
+  market?: string;
   results: SourceResult[];
   /** Signals the scan found accelerating (scout origin). */
   trigger?: Signal[];
@@ -46,6 +48,7 @@ function fmtSignal(s: Signal): string {
 export function buildUserPrompt(p: PromptInput): string {
   const lines: string[] = [];
   lines.push(`Today: ${p.today}. Origin: ${p.origin === "human" ? "human (Vadim noticed this himself)" : "scout (found by the daily scan)"}.`);
+  if (p.market) lines.push(p.market);
   lines.push(`Candidate term: "${p.term}"${p.kindHint ? `; kind hint: ${p.kindHint}` : ""}${p.tickersHint.length ? `; linked tickers on the watch-list: ${p.tickersHint.join(", ")}` : ""}.`);
   if (p.observation) lines.push(`\nVadim's observation, in his words:\n"""${p.observation}"""`);
   if (p.context) lines.push(`\nStory desk context (the trade to write up; keep its direction and ticker unless the measurements contradict it):\n${p.context}`);

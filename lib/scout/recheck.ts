@@ -82,12 +82,13 @@ const pct = (a: number | null, b: number | null) => (a && b ? Math.round((b / a 
 const signed = (x: number | null) => (x === null ? "?" : `${x > 0 ? "+" : ""}${x}%`);
 
 /** Pure: the user message for the model. */
-export function recheckPrompt(c: store.StoredCard, track: store.Track | null, today: string, px: { stock: ReturnType<typeof priceThenNow>; spy: ReturnType<typeof priceThenNow> }, news: NewsItem[], extra: string[]): string {
+export function recheckPrompt(c: store.StoredCard, track: store.Track | null, today: string, px: { stock: ReturnType<typeof priceThenNow>; spy: ReturnType<typeof priceThenNow> }, news: NewsItem[], extra: string[], market?: string): string {
   const day = toEt(new Date(c.createdAt)).date; // the day it was written in New York, not in UTC
   const deadline = addDays(day, c.timeLimitDays);
   const moveStock = pct(px.stock.then, px.stock.now), moveSpy = pct(px.spy.then, px.spy.now);
   const lines = [
     `TODAY: ${today}.`,
+    market ?? "",
     `CARD #${c.id}, written ${day}: ${c.direction.toUpperCase()} ${c.primaryTicker}${c.card.tickers.length > 1 ? ` (related: ${c.card.tickers.slice(1).join(", ")})` : ""}. Confidence then ${c.card.confidence}/100.`,
     `Title: ${c.card.title}`,
     c.card.thesis ? `Thesis: ${c.card.thesis}` : "",
@@ -141,7 +142,7 @@ export async function recheckCard(cardId: number, deps: { data: MarketData | nul
     inval ? `AUTOMATIC INVALIDATION WATCH (${inval.checkedAt.slice(0, 10)}): ${inval.verdict}${inval.condition ? ` · ${inval.condition}` : ""} · ${inval.reason}` : "",
     live ?? "",
   ].filter(Boolean);
-  const r = await deps.callModel({ model: settings.model, effort: "medium", purpose: "recheck", user: recheckPrompt(c, track, today, px, news.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 40), extra) });
+  const r = await deps.callModel({ model: settings.model, effort: "medium", purpose: "recheck", user: recheckPrompt(c, track, today, px, news.sort((a, b) => b.ts.localeCompare(a.ts)).slice(0, 40), extra, await import("./market-day").then(({ marketDay }) => marketDay(data, deps.now)).catch(() => undefined)) });
   await store.logLlmCall({ etDate: today, model: settings.model, purpose: "recheck", usage: r.usage, costUsd: r.costUsd, ok: true });
   const a = reply.parse(JSON.parse(r.text));
   const rows = await q(
