@@ -312,7 +312,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
   if (identity.notes.length) gated = { ...gated, notes: [...identity.notes, ...gated.notes] };
-  if (identity.noValidTicker) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, "not promoted: no ticker that is still the named company's stock"] };
+  if (identity.noValidTicker) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, "not promoted: none of the card's tickers is the company's own stock (see the ticker check), so it is not tracked or scored"] };
   // No US price history for a listed symbol (NTZ, card #746): the call could never be tracked or scored, so no card is
   // written (4 Dec 2026, Vadim's choice). A stock that is not listed yet keeps its card: the listing watch follows it once it trades.
   if (untrackable(measured.hasPrices, gated.notes)) {

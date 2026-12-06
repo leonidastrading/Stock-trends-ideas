@@ -18,7 +18,7 @@ export default function NeverExited({ call, direction, exitDate }: { call: { ent
       ) : (
         <>
           <p className="small">
-            Entry <b>{px(e.entryPrice)}</b> on {e.entryDate} ({direction === "long" ? "▲ long" : "▼ short"} {e.symbol}; {e.basis}).
+            Entry <b>{px(e.entryPrice)}</b> on {e.entryDate} ({direction === "long" ? "▲ long" : "▼ short"} {e.symbol}; {e.basis.startsWith("shadow") ? "not a paper trade: the card was not promoted, so this assumes an entry at the next open, for comparison only and never scored" : e.basis}).
             {exitDate ? ` The paper trade itself exited on ${exitDate}; these numbers ignore that and every other exit rule.` : " These numbers ignore every exit rule."}
           </p>
           {x ? (

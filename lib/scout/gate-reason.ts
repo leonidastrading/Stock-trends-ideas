@@ -1,6 +1,11 @@
 /** Why a card was not promoted (or counts as late), in plain words, from its gate notes. Shown under the card's header. */
 
+/** What a non-stock security is, in plain words (from the identity check's kind: "notes due", "preferred", …). */
+const SECURITY: Record<string, string> = { "notes due": "a bond the company issued", notes: "a bond the company issued", note: "a bond the company issued", debentures: "a bond the company issued", subordinated: "a bond the company issued", preferred: "a preferred share", pfd: "a preferred share", perpetual: "a preferred share", warrant: "a warrant", warrants: "a warrant", unit: "a unit (shares and warrants together)", units: "a unit (shares and warrants together)", rights: "a right to buy shares" };
+
 const NOT_PROMOTED: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  // The ticker is not the company's stock (ABXL is Abacus's 9.875% notes due 2028): say what it is instead.
+  [/^(\S+) now trades as "(.+?)", an? (.+?) security, not (.+?)'s stock; dropped/, (m) => `${m[1]} is not ${m[4]}'s stock. It is "${m[2]}", ${SECURITY[m[3]] ?? `a ${m[3]} security`}, so the card was not tracked or scored`],
   [/^materiality: line is ([\d.]+)% of (\S+) revenue \(gate: ([\d.]+)%\)/, (m) => `the business it is about is only about ${m[1]}% of ${m[2]}'s revenue, too small to move the stock (a card needs at least ${m[3]}%)`],
   [/^materiality: no revenue-share estimate for (\S+)/, (m) => `no estimate of how much of ${m[1]}'s revenue the idea touches, so its size could not be checked`],
   [/^no US price data for (\S+)/, (m) => `${m[1]} has no US price data (not listed yet, or foreign), so it could not be tracked`],

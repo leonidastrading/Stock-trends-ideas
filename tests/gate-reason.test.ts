@@ -15,3 +15,10 @@ describe("why a card was not promoted", () => {
     expect(gateReason("promoted", ["materiality: line is 1% of RTX revenue (gate: 10%)"])).toBeNull();
   });
 });
+
+describe("a ticker that is not the company's stock", () => {
+  it("says what the ticker is, in plain words (ABXL, card #550)", () => {
+    const notes = [`ABXL now trades as "Abacus Global Management, Inc. 9.875% Fixed Rate Senior Notes due 2028", a notes due security, not Abacus Global Management, Inc.'s stock; dropped`, "not promoted: no ticker that is still the named company's stock"];
+    expect(gateReason("not_promoted", notes)).toBe(`ABXL is not Abacus Global Management, Inc.'s stock. It is "Abacus Global Management, Inc. 9.875% Fixed Rate Senior Notes due 2028", a bond the company issued, so the card was not tracked or scored`);
+  });
+});
