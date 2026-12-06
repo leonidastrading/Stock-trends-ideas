@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isCardApiRequest } from "@/lib/scout/card-api-path";
+import { isReadApiRequest } from "@/lib/scout/read-api";
 import { authUser, basicHeader, makeSession, SESSION_COOKIE, SESSION_DAYS, sessionUser, viewerMay } from "@/lib/auth";
 
 /**
@@ -12,6 +13,8 @@ import { authUser, basicHeader, makeSession, SESSION_COOKIE, SESSION_DAYS, sessi
 export async function proxy(request: NextRequest) {
   // The read-only card API (GET /api/cards/<id>) takes only its own bearer token, never the site login.
   if (isCardApiRequest(request.nextUrl.pathname, request.method)) return NextResponse.next();
+  // The read-only query API (POST /api/read) likewise: its own bearer token only.
+  if (isReadApiRequest(request.nextUrl.pathname, request.method)) return NextResponse.next();
   const refused = () => NextResponse.json({ error: "This login can read every page, chat with the scout and keep its own Favorites; it cannot change anything else." }, { status: 403 });
   const signedIn = authUser(request.headers.get("authorization"));
   if (signedIn) {
