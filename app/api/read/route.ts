@@ -15,7 +15,12 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, { status, 
  * time limit, so nothing can be changed through it.
  */
 export async function POST(request: Request) {
-  if (!bearerOk(request.headers.get("authorization"), process.env.SCOUT_READ_TOKEN)) return json({ error: "unauthorized" }, 401);
+  const auth = request.headers.get("authorization");
+  if (!bearerOk(auth, process.env.SCOUT_READ_TOKEN)) {
+    // Why, without any part of either token: so a session can tell "nothing was sent" from "a different token was sent".
+    const why = !process.env.SCOUT_READ_TOKEN ? "SCOUT_READ_TOKEN is not set on the site" : !auth ? "no Authorization header arrived" : !/^Bearer\s+\S+\s*$/i.test(auth) ? "the Authorization header is not 'Bearer <token>'" : "a bearer token arrived but it is not SCOUT_READ_TOKEN";
+    return json({ error: "unauthorized", why }, 401);
+  }
   const url = process.env.DATABASE_URL ?? process.env.POSTGRES_URL;
   if (!url) return json({ error: "database not connected" }, 503);
   const body = (await request.json().catch(() => null)) as { sql?: unknown; params?: unknown } | null;
