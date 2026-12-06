@@ -29,6 +29,9 @@ describe("top news", () => {
   it("maps the model's picks, dropping unknown and repeated ids", () => {
     const cands = [item("a", 1, 4, ["AAPL"]), item("b", 2, 3, ["MSFT"])];
     expect(applyPicks(cands, [{ id: "b", why: " Big deal " }, { id: "zz", why: "x" }, { id: "b", why: "again" }, { id: "a", why: "y" }]).map((p) => [p.id, p.why])).toEqual([["b", "Big deal"], ["a", "y"]]);
+    // The stocks the AI names for a story are kept (cleaned) for listing existing cards; a pick without any has none.
+    const withStocks = applyPicks(cands, [{ id: "b", why: "x", stocks: ["mstr", "$COIN", "MSTR", "not a ticker", "BRK.B"] }, { id: "a", why: "y" }]);
+    expect(withStocks.map((p) => p.related)).toEqual([["MSTR", "COIN", "BRK.B"], undefined]);
   });
 
   it("lists candidates for the model with id, ET time, source and tickers", () => {

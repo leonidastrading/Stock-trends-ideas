@@ -18,7 +18,8 @@ const seenKey = (p: { headline: string }) => p.headline.toLowerCase().replace(/[
 /** The top of the News tab: the ten most important stories of the last 24 hours. */
 export default function TopNews({ top, cards, candidates = [] }: { top: Top; cards: CardBrief[]; candidates?: Array<{ createdAt: string; tickersHint: string[]; outcome: string; reason: string | null; cardId: number | null }> }) {
   if (!top.picks.length) return null;
-  // The scout's promoted cards (last 60 days) whose own stock is in the story; never via index funds like SPY or QQQ.
+  // The scout's promoted cards (last 60 days) whose own stock is in the story: tagged on the headline, or named by the AI
+  // as a stock the story bears on (a crypto rout: MSTR, COIN). Never via index funds like SPY or QQQ.
   const since = Date.now() - 60 * 86400_000;
   const cardsOn = (syms: string[]) => {
     const own = syms.filter((s) => !BROAD_FUNDS.has(s));
@@ -40,7 +41,7 @@ export default function TopNews({ top, cards, candidates = [] }: { top: Top; car
               <span className="muted"> · {clock(p.at)} · {p.source}</span>
               {p.symbols.length > 0 && <> · {p.symbols.map((s, i) => <span key={s}>{i ? " " : ""}<Ticker symbol={s} /></span>)}</>}
             </div>
-            {cardsOn(p.symbols).length > 0 && <div className="small top-news-cards"><span className="muted">Scout cards: </span><CardChips cards={cardsOn(p.symbols)} max={3} /></div>}
+            {cardsOn([...p.symbols, ...(p.related ?? [])]).length > 0 && <div className="small top-news-cards"><span className="muted">Scout cards: </span><CardChips cards={cardsOn([...p.symbols, ...(p.related ?? [])])} max={3} /></div>}
             {(() => {
               // Research it, unless the scout already has a card on the story's stock since shortly before it broke, or read it and passed.
               const c = considered(p, cards, candidates);

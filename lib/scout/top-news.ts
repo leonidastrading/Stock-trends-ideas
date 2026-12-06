@@ -23,9 +23,10 @@ export const TOP_NEWS = { candidates: 70, fromFeed: 50, general: 90, picks: 10, 
 /** Law firms' class-action ads ("investors have opportunity to lead… lawsuit"): never top news. */
 export const CLASS_ACTION_AD = /\b(securities fraud lawsuit|class action (lawsuit )?(has been )?filed (on behalf|against)|announces .{0,30}class action|encourages .{0,30}investors|investors? (have|has|who) .{0,40}(opportunity|lead|contact)|shareholder alert|investor alert|investor notice|discuss your rights|law group|contact the .{0,40}(law|attorney|firm)|sued for securities law violations|rosen law|pomerantz|levi & korsinsky|bragar|bronstein|faruqi|glancy|kessler topaz|schall law|sbs law|robbins geller|reminds investors|deadline alert)\b/i;
 
-const reply = z.object({ picks: z.array(z.object({ id: z.string(), event: z.string().catch(""), why: z.string().catch("") })).catch([]) });
+const reply = z.object({ picks: z.array(z.object({ id: z.string(), event: z.string().catch(""), why: z.string().catch(""), stocks: z.array(z.string()).catch([]).optional() })).catch([]) });
 
-export interface TopPick { id: string; at: string; headline: string; url: string; source: string; symbols: string[]; why: string; kind: FeedItem["kind"] }
+/** `related`: the stocks the AI says the story bears on. Only for listing the scout's existing cards; never for research or the repeat check. */
+export interface TopPick { id: string; at: string; headline: string; url: string; source: string; symbols: string[]; why: string; kind: FeedItem["kind"]; related?: string[] }
 export interface TopNews { at: string; by: "ai" | "rules"; picks: TopPick[] }
 
 const ageH = (i: FeedItem, now: Date) => Math.max(0, (now.getTime() - Date.parse(i.at)) / 3600_000);
@@ -165,7 +166,7 @@ async function namesFor(symbols: string[]): Promise<Record<string, string>> {
 }
 
 /** Pure: the model's picks mapped onto the candidates: unknown ids, repeats, repeated events and same-story headlines dropped. */
-export function applyPicks(cands: FeedItem[], picks: Array<{ id: string; why: string; event?: string }>, n = TOP_NEWS.picks, names: Record<string, string> = {}): TopPick[] {
+export function applyPicks(cands: FeedItem[], picks: Array<{ id: string; why: string; event?: string; stocks?: string[] }>, n = TOP_NEWS.picks, names: Record<string, string> = {}): TopPick[] {
   const by = new Map(cands.map((c) => [c.id, c])); const seen = new Set<string>(), events = new Set<string>();
   const label = (e: string | undefined) => (e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).sort().join(" ");
   const kept = picks.filter((p) => {
@@ -175,7 +176,10 @@ export function applyPicks(cands: FeedItem[], picks: Array<{ id: string; why: st
     if (e && events.has(e)) return false;
     if (e) events.add(e);
     return true;
-  }).map((p) => pick(by.get(p.id)!, p.why.trim()));
+  }).map((p) => {
+    const related = [...new Set((p.stocks ?? []).map((t) => t.trim().toUpperCase().replace(/^\$/, "")).filter((t) => /^[A-Z]{1,5}(\.[A-Z])?$/.test(t)))];
+    return { ...pick(by.get(p.id)!, p.why.trim()), ...(related.length ? { related } : {}) };
+  });
   return oneStoryEach(kept, names).slice(0, n);
 }
 
