@@ -14,14 +14,19 @@ export interface IncomeCheck { hide: "all" | "margin"; note: string }
 export interface Fundamentals { symbol: string; period: "annual" | "quarter"; income: IncomeRow[]; eps: EpsRow[]; error: string | null; incomeSource?: string; epsSource?: string; currency?: string | null; check?: IncomeCheck | null }
 
 /**
- * Pure: does the income statement pass a sanity check? Net income above revenue (a net margin over 100%) nearly
- * always means "revenue" is one line of the company's revenue and not the total (MetLife showed $3.0B of revenue and
- * a 329% margin): nothing is drawn. A loss of more than five times revenue (below -500%) makes a margin line
- * meaningless: the line is left out and the bars stay.
+ * Pure: does the income statement pass a sanity check? Net income above revenue (a net margin over 100%) in every
+ * period nearly always means "revenue" is one line of the company's revenue and not the total (MetLife showed $3.0B
+ * of revenue and a 329% margin): nothing is drawn. In some periods only, it is a real gain outside sales (Strategy's
+ * bitcoin, marked to its price each quarter, against about $0.1B of software revenue): the bars are right and are
+ * drawn, and only the margin line, which would say nothing, is left out. A loss of more than five times revenue
+ * (below -500%) also makes a margin line meaningless: the line is left out and the bars stay.
  */
 export function incomeCheck(rows: IncomeRow[]): IncomeCheck | null {
-  const over = rows.filter((r) => r.margin !== null && r.margin > 100);
-  if (over.length) return { hide: "all", note: `The income statement failed a check: net income is more than revenue in ${over.map((r) => r.label).join(", ")} (a net margin of ${Math.max(...over.map((r) => r.margin!))}%). The revenue figure is probably one line of the company's revenue, not the total, so the charts are not shown.` };
+  const withMargin = rows.filter((r) => r.margin !== null);
+  const over = withMargin.filter((r) => r.margin! > 100);
+  const top = over.length ? Math.max(...over.map((r) => r.margin!)) : 0;
+  if (over.length && over.length === withMargin.length) return { hide: "all", note: `The income statement failed a check: net income is more than revenue in ${over.map((r) => r.label).join(", ")} (a net margin of ${top}%). The revenue figure is probably one line of the company's revenue, not the total, so the charts are not shown.` };
+  if (over.length) return { hide: "margin", note: `Net income is more than revenue in ${over.map((r) => r.label).join(", ")} (a net margin of up to ${top}%), but not in every period, so it is most likely a gain outside sales, such as a rise in the value of assets the company holds. Revenue and net income are shown; a margin line would say nothing and is not.` };
   const under = rows.filter((r) => r.margin !== null && r.margin < -500);
   if (under.length) return { hide: "margin", note: `Net margin is below -500% in ${under.map((r) => r.label).join(", ")} (the loss is more than five times revenue), so a margin line would say nothing and is not shown.` };
   return null;

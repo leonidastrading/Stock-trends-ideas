@@ -92,6 +92,12 @@ describe("financials sanity", () => {
     const row = (label: string, revenue: number, netIncome: number) => ({ label, date: "2025-12-31", revenue, netIncome, margin: Math.round((netIncome / revenue) * 1000) / 10 });
     expect(incomeCheck([row("'25", 3.0e9, 9.9e9)])).toMatchObject({ hide: "all" });
     expect(incomeCheck([row("'25", 1e6, -50e6)])).toMatchObject({ hide: "margin" });
+    // Strategy: about $0.1B of software revenue, and bitcoin gains or losses of billions, quarter by quarter. The bars are real.
+    const mstr = incomeCheck([row("Q1 '25", 111e6, -4.2e9), row("Q2 '25", 114e6, 10e9), row("Q3 '25", 128e6, 2.8e9)]);
+    expect(mstr).toMatchObject({ hide: "margin" });
+    expect(mstr!.note).toMatch(/Q2 '25, Q3 '25/);
+    // Above revenue in every period: still the wrong revenue line, still hidden.
+    expect(incomeCheck([row("'24", 2.9e9, 4.4e9), row("'25", 3.0e9, 9.9e9)])).toMatchObject({ hide: "all" });
     expect(incomeCheck([row("'25", 100, 20), row("'24", 100, -80)])).toBeNull();
   });
 });
