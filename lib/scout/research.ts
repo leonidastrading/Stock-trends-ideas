@@ -151,13 +151,13 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     return { outcome: "capped", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
 
-  // One card per stock and direction per player (14 days): skip a repeat before spending anything on it.
-  const { DUPLICATE_DAYS, duplicateOf, existingCalls } = await import("./dedupe");
+  // One card per stock and direction (14 days), whoever brings it: skip a repeat before spending anything on it.
+  const { DUPLICATE_DAYS, duplicateOf, duplicateReason, existingCalls } = await import("./dedupe");
   const recentCalls = async () => existingCalls(...(await Promise.all([store.cardsSince(DUPLICATE_DAYS), store.candidatesSince(DUPLICATE_DAYS), store.allTracks()])));
   // The side is known up front for a desk that proposes it (the story desk): its repeat is caught before the model is paid.
   const early = duplicateOf(await recentCalls(), { origin: input.origin, term: input.term, symbol: input.tickersHint[0], direction: playerIsStory(input) ? input.proposedDirection : undefined, now: deps.now });
   if (early) {
-    const reason = `duplicate: card #${early.cardId} (${early.createdAt.slice(0, 10)}) already calls ${early.direction} ${early.symbol} for the same player`;
+    const reason = duplicateReason(early, input);
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
 
@@ -301,7 +301,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   // The model may have chosen a different stock than the hint, or a parallel import may have just logged the same call.
   const late = duplicateOf(await recentCalls(), { origin: input.origin, term: input.term, symbol: gated.card.tickers[0].symbol, direction: gated.card.direction, now: deps.now });
   if (late) {
-    const reason = `duplicate: card #${late.cardId} (${late.createdAt.slice(0, 10)}) already calls ${late.direction} ${late.symbol} for the same player`;
+    const reason = duplicateReason(late, input);
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
 

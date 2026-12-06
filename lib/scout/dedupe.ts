@@ -5,7 +5,7 @@
  * only building, or read again), it may not repeat the same side of the same stock within a few days.
  */
 import { normalizeTicker } from "./tickers";
-import { playerOf, STORY_DAYS, type Player } from "./scoreboard";
+import { PLAYER_LABEL, playerOf, STORY_DAYS, type Player } from "./scoreboard";
 import type { Candidate, StoredCard, Track } from "./store";
 import type { ImportItem } from "./importer";
 
@@ -24,20 +24,38 @@ export function existingCalls(cards: StoredCard[], candidates: Candidate[], trac
   return cards.filter((c) => !excluded.has(c.id)).map((c) => ({ cardId: c.id, createdAt: c.createdAt, symbol: c.primaryTicker, direction: c.direction, player: playerOf(c.origin, termOf.get(c.id)) }));
 }
 
-/** Pure: the earlier card that makes this call a repeat, if any. Without a direction yet, any card on the stock counts. */
+/**
+ * Pure: the earlier card that makes this call a repeat, if any. Without a direction yet, any card on the stock counts.
+ *
+ * Two rules. A player may not repeat its own call on a stock (as always). And, from 6 Dec 2026 at Vadim's instruction
+ * ("there is no reason to repeat the same card over and over again"), no desk or bot cards a stock that any player
+ * already has a card on in the window: FRHC got #784 (Vadim's button), #791 (a bot's file) and #798 (the story desk)
+ * in 13 hours, the same short on the same news, each one saying it duplicated the last. Vadim's own requests are
+ * checked against his own cards only: he asked for them. The options desk keeps its own limit, and the story desk
+ * still cards a story again when it reaches a new stage or takes the other side.
+ */
 export function duplicateOf(existing: Existing[], call: { origin: "scout" | "human"; term: string; symbol: string | undefined; direction?: "long" | "short"; now?: Date }): Existing | null {
   if (!call.symbol) return null;
   const player = playerOf(call.origin, call.term);
   const sym = normalizeTicker(call.symbol) ?? call.symbol.toUpperCase();
+  const covered = (e: Existing) => e.symbol === sym && (!call.direction || e.direction === call.direction);
   if (player === "scout_story") {
     // Same stock, same side, a few days apart: the same bet twice. A different side, or a later stage, is a new card.
     // A new stage (an institution acted in a headline the desk had not read) is a new card, as it always was.
     if (!call.direction || /\(stage \d+\)/.test(call.term)) return null;
     const since = (call.now ?? new Date()).getTime() - STORY_REPEAT_DAYS * 86400_000;
-    return existing.find((e) => e.player === player && e.symbol === sym && e.direction === call.direction && Date.parse(e.createdAt) >= since) ?? null;
+    return existing.find((e) => e.player === player && covered(e) && Date.parse(e.createdAt) >= since) ?? existing.find((e) => e.player !== player && covered(e)) ?? null;
   }
   if (EXEMPT.includes(player)) return null;
-  return existing.find((e) => e.player === player && e.symbol === sym && (!call.direction || e.direction === call.direction)) ?? null;
+  const own = existing.find((e) => e.player === player && covered(e));
+  if (own || player === "you") return own ?? null;
+  return existing.find(covered) ?? null;
+}
+
+/** Pure: why a repeat got no card, in words, naming the card that already covers it and whose it is. */
+export function duplicateReason(dup: Existing, call: { origin: "scout" | "human"; term: string }): string {
+  const mine = dup.player === playerOf(call.origin, call.term);
+  return `duplicate: card #${dup.cardId} (${dup.createdAt.slice(0, 10)}) already calls ${dup.direction} ${dup.symbol} ${mine ? "for the same player" : `(${PLAYER_LABEL[dup.player] ?? dup.player}); no second card on a stock within ${DUPLICATE_DAYS} days, whoever brings it`}`;
 }
 
 /** Pure: ideas in one document about the same stock and direction become one idea (the first one's term, both observations). */
