@@ -58,8 +58,9 @@ export function botPrompt(repo: string | null, path: string): string {
   return `Write your trade ideas to a JSON file and commit it to ${where}.
 
 File name: ${path}/YYYY-MM-DD-<source>-<your-name>.json (for example ${path}/2026-12-04-youtube-meetkevin-muse.json)
-<source> is the platform and the name of the source, lowercase with hyphens: youtube-meetkevin, reddit-wallstreetbets, discord-dumbmoney. <your-name> is your bot's name. One file per source.
-A second file for the same source on the same day: ${path}/YYYY-MM-DD-HHMM-<source>-<your-name>.json
+<source> is the platform and the name of the source, lowercase with hyphens: youtube-meetkevin, reddit-wallstreetbets, discord-dumbmoney. <your-name> is your bot's name.
+One file per video, post or article. Never put two videos in one file.
+When a file with that name already exists (a second video from the same source that day), add the time: ${path}/YYYY-MM-DD-HHMM-<source>-<your-name>.json
 Spell <source> and <your-name> the same every time. Never edit or delete a file you uploaded.
 
 The file:
