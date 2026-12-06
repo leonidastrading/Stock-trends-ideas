@@ -15,6 +15,8 @@ import RefreshDigest from "./RefreshDigest";
 import Ticker from "@/components/Ticker";
 import PerDayBars from "@/components/PerDayBars";
 import { perDay } from "@/lib/scout/per-day";
+import SourceIcon from "@/components/SourceIcon";
+import { platformOf } from "@/lib/scout/source-icon";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,6 +28,7 @@ export default async function InboxPage() {
   const path = (process.env.GITHUB_INBOX_PATH?.trim() || "inbox").replace(/^\/|\/$/g, "");
   const tokenSet = !!process.env.GITHUB_INBOX_TOKEN?.trim();
   const [files, runs, cards, briefs] = await Promise.all([store.inboxRecent(100), store.runsByAction("import", 100), store.cardsSince(365), store.cardBriefsSince(60).catch(() => [] as store.CardBrief[])]);
+  const fileTypes = await store.inboxFileTypes().catch(() => new Map<string, string>());
   // Every scout card from the last 60 days on any of an item's stocks, newest first.
   const cardsOn = (tickers: string[]) => briefs.filter((c) => tickers.some((t) => c.primaryTicker === t || c.tickers.includes(t)));
   const rows = trackRecord(files, runs);
@@ -129,10 +132,11 @@ export default async function InboxPage() {
         <p className="small secondary">Every document received, newest first, and what the scout did with each idea. <a href="/inbox/results"><b>Inbox results</b></a>: every idea from every file, one row each, by bot, author, kind of source, platform and domain cited, file and more, with its paper result (<a href="/api/export/inbox">CSV of every idea</a>).</p>
         {waiting.length > 0 && <p className="small warn">Reading now: {waiting.join(", ")}. Opening this page starts the read; refresh in a minute or two to see them here (text and PDF files take longer than JSON, because the model pulls the ideas out of the prose).</p>}
         <div className="table-wrap"><table>
-          <thead><tr><th>Received</th><th>Document</th><th>How it was read</th><th className="num">Ideas</th><th>What the scout did</th></tr></thead>
+          <thead><tr><th title="Where the document came from">Source</th><th>Received</th><th>Document</th><th>How it was read</th><th className="num">Ideas</th><th>What the scout did</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={`${r.receivedAt}${r.label}`}>
+                <td><SourceIcon platform={platformOf(r.file ?? r.label, r.how, r.file ? fileTypes.get(r.file) : null)} /></td>
                 <td className="small">{fmtEtAgo(r.receivedAt)}</td>
                 <td className="small"><b>{r.label}</b><div className="muted">{r.how === "github" ? r.file : "pasted on the page or posted to the import"}</div></td>
                 <td className="small">{r.error ? <span className="neg">{r.error}</span> : r.read}{r.format ? <div className="warn">{r.format}</div> : null}</td>
@@ -156,7 +160,7 @@ export default async function InboxPage() {
                 </td>
               </tr>
             ))}
-            {rows.length === 0 && <tr><td colSpan={5} className="muted">Nothing received yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={6} className="muted">Nothing received yet.</td></tr>}
           </tbody>
         </table></div>
       </section>

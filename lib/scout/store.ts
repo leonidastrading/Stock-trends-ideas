@@ -926,6 +926,12 @@ export async function addInboxDigest(docs: string[], digest: unknown, costUsd: n
   await q(`INSERT INTO inbox_digests (docs, digest, cost_usd) VALUES ($1, $2, $3)`, [docs, JSON.stringify(digest), costUsd]);
 }
 
+/** Each inbox file's most common stored source type among its ideas (youtube, reddit, news…), for the icon on its row. */
+export async function inboxFileTypes(): Promise<Map<string, string>> {
+  const rows = await q(`SELECT file_path, source_type, count(*)::int AS n FROM inbox_ideas WHERE source_type IS NOT NULL AND source_type <> 'other' GROUP BY 1, 2 ORDER BY 3`);
+  return new Map(rows.map((r) => [String(r.file_path), String(r.source_type)]));
+}
+
 /** Every Inbox summary ever written, oldest first (for the top ideas' track record). */
 export async function inboxDigests<T>(): Promise<Array<{ createdAt: string; digest: T }>> {
   return (await q(`SELECT created_at, digest FROM inbox_digests ORDER BY id`)).map((r) => ({ createdAt: iso(r.created_at)!, digest: r.digest as T }));
