@@ -106,6 +106,8 @@ export function pickModel(provider: Provider["id"], ids: string[]): string | nul
 const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 2, output: 12 }, xai: { input: 3, output: 15 } };
 
 let chosen: { provider: string; model: string } | null = null;
+/** Models the provider refused (listed, but "no longer available to new users", like gemini-4-argon on 7 Dec 2026). */
+const refused = new Set<string>();
 
 async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fresh = false): Promise<string> {
   const set = env.SECOND_OPINION_MODEL?.trim();
@@ -114,7 +116,7 @@ async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fr
   const res = await f(`${p.base}/models`, { headers: { authorization: `Bearer ${env[p.keyVar!]!.trim()}` } });
   if (!res.ok) throw new Error(`${p.label} model list: HTTP ${res.status}`);
   const body = (await res.json()) as { data?: Array<{ id: string }> };
-  const m = pickModel(p.id, (body.data ?? []).map((d) => d.id));
+  const m = pickModel(p.id, (body.data ?? []).map((d) => d.id).filter((id) => !refused.has(id.replace(/^models\//, ""))));
   if (!m) throw new Error(`${p.label}: no suitable model in its list (set SECOND_OPINION_MODEL)`);
   chosen = { provider: p.id, model: m };
   return m;
@@ -130,8 +132,12 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
   });
   let model = await modelFor(p, env, f);
   let res = await send(model);
-  // The chosen model was retired: read the list again once.
-  if (res.status === 404 && !env.SECOND_OPINION_MODEL?.trim()) { model = await modelFor(p, env, f, true); res = await send(model); }
+  // A listed model the provider refuses (retired, or closed to new users): skip it and try the next best, up to three.
+  for (let i = 0; i < 3 && (res.status === 404 || res.status === 403) && !env.SECOND_OPINION_MODEL?.trim(); i++) {
+    refused.add(model);
+    model = await modelFor(p, env, f, true);
+    res = await send(model);
+  }
   if (!res.ok) throw new Error(`${p.label} ${model}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
   const body = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string | null; refusal?: string | null } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
   const msg = body.choices?.[0]?.message;
