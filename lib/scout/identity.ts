@@ -51,7 +51,12 @@ export function checkTicker(symbol: string, company: string | null, asset: Asset
   }
   if (!asset || !asset.tradable) return { symbol, company, action: "dropped", note: `${nowIs === `${symbol} is not a listed symbol now` ? nowIs : `${symbol} does not trade`}; dropped` };
   const nc = notCommon(asset.name);
-  if (nc) return { symbol, company, action: "dropped", note: `${nowIs}, a ${nc} security, not ${company ?? "the company"}'s stock; dropped` };
+  // The company's bond, preferred or warrant (ABXL is Abacus's 9.875% notes due 2028): use its stock (ABX) when the SEC lists one.
+  if (nc) {
+    const stock = own.find((t) => t !== symbol && (() => { const a = assetFor(t); return a === undefined || (a !== null && a.tradable && !notCommon(a.name)); })());
+    if (stock) return { symbol, company, action: "corrected", to: stock, note: `ticker corrected ${symbol} → ${stock}: ${nowIs}, a ${nc} security, not ${company ?? "the company"}'s stock; the SEC lists ${company} as ${own.join("/")}` };
+    return { symbol, company, action: "dropped", note: `${nowIs}, a ${nc} security, not ${company ?? "the company"}'s stock; dropped` };
+  }
   if (company && !namesMatch(company, asset.name)) return { symbol, company, action: "unconfirmed", note: `could not confirm ${symbol} is ${company}: ${nowIs}` };
   return { symbol, company, action: "ok", note: null };
 }

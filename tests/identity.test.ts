@@ -40,6 +40,16 @@ describe("ticker identity (the SATS lesson)", () => {
     expect(c).toMatchObject({ action: "corrected", to: "ECHO" });
     expect(c.note).toMatch(/SATS → ECHO: SATS now trades as "Strive, Inc\. 15% Series A Perpetual SATS Preferred Stock"/);
   });
+  it("the company's own bond ticker is switched to its stock (ABXL notes → ABX, card #550)", () => {
+    const sec = [{ cik: "1814287", ticker: "ABX", title: "Abacus Global Management, Inc." }, { cik: "1814287", ticker: "ABXL", title: "Abacus Global Management, Inc." }];
+    const notes = asset("ABXL", "Abacus Global Management, Inc. 9.875% Fixed Rate Senior Notes due 2028");
+    const stock = asset("ABX", "Abacus Global Management, Inc. Common Stock");
+    const c = checkTicker("ABXL", "Abacus Global Management, Inc.", notes, sec, (t) => (t === "ABX" ? stock : t === "ABXL" ? notes : null));
+    expect(c).toMatchObject({ action: "corrected", to: "ABX" });
+    expect(c.note).toMatch(/^ticker corrected ABXL → ABX: .*notes due security/);
+    // No stock among the company's tickers: still dropped.
+    expect(checkTicker("ABXL", "Abacus Global Management, Inc.", notes, [sec[1]], (t) => (t === "ABXL" ? notes : null))).toMatchObject({ action: "dropped" });
+  });
   it("without the SEC list, a preferred is still dropped", () => {
     expect(checkTicker("SATS", "EchoStar Corporation", ASSETS.SATS, null)).toMatchObject({ action: "dropped" });
   });
