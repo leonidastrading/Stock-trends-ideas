@@ -29,6 +29,7 @@ export default function Pager({ params, name, page, pages, total, label = "items
         </span>
       ))}
       {page < pages ? <a href={hrefWith(params, { [name]: String(page + 1) }, hash)}>Older →</a> : <span className="muted">Older →</span>}
+      {page < pages ? <a href={hrefWith(params, { [name]: String(pages) }, hash)}>Last page ({pages}) ⇥</a> : <span className="muted">Last page</span>}
       <span className="muted">· {total} {label}</span>
     </nav>
   );
