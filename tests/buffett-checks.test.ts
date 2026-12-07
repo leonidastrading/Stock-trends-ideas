@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { markGroups, markIdea, markKind, sideOf } from "@/lib/scout/idea-marks";
-import { buildOpinionPrompt, opinionProvider, parseOpinion, pickModel } from "@/lib/scout/second-opinion";
+import { brokenNote, buildOpinionPrompt, opinionBeforeCard, opinionProvider, parseOpinion, pickModel } from "@/lib/scout/second-opinion";
 import { costPct, honestViews } from "@/lib/scout/honest-views";
 import { parseThesisCheck } from "@/lib/scout/thesis-check";
 import type { Round } from "@/lib/scout/scoreboard";
@@ -52,6 +52,17 @@ describe("second opinion", () => {
     const p = buildOpinionPrompt({ id: 9, createdAt: "2026-12-07T15:00:00Z", direction: "long", primaryTicker: "ABC", status: "promoted", timeLimitDays: 30, prompt: "FACTS HERE", card: { title: "T", observation: "O", why_not_priced: "W", catalyst: { what: "C", date: "2026-12-20" }, invalidation: "I", confidence: 62, unknowns: [], must_go_right: ["one", "two"], evidence: [], tickers: [{ symbol: "ABC", company: "Abc Inc" }] } });
     expect(p.indexOf("THE CALL")).toBeLessThan(p.indexOf("FACTS HERE"));
     expect(p).toContain("must go right: one; two");
+  });
+});
+
+describe("second opinion as a gate", () => {
+  it("is a gate only with another company's AI, and says why a card was stopped", async () => {
+    const card = { id: 0, createdAt: "2026-12-07T15:00:00Z", direction: "short", primaryTicker: "GME", status: "promoted", timeLimitDays: 30, prompt: "", card: { title: "T", observation: "O", why_not_priced: "W", catalyst: { what: "C", date: "2026-12-08" }, invalidation: "I", confidence: 45, unknowns: [], evidence: [], tickers: [{ symbol: "GME" }] } };
+    const r = await opinionBeforeCard(card, { callModel: async () => { throw new Error("not called"); }, now: new Date(), env: {} as unknown as NodeJS.ProcessEnv }, "m", 10, 60_000);
+    expect(r).toEqual({ skipped: "" });
+    const g = { provider: { id: "gemini" as const, label: "Gemini" }, model: "gemini-3.6-pro", opinion: { verdict: "broken" as const, confidence: 30, strongest_objection: "The sales drop was already public.", objections: [], missing_check: "" } };
+    expect(brokenNote(g, false)).toBe("not promoted, fully because of Gemini: it called the card broken (gemini-3.6-pro); it passed every other check: The sales drop was already public.");
+    expect(brokenNote(g, true)).toMatch(/^not promoted, partly because of Gemini: .*other checks held it back too/);
   });
 });
 

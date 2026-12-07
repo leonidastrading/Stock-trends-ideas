@@ -204,7 +204,11 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   // Plain checks on these numbers, another AI's verdicts, the 90-day thesis checks and every idea turned away (7 Dec 2026).
   const { honestViews } = await import("@/lib/scout/honest-views");
   const trackById = new Map(tracks.map((t) => [t.cardId, t]));
-  const honest = honestViews(board, (id) => trackById.get(id), toEt(new Date()).date);
+  // An earnings bet: the company's next report after the card is its catalyst (the same test as the card page's).
+  const { earningsGap, earningsPlay, reportDatesFor } = await import("@/lib/scout/earnings-gap");
+  const reports = await reportDatesFor([...new Set(board.map((r) => r.symbol))]).catch(() => new Map());
+  const earningsBet = (id: number) => { const c = cardById.get(id); if (!c) return null; const g = earningsGap(reports.get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, null); return earningsPlay(c.card.catalyst, g.report); };
+  const honest = honestViews(board, (id) => trackById.get(id), toEt(new Date()).date, earningsBet);
   const { query: dbq } = await import("@/lib/db");
   const [opinions, checks, marks] = await Promise.all([
     dbq(`SELECT card_id, verdict, provider FROM second_opinions`).catch(() => []),
@@ -277,7 +281,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card" id="checks">
         <h2>Plain checks on these numbers</h2>
-        <p className="small secondary">The leaderboard&apos;s calls again, open ones at their latest close, against SPY. After an estimate of trading costs; without their five best calls (does the record rest on a few big winners?); longs and shorts apart; and by whether the market rose or fell over each call. Stocks rise most years, so a long starts ahead and a short starts behind. Display only: nothing here changes a score.</p>
+        <p className="small secondary">The leaderboard&apos;s calls again, open ones at their latest close, against SPY. After an estimate of trading costs; without their five best calls (does the record rest on a few big winners?); longs and shorts apart; and by whether the market rose or fell over each call; and earnings bets (the company&apos;s report is the card&apos;s catalyst) apart from the rest. Stocks rise most years, so a long starts ahead and a short starts behind. Display only: nothing here changes a score.</p>
         <div className="table-wrap"><table>
           <thead><tr><th>Calls</th><th className="num">Calls</th><th className="num">Share ahead of SPY</th><th className="num">Per call</th><th className="num">Middle call</th><th className="num">Closed (won)</th></tr></thead>
           <tbody>{honest.map((r) => <tr key={r.key}><td>{r.key}{r.note ? <div className="small muted">{r.note}</div> : null}</td><td className="num">{r.calls}</td><td className="num">{pc(r.aheadRate)}</td><td className={`num ${cls(r.avg)}`}>{pts(r.avg)}</td><td className={`num ${cls(r.median)}`}>{pts(r.median)}</td><td className="num">{r.closed} ({r.wins})</td></tr>)}</tbody>
@@ -287,7 +291,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card" id="second-opinion">
         <h2>Second opinion: did the calls another AI called broken do worse?</h2>
-        <p className="small secondary">Minutes after each card (from 7 Dec 2026), a different AI reads the facts the card&apos;s writer had and argues the call is wrong. Its verdict is stored beside the card and changes nothing. If &quot;broken&quot; calls do no worse than &quot;holds up&quot;, the second opinion adds nothing. {opinions.length} cards have one{opinions.length ? ` (${[...new Set(opinions.map((o) => String(o.provider)))].join(", ")})` : ""}.</p>
+        <p className="small secondary">Minutes after each card (from 7 Dec 2026), a different AI reads the facts the card&apos;s writer had and argues the call is wrong. Its verdict is stored beside the card. From the evening of 7 Dec, with a Gemini (or OpenAI) key set, a card it calls broken is still posted but not promoted, and its note says whether that was the full reason or only part of it. If &quot;broken&quot; calls do no worse than &quot;holds up&quot;, the second opinion adds nothing. {opinions.length} cards have one{opinions.length ? ` (${[...new Set(opinions.map((o) => String(o.provider)))].join(", ")})` : ""}.</p>
         <MarkedTable title="Second opinion" rows={byOpinion} />
       </section>
 

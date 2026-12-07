@@ -2,7 +2,8 @@
  * The Scoreboard's plain checks on its own numbers (Vadim, 7 Dec 2026, from the Berkshire letters). Display only:
  * nothing here changes a score. The same calls are shown after an estimate of what trading them would cost, without
  * their five best calls, split into longs and shorts, and split by whether the market rose or fell over each call
- * (stocks rise most years, so a long starts with a head start and a short starts behind).
+ * (stocks rise most years, so a long starts with a head start and a short starts behind), and earnings bets (the
+ * company's report is the card's catalyst) apart from the rest.
  */
 import { splitMarked, STAKE, type MarkedRow, type Round } from "./scoreboard";
 
@@ -26,7 +27,7 @@ export function costPct(r: Pick<Round, "direction" | "entryDate" | "exitDate">, 
 }
 
 /** Pure: the checks, each a row of the same shape as the Scoreboard's other tables (points on its stake, against SPY). */
-export function honestViews(rounds: Round[], costsOf: (cardId: number) => TradeCosts | undefined, today: string): Array<MarkedRow & { note: string }> {
+export function honestViews(rounds: Round[], costsOf: (cardId: number) => TradeCosts | undefined, today: string, earningsBet: (cardId: number) => boolean | null = () => null): Array<MarkedRow & { note: string }> {
   const scored = rounds.filter((r) => r.points !== null);
   const costed = scored.map((r) => ({ ...r, points: Math.round(r.points! - (costPct(r, costsOf(r.cardId), today) / 100) * STAKE) }));
   const best5 = new Set(scored.slice().sort((a, b) => b.points! - a.points!).slice(0, 5).map((r) => r.cardId));
@@ -38,6 +39,8 @@ export function honestViews(rounds: Round[], costsOf: (cardId: number) => TradeC
     ["Shorts", scored.filter((r) => r.direction === "short"), ""],
     ["The market rose over the call", scored.filter((r) => r.spyRet !== null && r.spyRet > 0), "SPY up from entry to exit (or the latest close)"],
     ["The market fell over the call", scored.filter((r) => r.spyRet !== null && r.spyRet <= 0), "SPY flat or down"],
+    ["Earnings bets", scored.filter((r) => earningsBet(r.cardId) === true), "the company's report is the card's catalyst"],
+    ["Not earnings bets", scored.filter((r) => earningsBet(r.cardId) === false), "a report on file, but not the catalyst"],
   ];
   return groups.flatMap(([key, rs, note]) => splitMarked(rs, () => key, [key]).map((row) => ({ ...row, note })));
 }

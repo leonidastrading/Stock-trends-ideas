@@ -3,7 +3,8 @@
  * dies"). Minutes after a card is written, a different AI reads the same facts the research step was shown and the
  * card it wrote, argues the call is wrong, and gives its own odds. It never changes a card, a track or a score: the
  * verdict is stored beside the card (table second_opinions, append-only) so the Scoreboard can show whether calls it
- * called broken did worse than calls it let stand.
+ * called broken did worse than calls it let stand. From the second freeze of 7 Dec 2026 it is also a gate: a card it
+ * calls "broken" is logged but not promoted (opinionBeforeCard, asked before the card is logged).
  *
  * The other AI is from another company when a key is set (OPENAI_API_KEY, else GEMINI_API_KEY, else XAI_API_KEY),
  * because a second Claude shares the first one's blind spots; with none set, Claude does it with this prompt.
@@ -79,7 +80,7 @@ export interface Provider { id: "openai" | "gemini" | "xai" | "claude"; label: s
 /** Which AI gives the second opinion: another company's when its key is set, else Claude. */
 export function opinionProvider(env: NodeJS.ProcessEnv): Provider {
   if (env.OPENAI_API_KEY?.trim()) return { id: "openai", label: "OpenAI", base: "https://api.openai.com/v1", keyVar: "OPENAI_API_KEY" };
-  if (env.GEMINI_API_KEY?.trim()) return { id: "gemini", label: "Google Gemini", base: "https://generativelanguage.googleapis.com/v1beta/openai", keyVar: "GEMINI_API_KEY" };
+  if (env.GEMINI_API_KEY?.trim()) return { id: "gemini", label: "Gemini", base: "https://generativelanguage.googleapis.com/v1beta/openai", keyVar: "GEMINI_API_KEY" };
   if (env.XAI_API_KEY?.trim()) return { id: "xai", label: "xAI Grok", base: "https://api.x.ai/v1", keyVar: "XAI_API_KEY" };
   return { id: "claude", label: "Claude" };
 }
@@ -152,7 +153,7 @@ const FACTS_MAX = 60_000;
 export function buildOpinionPrompt(c: OpinionCard): string {
   const k = c.card;
   const L = [
-    `THE CALL (card #${c.id}, written ${toEt(new Date(c.createdAt)).date} ${toEt(new Date(c.createdAt)).hhmm} ET): ${c.direction.toUpperCase()} ${c.primaryTicker}${k.tickers[0]?.company ? ` (${k.tickers[0].company})` : ""}, time limit ${c.timeLimitDays} days, the writer's confidence ${k.confidence}/100${c.status === "late" ? "; the code marked it late" : ""}.`,
+    `THE CALL (${c.id ? `card #${c.id}, ` : ""}written ${toEt(new Date(c.createdAt)).date} ${toEt(new Date(c.createdAt)).hhmm} ET): ${c.direction.toUpperCase()} ${c.primaryTicker}${k.tickers[0]?.company ? ` (${k.tickers[0].company})` : ""}, time limit ${c.timeLimitDays} days, the writer's confidence ${k.confidence}/100${c.status === "late" ? "; the code marked it late" : ""}.`,
     `Title: ${k.title}`,
     k.thesis ? `Thesis: ${k.thesis}` : "",
     `Observation: ${k.observation}`,
@@ -171,6 +172,73 @@ export function buildOpinionPrompt(c: OpinionCard): string {
 
 export interface OpinionDeps { callModel: CallModel; now: Date; env: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }
 
+export interface OpinionResult { opinion: Opinion; provider: Provider; model: string; user: string; replyText: string; costUsd: number | null }
+
+/** One second opinion: the call to the other AI, logged in the AI spend. Throws on a failed call or an unusable reply. */
+export async function getOpinion(c: OpinionCard, deps: OpinionDeps, model: string): Promise<OpinionResult> {
+  const store = await import("./store");
+  const today = toEt(deps.now).date;
+  const p = opinionProvider(deps.env);
+  const user = buildOpinionPrompt(c);
+  let reply: { text: string; model: string; usage: unknown; costUsd: number | null };
+  try {
+    if (p.id === "claude") {
+      const x = await deps.callModel({ model, effort: "medium", user, purpose: "second_opinion" });
+      reply = { text: x.text, model: x.modelServed, usage: x.usage, costUsd: x.costUsd };
+    } else reply = await chatJson(p, deps.env, user, deps.fetchImpl ?? fetch);
+  } catch (e) {
+    await store.logLlmCall({ etDate: today, model: chosen?.model ?? p.id, purpose: "second_opinion", usage: null, costUsd: null, ok: false }).catch(() => undefined);
+    throw e;
+  }
+  await store.logLlmCall({ etDate: today, model: reply.model, purpose: "second_opinion", usage: reply.usage, costUsd: reply.costUsd, ok: true });
+  return { opinion: parseOpinion(reply.text), provider: p, model: reply.model, user, replyText: reply.text, costUsd: reply.costUsd };
+}
+
+/** Store an opinion beside its card (once). */
+export async function saveOpinion(cardId: number, cardConfidence: number, r: OpinionResult): Promise<void> {
+  const o = r.opinion;
+  await q(`INSERT INTO second_opinions (card_id, provider, model, verdict, confidence, card_confidence, strongest_objection, objections, missing_check, input_text, reply_text, cost_usd)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (card_id) DO NOTHING`,
+  [cardId, r.provider.id, r.model, o.verdict, o.confidence, cardConfidence, o.strongest_objection, JSON.stringify(o.objections), o.missing_check, r.user, r.replyText, r.costUsd]);
+}
+
+/**
+ * Pure: the note on a card the second opinion called broken (it is posted, not promoted). "fully": it passed every
+ * other check, so the other AI is the whole reason; "partly": other checks held it back too.
+ */
+export const brokenNote = (r: Pick<OpinionResult, "provider" | "model" | "opinion">, alsoHeldBack: boolean) =>
+  (alsoHeldBack
+    ? `not promoted, partly because of ${r.provider.label}: it called the card broken (${r.model}), and other checks held it back too (see the other notes): ${r.opinion.strongest_objection}`
+    : `not promoted, fully because of ${r.provider.label}: it called the card broken (${r.model}); it passed every other check: ${r.opinion.strongest_objection}`).slice(0, 700);
+
+/**
+ * The second opinion as a gate (Vadim, 7 Dec 2026: "can make a card still just dont promote it if gemini rejects it"):
+ * asked before a card that would be tracked is logged; "broken" means the card is logged but not promoted. Only another
+ * company's AI is a gate: with no OpenAI, Gemini or xAI key, Claude's opinion is a record only. When it
+ * cannot be had in time, or today's budget for it is used, the card goes ahead as gated and says so; the background
+ * job then gives it its opinion as a record only.
+ */
+export async function opinionBeforeCard(c: OpinionCard, deps: OpinionDeps, model: string, dailyCapUsd: number, timeoutMs: number): Promise<{ result: OpinionResult } | { skipped: string }> {
+  // The gate is another company's AI ("if gemini rejects it"): with no key set, Claude's opinion comes later, as a record only.
+  if (opinionProvider(deps.env).id === "claude") return { skipped: "" };
+  if (timeoutMs < 15_000) return { skipped: "second opinion skipped: no time left in this run" };
+  const store = await import("./store");
+  const today = toEt(deps.now).date;
+  if ((await store.spendOnPurpose(today, "second_opinion")) >= Math.round(dailyCapUsd * SECOND_OPINION_SHARE * 100) / 100) return { skipped: "second opinion skipped: today's budget for it is used" };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => { timer = setTimeout(() => resolve("late"), timeoutMs); });
+  try {
+    const work = getOpinion(c, deps, model);
+    work.catch(() => undefined);
+    const r = await Promise.race([work, late]);
+    return r === "late" ? { skipped: `second opinion skipped: no answer within ${Math.round(timeoutMs / 1000)} seconds` } : { result: r };
+  } catch (e) {
+    return { skipped: `second opinion failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Give the cards written since SECOND_OPINION_SINCE that have none their second opinion, newest first. */
 export async function runSecondOpinions(deps: OpinionDeps, deadline = Date.now() + 240_000): Promise<string> {
   const store = await import("./store");
@@ -178,7 +246,6 @@ export async function runSecondOpinions(deps: OpinionDeps, deadline = Date.now()
   if (!settings.enabled) return "second opinions: the scout is switched off";
   const today = toEt(deps.now).date;
   const p = opinionProvider(deps.env);
-  const f = deps.fetchImpl ?? fetch;
   const due = await q(`SELECT c.id, c.created_at, c.direction, c.primary_ticker, c.status, c.time_limit_days, c.prompt, c.card FROM cards c
     WHERE c.created_at >= ($1::date + time '05:00') AND NOT EXISTS (SELECT 1 FROM second_opinions s WHERE s.card_id = c.id)
     ORDER BY c.id DESC LIMIT $2`, [SECOND_OPINION_SINCE, OPINIONS_PER_RUN * 2]);
@@ -190,22 +257,12 @@ export async function runSecondOpinions(deps: OpinionDeps, deadline = Date.now()
     if ((await store.spendOnPurpose(today, "second_opinion")) >= budget) return `second opinions (${p.label}): ${written} written; today's budget for them ($${budget.toFixed(2)}) is used, the rest wait`;
     if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `second opinions (${p.label}): ${written} written; the daily AI cap is reached, the rest wait`;
     const c: OpinionCard = { id: Number(r.id), createdAt: new Date(r.created_at).toISOString(), direction: r.direction, primaryTicker: r.primary_ticker, status: r.status, timeLimitDays: Number(r.time_limit_days), prompt: r.prompt, card: r.card };
-    const user = buildOpinionPrompt(c);
     try {
-      let reply: { text: string; model: string; usage: unknown; costUsd: number | null };
-      if (p.id === "claude") {
-        const x = await deps.callModel({ model: settings.model, effort: "medium", user, purpose: "second_opinion" });
-        reply = { text: x.text, model: x.modelServed, usage: x.usage, costUsd: x.costUsd };
-      } else reply = await chatJson(p, deps.env, user, f);
-      await store.logLlmCall({ etDate: today, model: reply.model, purpose: "second_opinion", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-      const o = parseOpinion(reply.text);
-      await q(`INSERT INTO second_opinions (card_id, provider, model, verdict, confidence, card_confidence, strongest_objection, objections, missing_check, input_text, reply_text, cost_usd)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (card_id) DO NOTHING`,
-      [c.id, p.id, reply.model, o.verdict, o.confidence, c.card.confidence, o.strongest_objection, JSON.stringify(o.objections), o.missing_check, user, reply.text, reply.costUsd]);
-      written++; cost += reply.costUsd ?? 0;
+      const got = await getOpinion(c, deps, settings.model);
+      await saveOpinion(c.id, c.card.confidence, got);
+      written++; cost += got.costUsd ?? 0;
     } catch (e) {
       failed++; lastError = e instanceof Error ? e.message.slice(0, 200) : String(e);
-      await store.logLlmCall({ etDate: today, model: chosen?.model ?? p.id, purpose: "second_opinion", usage: null, costUsd: null, ok: false }).catch(() => undefined);
     }
   }
   return `second opinions (${p.label}${chosen ? ` ${chosen.model}` : ""}): ${written} written${written ? ` (about $${cost.toFixed(2)})` : ""}${failed ? `, ${failed} failed (${lastError})` : ""}`;

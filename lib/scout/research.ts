@@ -331,6 +331,19 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
 
+  // The second opinion, before the card is logged: "broken" means posted but not promoted, and the card says whether
+  // the other AI was the full reason or only part of it (other checks held it back too).
+  let opinion: import("./second-opinion").OpinionResult | null = null;
+  {
+    const { opinionBeforeCard, brokenNote } = await import("./second-opinion");
+    const left = deps.finishBy ? deps.finishBy - Date.now() - 20_000 : Infinity;
+    const got = await opinionBeforeCard({ id: 0, createdAt: deps.now.toISOString(), direction: gated.card.direction, primaryTicker: gated.card.tickers[0].symbol, status: gated.status, timeLimitDays: gated.card.time_limit_days, prompt, card: gated.card }, deps, settings.model, settings.dailyCapUsd, Math.min(120_000, left));
+    if ("result" in got) {
+      opinion = got.result;
+      if (got.result.opinion.verdict === "broken") gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, brokenNote(got.result, gated.status === "not_promoted")] };
+    } else if (got.skipped) gated = { ...gated, notes: [...gated.notes, got.skipped] };
+  }
+
   // Log the card before anything else happens.
   const cDate = catalystDate(gated.card);
   const stored = await store.insertCard({
@@ -338,6 +351,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     status: gated.status, gateNotes: gated.notes, catalystDate: cDate, rankScore: rankScore(gated.card),
   });
   const candidate = await store.addCandidate({ ...base, outcome: "card", reason: gated.status, cardId: stored.id });
+  if (opinion) await import("./second-opinion").then(({ saveOpinion }) => saveOpinion(stored.id, gated.card.confidence, opinion!)).catch((err) => console.error(`second opinion not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
   // The exact file the idea came from, written once with the card, so results can be scored by source file and bot.
   {
     const p = input.provenance;
