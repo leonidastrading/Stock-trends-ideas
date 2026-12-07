@@ -30,8 +30,11 @@ export function marketDayText(now: Date, sessions: Session[]): string {
     : today && et.minutes < mins(today.open) ? `not open yet today (opens ${clock(today.open)} ET)`
     : today ? "closed for the day (after hours)"
     : et.weekday === 0 || et.weekday === 6 ? "closed (weekend)" : "closed (market holiday)";
+  // The weekday of each date ahead, so a date in the card is never given the wrong day ("Thursday's report" for Tue Dec 8).
+  const ahead = Array.from({ length: 14 }, (_, i) => addDays(et.date, i + 1)).map((d) => `${name(d).replace(/^(\w{3})\w*, /, "$1 ")}${sessions.some((s) => s.date === d) || d > (sessions.at(-1)?.date ?? "") ? "" : " (no session)"}`);
   return [
     `MARKET DAY: ${name(et.date)}, ${et.date.slice(0, 4)}, ${clock(et.hhmm)} ET. The US stock market is ${state}.`,
+    `Days ahead: ${ahead.join(", ")}.`,
     open ? "" : `Last session: ${prev ? `${name(prev.date)} (the latest close and daily move are from that day)` : "unknown"}. Next session: ${next ? `${name(next.date)}, opens ${clock(next.open)} ET` : "unknown"}.`,
     open ? "" : "News published since the last close has not traded yet: a stock that has not moved on it has had no session to move in. Judge whether the market has priced the news from what traded after it came out, not from the calendar date.",
   ].filter(Boolean).join("\n");

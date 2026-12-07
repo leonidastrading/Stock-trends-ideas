@@ -12,11 +12,13 @@ describe("market day", () => {
     expect(t).toContain("Last session: Friday, Dec 4");
     expect(t).toContain("Next session: Monday, Dec 7, opens 9:30 AM ET");
     expect(t).toMatch(/has had no session to move in/);
+    // Every date ahead with its weekday (card #811 called Tue Dec 8 "Thursday").
+    expect(t).toContain("Days ahead: Mon Dec 7, Tue Dec 8, Wed Dec 9, Thu Dec 10");
   });
 
   it("during the session: open, with no last or next session lines", () => {
     const t = marketDayText(new Date("2026-12-07T15:00:00Z"), week);
-    expect(t).toBe("MARKET DAY: Monday, Dec 7, 2026, 10:00 AM ET. The US stock market is open now (regular session until 4:00 PM ET).");
+    expect(t).toMatch(/^MARKET DAY: Monday, Dec 7, 2026, 10:00 AM ET\. The US stock market is open now \(regular session until 4:00 PM ET\)\.\nDays ahead: [^\n]+$/);
   });
 
   it("before the open and after the close of a trading day", () => {

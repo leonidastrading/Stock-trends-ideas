@@ -56,6 +56,8 @@ const AMBIGUOUS = new Set(["AI", "IT", "ET", "AM", "PM", "US", "OR", "ON", "ARE"
 
 const TOKEN =/(\*\*[^*]+?\*\*)|(`[^`]+`)|(\bcards? #\d+(?:\s*(?:,|and|\/)\s*#\d+)*)|(#\d{1,5}\b)|(\$?\b[A-Z]{1,5}(?:\.[A-Z])?\b)/g;
 
+const INDEX_FUNDS = new Set(["SPY", "QQQ", "DIA", "IWM", "VOO", "VTI", "IVV"]);
+
 /** Inline pieces: bold, code, card links and coloured tickers. */
 interface Ctx { cards?: ReadonlyMap<string, number>; shown: Set<string> }
 
@@ -76,7 +78,8 @@ export function inline(text: string, tickers: ReadonlySet<string>, ctx: Ctx = { 
       const known = tickers.has(sym) && sym.length > 1 && !AMBIGUOUS.has(sym);
       if (m[5].startsWith("$") || known) {
         out.push(<a key={k} className="ticker accent" href={chartUrl(sym)} target="_blank" rel="noreferrer">{m[5]}</a>);
-        const card = ctx.cards?.get(sym);
+        // Index funds get no card link: "beat SPY" is the benchmark, not a call on it.
+        const card = INDEX_FUNDS.has(sym) ? undefined : ctx.cards?.get(sym);
         if (card && !ctx.shown.has(sym)) {
           ctx.shown.add(sym);
           out.push(<a key={`${k}-card`} className="card-chip" href={`/cards/${card}`} title={`The scout's latest card on ${sym}`}>card #{card}</a>);

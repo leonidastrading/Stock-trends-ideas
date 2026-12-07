@@ -43,7 +43,9 @@ export default function CardAsk({ cardId, symbol, tickers, subject, context, nou
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [answer, setAnswer] = useState<{ q: string; text: string } | null>(null);
-  const { known, cards } = useTickers(answer ? [answer.text] : [], [symbol, ...tickers].filter(Boolean));
+  const found = useTickers(answer ? [answer.text] : [], [symbol, ...tickers].filter(Boolean));
+  // No link from a ticker to the very card being asked about ("long GME card #811" on card #811).
+  const known = found.known, cards = cardId ? new Map([...found.cards].filter(([, id]) => Number(id) !== cardId)) : found.cards;
   const askKey = cardId ? `card:${cardId}` : `${noun}:${subject ?? symbol}`;
 
   // After a reload: show the last answer here, or pick up a question still being answered.
