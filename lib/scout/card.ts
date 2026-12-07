@@ -68,6 +68,8 @@ export const cardSchema = z.object({
   expression: z.string().max(600).optional(),
   size_basis: sizeBasisSchema.optional(),
   unknowns: z.array(z.string()),
+  /** Each separate thing that has to happen for the call to pay (from 7 Dec 2026; absent on older cards). */
+  must_go_right: z.array(z.string()).optional(),
 });
 export type Card = z.infer<typeof cardSchema>;
 export type Evidence = z.infer<typeof evidenceSchema>;
@@ -82,7 +84,7 @@ export type CardTicker = z.infer<typeof tickerSchema>;
 export const CARD_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "thesis", "kind", "origin", "observation", "evidence", "tickers", "why_not_priced", "lateness", "catalyst", "direction", "invalidation", "time_limit_days", "scores", "confidence", "expression", "size_basis", "unknowns"],
+  required: ["title", "thesis", "kind", "origin", "observation", "evidence", "tickers", "why_not_priced", "lateness", "catalyst", "direction", "invalidation", "time_limit_days", "scores", "confidence", "expression", "size_basis", "unknowns", "must_go_right"],
   properties: {
     title: { type: "string", description: "12 words or fewer, in plain English a non-expert gets at a glance: what happened and what it means for which company (e.g. 'FBI warns of a new AI hacking tool; could lift demand for CrowdStrike'). No trader jargon (read-through, print, beat-and-raise, TAM) and no unexplained acronyms or code names" },
     thesis: { type: "string", description: "The thesis as ONE plain-English sentence of 35 words or fewer that a non-expert understands at a glance: start with the one word Long or Short and the ticker (one side only: never 'Long nothing; Short X'), then what happened, why the stock should keep moving, and by when (e.g. 'Long PANW: the 26% drop already prices in the fears, so a clean earnings report around Nov 19 should spark a rebound against the market within 30 days'; 'Short PLXS: the stock fell 10% after a senior executive left without explanation, and falls on unexplained departures tend to continue for weeks, so it should lag the market over the next 28 days'). Say the cause in everyday words rather than naming a mechanism ('news drift', 'unwind', 'read-through', 'premium leaking out'). Only the card's own facts; acronyms spelled out." },
@@ -135,6 +137,7 @@ export const CARD_JSON_SCHEMA = {
       },
     },
     unknowns: { type: "array", items: { type: "string" } },
+    must_go_right: { type: "array", description: "Each separate thing that has to happen for the call to pay, one short line each, fewest honest list", items: { type: "string" } },
   },
 } as const;
 

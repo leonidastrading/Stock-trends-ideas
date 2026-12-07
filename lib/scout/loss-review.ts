@@ -38,7 +38,7 @@ export async function reviewSpend(etDate: string): Promise<number> {
 }
 export const LOSS_REVIEWS_PER_RUN = 6;
 /** Raise when the instructions or inputs change: a card may then be reviewed again, beside its earlier review. */
-export const LOSS_REVIEW_VERSION = 1;
+export const LOSS_REVIEW_VERSION = 2;
 
 export const CAUSES = {
   earnings_not_planned: "An earnings report the card did not plan for",
@@ -46,6 +46,9 @@ export const CAUSES = {
   thesis_broken_by_news: "New information after the card broke the thesis",
   market_or_sector: "The market or the sector moved against it",
   entered_late: "Entered late: the move had already happened",
+  paid_too_much: "Priced for it already: the good news was in the price",
+  bad_source: "The idea's source was wrong (a rumor, a misreading or a false report)",
+  management_or_accounting: "Management or the accounting could not be trusted",
   crowded_unwind: "A crowded trade unwound",
   unrelated_shock: "A company event unrelated to the thesis",
   no_clear_reason: "No clear reason found",
@@ -63,6 +66,9 @@ Reply with:
   thesis_broken_by_news (new information after the card broke the thesis),
   market_or_sector (the stock fell or rose with the market or its sector; the card's own story played little part),
   entered_late (the move the card expected had already happened before the entry),
+  paid_too_much (the story may have been right, but the price already assumed it: a rich valuation or an expected result, so good news did not lift it),
+  bad_source (the claim the card rested on came from its source and was a rumor, a misreading or false),
+  management_or_accounting (management could not be trusted: promotion, share issuance, adjusted numbers, guidance walked back, an accounting problem),
   crowded_unwind (a crowded position or squeeze unwound),
   unrelated_shock (a company event that has nothing to do with the thesis: an offering, a lawsuit, an executive leaving),
   no_clear_reason.

@@ -201,6 +201,24 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const recent = rounds.filter((r) => r.closed && r.points !== null).sort((a, b) => (b.exitDate ?? "").localeCompare(a.exitDate ?? "")).slice(0, 40);
   const inPlay = rounds.filter((r) => !r.closed && r.points !== null).sort((a, b) => b.points! - a.points!);
   const rules = await ruleRows(cards, termByCard).catch(() => null);
+  // Plain checks on these numbers, another AI's verdicts, the 90-day thesis checks and every idea turned away (7 Dec 2026).
+  const { honestViews } = await import("@/lib/scout/honest-views");
+  const trackById = new Map(tracks.map((t) => [t.cardId, t]));
+  const honest = honestViews(board, (id) => trackById.get(id), toEt(new Date()).date);
+  const { query: dbq } = await import("@/lib/db");
+  const [opinions, checks, marks] = await Promise.all([
+    dbq(`SELECT card_id, verdict, provider FROM second_opinions`).catch(() => []),
+    dbq(`SELECT card_id, verdict FROM thesis_checks`).catch(() => []),
+    dbq(`SELECT kind, side_known, ex10, ex30, ex60, ex90 FROM idea_marks WHERE kind <> 'none'`).catch(() => []),
+  ]);
+  const opinionOf = new Map(opinions.map((o) => [Number(o.card_id), String(o.verdict)]));
+  const OPINION_KEYS = ["Holds up", "Weak", "Broken"] as const;
+  const byOpinion = splitMarked(rounds, (r) => { const v = opinionOf.get(r.cardId); return v === "holds" ? "Holds up" : v === "weak" ? "Weak" : v === "broken" ? "Broken" : null; }, OPINION_KEYS);
+  const checkOf = new Map(checks.map((o) => [Number(o.card_id), String(o.verdict)]));
+  const CHECK_KEYS = ["Thesis right", "Partly right", "Thesis wrong", "Unclear"] as const;
+  const byCheck = splitMarked(rounds, (r) => { const v = checkOf.get(r.cardId); return v === "right" ? "Thesis right" : v === "partly" ? "Partly right" : v === "wrong" ? "Thesis wrong" : v === "unclear" ? "Unclear" : null; }, CHECK_KEYS);
+  const { markGroups, MARK_DAYS } = await import("@/lib/scout/idea-marks");
+  const markRows = markGroups(marks.map((m) => ({ kind: m.kind, sideKnown: !!m.side_known, ex: { 10: m.ex10 === null ? null : Number(m.ex10), 30: m.ex30 === null ? null : Number(m.ex30), 60: m.ex60 === null ? null : Number(m.ex60), 90: m.ex90 === null ? null : Number(m.ex90) } })));
 
   return (
     <>
@@ -255,6 +273,38 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
           <tbody>{verdicts.map((v) => <tr key={v.verdict}><td>{v.verdict}</td><td className="num">{v.n}</td><td className="num">{v.n ? `${v.wins} of ${v.n}` : "—"}</td><td className="num">{pc(v.hitRate)}</td><td className={`num ${cls(v.median)}`}>{pts(v.median)}</td></tr>)}</tbody>
         </table></div>
         <p className="small muted">&quot;Cannot tell&quot; is a mixed result or a check made too early. &quot;No check yet&quot; means no post-catalyst read was made (a card with no dated catalyst closes at its time limit only).</p>
+      </section>
+
+      <section className="card" id="checks">
+        <h2>Plain checks on these numbers</h2>
+        <p className="small secondary">The leaderboard&apos;s calls again, open ones at their latest close, against SPY. After an estimate of trading costs; without their five best calls (does the record rest on a few big winners?); longs and shorts apart; and by whether the market rose or fell over each call. Stocks rise most years, so a long starts ahead and a short starts behind. Display only: nothing here changes a score.</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Calls</th><th className="num">Calls</th><th className="num">Share ahead of SPY</th><th className="num">Per call</th><th className="num">Middle call</th><th className="num">Closed (won)</th></tr></thead>
+          <tbody>{honest.map((r) => <tr key={r.key}><td>{r.key}{r.note ? <div className="small muted">{r.note}</div> : null}</td><td className="num">{r.calls}</td><td className="num">{pc(r.aheadRate)}</td><td className={`num ${cls(r.avg)}`}>{pts(r.avg)}</td><td className={`num ${cls(r.median)}`}>{pts(r.median)}</td><td className="num">{r.closed} ({r.wins})</td></tr>)}</tbody>
+        </table></div>
+        <p className="small muted">Costs: the bid-ask spread recorded at a live entry (else 0.10%), plus 0.10% for commissions and slippage; shorts also pay to borrow (0.5% a year when easy to borrow, 10% when hard, 3% when not read). An estimate, not a fill.</p>
+      </section>
+
+      <section className="card" id="second-opinion">
+        <h2>Second opinion: did the calls another AI called broken do worse?</h2>
+        <p className="small secondary">Minutes after each card (from 7 Dec 2026), a different AI reads the facts the card&apos;s writer had and argues the call is wrong. Its verdict is stored beside the card and changes nothing. If &quot;broken&quot; calls do no worse than &quot;holds up&quot;, the second opinion adds nothing. {opinions.length} cards have one{opinions.length ? ` (${[...new Set(opinions.map((o) => String(o.provider)))].join(", ")})` : ""}.</p>
+        <MarkedTable title="Second opinion" rows={byOpinion} />
+      </section>
+
+      <section className="card" id="did-it-happen">
+        <h2>90 days on: did the facts happen, whatever the price did?</h2>
+        <p className="small secondary">Ninety days after each call&apos;s entry, the scout reads the news since and judges whether the thesis came true (the catalyst, the invalidation), without being shown the price. A right thesis that lost money was the market; a wrong one that made money was luck. {checks.length ? `${checks.length} calls checked.` : "The first checks are due 90 days after the first entries (mid-February 2027)."}</p>
+        <MarkedTable title="The facts" rows={byCheck} />
+      </section>
+
+      <section className="card" id="turned-away">
+        <h2>Every idea, carded or turned away</h2>
+        <p className="small secondary">Every research request with a ticker, from the start: the ones that got a card at their card&apos;s entry, the ones turned away at the open after they were turned away. Return against SPY at the close 10, 30, 60 and 90 days on (average, and the share ahead of SPY). If turned-away ideas do as well as carded ones, the turning away costs nothing; if better, it is throwing winners out. An idea turned away with no side known is measured as a long. Never scored.</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Ideas</th><th className="num">Ideas</th>{MARK_DAYS.map((d) => <th key={d} className="num">{d} days</th>)}</tr></thead>
+          <tbody>{markRows.map((g) => <tr key={g.kind}><td>{g.label}{g.sideUnknown ? <div className="small muted">{g.sideUnknown} with no side known (measured as longs)</div> : null}</td><td className="num">{g.ideas}</td>{MARK_DAYS.map((d) => { const a = g.at[d]; return <td key={d} className={`num ${cls(a.avg)}`}>{a.n ? <>{a.avg! > 0 ? "+" : ""}{a.avg!.toFixed(1)}%<div className="small muted">{pc(a.ahead)} ahead · {a.n}</div></> : "—"}</td>; })}</tr>)}
+          {markRows.length === 0 && <tr><td colSpan={6} className="muted small">Measured hourly; the first readings come after the first run.</td></tr>}</tbody>
+        </table></div>
       </section>
 
       {studyLines.length > 0 && (

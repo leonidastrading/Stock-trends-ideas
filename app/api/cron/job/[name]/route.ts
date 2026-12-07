@@ -54,6 +54,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "dotsdesk": result = await import("@/lib/scout/dots").then(({ runDotsDesk }) => runDotsDesk(deps)); break;
       case "lossreview": result = await Promise.all([import("@/lib/scout/loss-review"), import("@/lib/scout/llm")]).then(([{ runLossReviews }, { callResearchModel }]) => runLossReviews({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now, env: deps.env })); break;
       case "lessons": result = await Promise.all([import("@/lib/scout/lessons"), import("@/lib/scout/llm")]).then(([{ runLessons }, { callResearchModel }]) => runLessons({ callModel: callResearchModel, now: deps.now })); break;
+      case "secondopinion": result = await Promise.all([import("@/lib/scout/second-opinion"), import("@/lib/scout/llm")]).then(([{ runSecondOpinions }, { callResearchModel }]) => runSecondOpinions({ callModel: callResearchModel, now: deps.now, env: deps.env })); break;
+      case "thesischeck": result = await Promise.all([import("@/lib/scout/thesis-check"), import("@/lib/scout/llm")]).then(([{ runThesisChecks }, { callResearchModel }]) => runThesisChecks({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now, env: deps.env })); break;
+      case "ideamarks": result = await import("@/lib/scout/idea-marks").then(({ runIdeaMarks }) => runIdeaMarks(deps.now, Date.now() + 240_000)); break;
       case "recordchecks": result = await import("@/lib/scout/record-checks").then(({ runRecordChecks }) => runRecordChecks(deps.data ?? null)); break;
       case "studyodds": result = await import("@/lib/scout/signal-studies").then(({ runOptionOdds }) => runOptionOdds(deps.now)); break;
       case "studypm": result = await import("@/lib/scout/signal-studies").then(({ runPmOdds }) => runPmOdds(deps.now)); break;

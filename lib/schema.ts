@@ -1407,6 +1407,32 @@ CREATE TABLE IF NOT EXISTS scout_lessons (
 );
 CREATE OR REPLACE TRIGGER scout_lessons_ro BEFORE UPDATE OR DELETE ON scout_lessons FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
+-- Second opinions (lib/scout/second-opinion.ts): another AI argues each new card is wrong and gives its own odds,
+-- from the facts the card's writer was shown. Never changes a card. Append-only.
+CREATE TABLE IF NOT EXISTS second_opinions (
+  card_id bigint PRIMARY KEY REFERENCES cards(id), at timestamptz NOT NULL DEFAULT now(), provider text NOT NULL, model text,
+  verdict text NOT NULL, confidence double precision, card_confidence double precision, strongest_objection text, objections jsonb, missing_check text,
+  input_text text, reply_text text, cost_usd double precision
+);
+CREATE OR REPLACE TRIGGER second_opinions_ro BEFORE UPDATE OR DELETE ON second_opinions FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- Thesis checks (lib/scout/thesis-check.ts): 90 days after a call's entry, did its facts happen (not its price). Append-only.
+CREATE TABLE IF NOT EXISTS thesis_checks (
+  card_id bigint PRIMARY KEY REFERENCES cards(id), at timestamptz NOT NULL DEFAULT now(), entry_date date,
+  catalyst_happened text, invalidation_met text, verdict text NOT NULL, paragraph text, evidence jsonb, input_text text, model text, cost_usd double precision
+);
+CREATE OR REPLACE TRIGGER thesis_checks_ro BEFORE UPDATE OR DELETE ON thesis_checks FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- Every idea, carded or turned away (lib/scout/idea-marks.ts): its entry, set once (the card's entry, or the open after
+-- it was turned away), and its return against SPY 10/30/60/90 days on (derived, refreshed hourly). Never scored.
+CREATE TABLE IF NOT EXISTS idea_marks (
+  candidate_id bigint PRIMARY KEY, card_id bigint, created_at timestamptz NOT NULL, symbol text, direction text, side_known boolean,
+  kind text NOT NULL, entry_date date, entry_price double precision, through_date date,
+  ex10 double precision, ex30 double precision, ex60 double precision, ex90 double precision, max_gain_pct double precision, max_loss_pct double precision,
+  note text, updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idea_marks_kind ON idea_marks (kind);
+
 CREATE TABLE IF NOT EXISTS study_bluesky (
   day date NOT NULL, term text NOT NULL, kind text, symbol text, read_at timestamptz NOT NULL DEFAULT now(), posts int, capped boolean, PRIMARY KEY (day, term)
 );

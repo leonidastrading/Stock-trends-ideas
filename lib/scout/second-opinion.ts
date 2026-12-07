@@ -1,0 +1,212 @@
+/**
+ * The second opinion (Vadim, 7 Dec 2026, from the Berkshire letters: "hire a second adviser paid only if the deal
+ * dies"). Minutes after a card is written, a different AI reads the same facts the research step was shown and the
+ * card it wrote, argues the call is wrong, and gives its own odds. It never changes a card, a track or a score: the
+ * verdict is stored beside the card (table second_opinions, append-only) so the Scoreboard can show whether calls it
+ * called broken did worse than calls it let stand.
+ *
+ * The other AI is from another company when a key is set (OPENAI_API_KEY, else GEMINI_API_KEY, else XAI_API_KEY),
+ * because a second Claude shares the first one's blind spots; with none set, Claude does it with this prompt.
+ * SECOND_OPINION_MODEL picks the model; without it the provider's model list is read and its strongest model chosen.
+ */
+import { z } from "zod";
+import { query as q } from "../db";
+import { toEt } from "../time";
+import type { CallModel } from "./llm";
+
+/** Cards written from this ET date get a second opinion. */
+export const SECOND_OPINION_SINCE = "2026-12-07";
+/** The share of the day's AI cap (Settings) the second opinions may use. */
+export const SECOND_OPINION_SHARE = 0.15;
+export const OPINIONS_PER_RUN = 10;
+
+export const SECOND_OPINION_PROMPT = `You are the second opinion on a stock call that another AI wrote. Your job is to find what is wrong with it, the way an adviser paid only if the deal dies would. You are given the call and every fact its writer was shown when it wrote it, nothing later.
+
+Check, and name what fails:
+- Is the evidence real and dated, or does the case rest on a rumor (unnamed sources, a social post, another bot or channel repeating it)?
+- Is it already in the price: has the stock moved, is the news widely reported, does the valuation already assume the good outcome?
+- How many separate things must go right for it to pay, and how likely is each? The odds multiply.
+- Is any claimed edge (a moat, dominance, pricing power) backed by a number?
+- Does it rest on adjusted figures, a company that keeps issuing shares, or management's own forecast?
+- Is the direction right for a stock that drifts up most years? A short needs a dated reason.
+- Could it be right and still lose: an earnings date, the market or the sector?
+Use only what you are given and general knowledge of how companies and markets work. Do not invent facts.
+
+Reply with:
+- verdict: "holds" (no serious flaw found), "weak" (it could work but a real flaw lowers the odds), or "broken" (a flaw that should have stopped the call: wrong facts, already priced, a rumor taken as fact, the wrong stock).
+- confidence: your own probability, 0 to 100, that the call's first ticker in its stated direction beats SPY from its entry to its time limit. 50 is a coin flip. Be calibrated.
+- strongest_objection: the single best reason it will not work, in one or two plain sentences.
+- objections: up to five other problems, one short line each (an empty list when there are none).
+- missing_check: the one fact that would settle it, which the writer did not check, in one sentence.
+This is a record, not advice. Do not suggest a trade.`;
+
+export const SECOND_OPINION_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["verdict", "confidence", "strongest_objection", "objections", "missing_check"],
+  properties: {
+    verdict: { type: "string", enum: ["holds", "weak", "broken"] },
+    confidence: { type: "number", description: "0-100" },
+    strongest_objection: { type: "string" },
+    objections: { type: "array", items: { type: "string" } },
+    missing_check: { type: "string" },
+  },
+} as const;
+
+const opinionSchema = z.object({
+  verdict: z.enum(["holds", "weak", "broken"]),
+  confidence: z.number().min(0).max(100),
+  strongest_objection: z.string().min(1).max(1200),
+  objections: z.array(z.string()).max(12),
+  missing_check: z.string().max(800),
+});
+export type Opinion = z.infer<typeof opinionSchema>;
+
+export const VERDICT_LABEL: Record<Opinion["verdict"], string> = { holds: "holds up", weak: "weak", broken: "broken" };
+
+/** Parse the reply (a JSON object, possibly wrapped in a code fence). */
+export function parseOpinion(text: string): Opinion {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  let raw: unknown;
+  try { raw = JSON.parse(t); } catch { throw new Error("second opinion reply is not valid JSON"); }
+  const r = opinionSchema.safeParse(raw);
+  if (!r.success) throw new Error(`second opinion failed validation: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  return { ...r.data, objections: r.data.objections.slice(0, 5), confidence: Math.round(r.data.confidence) };
+}
+
+export interface Provider { id: "openai" | "gemini" | "xai" | "claude"; label: string; base?: string; keyVar?: string }
+
+/** Which AI gives the second opinion: another company's when its key is set, else Claude. */
+export function opinionProvider(env: NodeJS.ProcessEnv): Provider {
+  if (env.OPENAI_API_KEY?.trim()) return { id: "openai", label: "OpenAI", base: "https://api.openai.com/v1", keyVar: "OPENAI_API_KEY" };
+  if (env.GEMINI_API_KEY?.trim()) return { id: "gemini", label: "Google Gemini", base: "https://generativelanguage.googleapis.com/v1beta/openai", keyVar: "GEMINI_API_KEY" };
+  if (env.XAI_API_KEY?.trim()) return { id: "xai", label: "xAI Grok", base: "https://api.x.ai/v1", keyVar: "XAI_API_KEY" };
+  return { id: "claude", label: "Claude" };
+}
+
+const version = (id: string) => Number(id.match(/(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+
+/** Pure: the strongest general model in a provider's model list (no mini, audio, image or preview models). */
+export function pickModel(provider: Provider["id"], ids: string[]): string | null {
+  const names = ids.map((i) => i.replace(/^models\//, ""));
+  const rules: Record<string, { keep: RegExp; drop: RegExp; boost: RegExp; cut: RegExp }> = {
+    openai: { keep: /^gpt-\d/, drop: /mini|nano|audio|realtime|image|tts|transcribe|search|instruct|chat|codex|oss|preview|embedding/i, boost: /pro|sol|astra/i, cut: /luna|terra/i },
+    gemini: { keep: /^gemini-\d/, drop: /lite|image|tts|embedding|live|audio|exp|preview|nano|robotics|computer|native/i, boost: /pro/i, cut: /flash/i },
+    xai: { keep: /^grok-\d/, drop: /image|vision|mini|imagine|code/i, boost: /heavy|reasoning/i, cut: /fast|non-reasoning/i },
+  };
+  const r = rules[provider];
+  if (!r) return null;
+  const rank = (n: string) => version(n) * 100 + (r.boost.test(n) ? 5 : 0) - (r.cut.test(n) ? 3 : 0) - (/\d{4}-?\d{2}-?\d{2}|-\d{3,4}$/.test(n) ? 1 : 0);
+  const ok = names.filter((n) => r.keep.test(n) && !r.drop.test(n)).sort((a, b) => rank(b) - rank(a) || a.localeCompare(b));
+  return ok[0] ?? null;
+}
+
+/** Rough list prices for the estimate in the AI spend log, $ per million tokens. */
+const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 2, output: 12 }, xai: { input: 3, output: 15 } };
+
+let chosen: { provider: string; model: string } | null = null;
+
+async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fresh = false): Promise<string> {
+  const set = env.SECOND_OPINION_MODEL?.trim();
+  if (set) return set;
+  if (!fresh && chosen?.provider === p.id) return chosen.model;
+  const res = await f(`${p.base}/models`, { headers: { authorization: `Bearer ${env[p.keyVar!]!.trim()}` } });
+  if (!res.ok) throw new Error(`${p.label} model list: HTTP ${res.status}`);
+  const body = (await res.json()) as { data?: Array<{ id: string }> };
+  const m = pickModel(p.id, (body.data ?? []).map((d) => d.id));
+  if (!m) throw new Error(`${p.label}: no suitable model in its list (set SECOND_OPINION_MODEL)`);
+  chosen = { provider: p.id, model: m };
+  return m;
+}
+
+/** One call to an OpenAI-style chat endpoint (OpenAI, Gemini's and xAI's compatible ones), JSON reply. */
+async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: typeof fetch): Promise<{ text: string; model: string; usage: { input_tokens: number; output_tokens: number }; costUsd: number | null }> {
+  const send = async (model: string) => f(`${p.base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env[p.keyVar!]!.trim()}` },
+    body: JSON.stringify({ model, messages: [{ role: "system", content: SECOND_OPINION_PROMPT }, { role: "user", content: user }], response_format: { type: "json_schema", json_schema: { name: "second_opinion", strict: true, schema: SECOND_OPINION_SCHEMA } } }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  let model = await modelFor(p, env, f);
+  let res = await send(model);
+  // The chosen model was retired: read the list again once.
+  if (res.status === 404 && !env.SECOND_OPINION_MODEL?.trim()) { model = await modelFor(p, env, f, true); res = await send(model); }
+  if (!res.ok) throw new Error(`${p.label} ${model}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  const body = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string | null; refusal?: string | null } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  const msg = body.choices?.[0]?.message;
+  if (!msg?.content) throw new Error(`${p.label} ${model}: empty reply${msg?.refusal ? ` (refused: ${msg.refusal.slice(0, 120)})` : ""}`);
+  const usage = { input_tokens: body.usage?.prompt_tokens ?? 0, output_tokens: body.usage?.completion_tokens ?? 0 };
+  const pr = PRICE[p.id];
+  return { text: msg.content, model: body.model ?? model, usage, costUsd: pr ? Math.round(((usage.input_tokens * pr.input + usage.output_tokens * pr.output) / 1e6) * 1e4) / 1e4 : null };
+}
+
+export interface OpinionCard {
+  id: number; createdAt: string; direction: string; primaryTicker: string; status: string; timeLimitDays: number; prompt: string | null;
+  card: { title: string; thesis?: string; observation: string; why_not_priced: string; catalyst: { what: string; date: string }; invalidation: string; confidence: number; unknowns: string[]; must_go_right?: string[]; evidence: Array<{ source: string; metric: string; value: string; as_of: string }>; tickers: Array<{ symbol: string; company?: string }> };
+}
+
+/** The most of the research prompt passed on (characters); the facts come first in it, the rest is background. */
+const FACTS_MAX = 60_000;
+
+/** Pure: what the second opinion is shown: the call, then the facts its writer had. */
+export function buildOpinionPrompt(c: OpinionCard): string {
+  const k = c.card;
+  const L = [
+    `THE CALL (card #${c.id}, written ${toEt(new Date(c.createdAt)).date} ${toEt(new Date(c.createdAt)).hhmm} ET): ${c.direction.toUpperCase()} ${c.primaryTicker}${k.tickers[0]?.company ? ` (${k.tickers[0].company})` : ""}, time limit ${c.timeLimitDays} days, the writer's confidence ${k.confidence}/100${c.status === "late" ? "; the code marked it late" : ""}.`,
+    `Title: ${k.title}`,
+    k.thesis ? `Thesis: ${k.thesis}` : "",
+    `Observation: ${k.observation}`,
+    `Why the writer says the market is missing it: ${k.why_not_priced}`,
+    `Catalyst: ${k.catalyst.what} (${k.catalyst.date})`,
+    `Invalidation: ${k.invalidation}`,
+    k.must_go_right?.length ? `What the writer says must go right: ${k.must_go_right.join("; ")}` : "",
+    k.unknowns.length ? `Unknowns the writer listed: ${k.unknowns.join("; ")}` : "",
+    `Evidence the writer cited: ${k.evidence.map((e) => `[${e.source}] ${e.metric} = ${e.value} (${e.as_of})`).join("; ") || "none"}`,
+    "",
+    "WHAT THE WRITER WAS SHOWN (every fact available when the call was written):",
+    (c.prompt ?? "(not recorded)").slice(0, FACTS_MAX),
+  ];
+  return L.filter((s) => s !== "").join("\n");
+}
+
+export interface OpinionDeps { callModel: CallModel; now: Date; env: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }
+
+/** Give the cards written since SECOND_OPINION_SINCE that have none their second opinion, newest first. */
+export async function runSecondOpinions(deps: OpinionDeps, deadline = Date.now() + 240_000): Promise<string> {
+  const store = await import("./store");
+  const settings = await store.loadSettings();
+  if (!settings.enabled) return "second opinions: the scout is switched off";
+  const today = toEt(deps.now).date;
+  const p = opinionProvider(deps.env);
+  const f = deps.fetchImpl ?? fetch;
+  const due = await q(`SELECT c.id, c.created_at, c.direction, c.primary_ticker, c.status, c.time_limit_days, c.prompt, c.card FROM cards c
+    WHERE c.created_at >= ($1::date + time '05:00') AND NOT EXISTS (SELECT 1 FROM second_opinions s WHERE s.card_id = c.id)
+    ORDER BY c.id DESC LIMIT $2`, [SECOND_OPINION_SINCE, OPINIONS_PER_RUN * 2]);
+  if (!due.length) return `second opinions (${p.label}): none waiting`;
+  const budget = Math.round(settings.dailyCapUsd * SECOND_OPINION_SHARE * 100) / 100;
+  let written = 0, failed = 0, cost = 0, lastError = "";
+  for (const r of due) {
+    if (written >= OPINIONS_PER_RUN || Date.now() > deadline) break;
+    if ((await store.spendOnPurpose(today, "second_opinion")) >= budget) return `second opinions (${p.label}): ${written} written; today's budget for them ($${budget.toFixed(2)}) is used, the rest wait`;
+    if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `second opinions (${p.label}): ${written} written; the daily AI cap is reached, the rest wait`;
+    const c: OpinionCard = { id: Number(r.id), createdAt: new Date(r.created_at).toISOString(), direction: r.direction, primaryTicker: r.primary_ticker, status: r.status, timeLimitDays: Number(r.time_limit_days), prompt: r.prompt, card: r.card };
+    const user = buildOpinionPrompt(c);
+    try {
+      let reply: { text: string; model: string; usage: unknown; costUsd: number | null };
+      if (p.id === "claude") {
+        const x = await deps.callModel({ model: settings.model, effort: "medium", user, purpose: "second_opinion" });
+        reply = { text: x.text, model: x.modelServed, usage: x.usage, costUsd: x.costUsd };
+      } else reply = await chatJson(p, deps.env, user, f);
+      await store.logLlmCall({ etDate: today, model: reply.model, purpose: "second_opinion", usage: reply.usage, costUsd: reply.costUsd, ok: true });
+      const o = parseOpinion(reply.text);
+      await q(`INSERT INTO second_opinions (card_id, provider, model, verdict, confidence, card_confidence, strongest_objection, objections, missing_check, input_text, reply_text, cost_usd)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (card_id) DO NOTHING`,
+      [c.id, p.id, reply.model, o.verdict, o.confidence, c.card.confidence, o.strongest_objection, JSON.stringify(o.objections), o.missing_check, user, reply.text, reply.costUsd]);
+      written++; cost += reply.costUsd ?? 0;
+    } catch (e) {
+      failed++; lastError = e instanceof Error ? e.message.slice(0, 200) : String(e);
+      await store.logLlmCall({ etDate: today, model: chosen?.model ?? p.id, purpose: "second_opinion", usage: null, costUsd: null, ok: false }).catch(() => undefined);
+    }
+  }
+  return `second opinions (${p.label}${chosen ? ` ${chosen.model}` : ""}): ${written} written${written ? ` (about $${cost.toFixed(2)})` : ""}${failed ? `, ${failed} failed (${lastError})` : ""}`;
+}

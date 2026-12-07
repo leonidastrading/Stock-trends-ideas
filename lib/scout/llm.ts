@@ -27,6 +27,8 @@ import { REVIEW_JSON_SCHEMA, REVIEW_SYSTEM_PROMPT } from "./review";
 import { LOSS_REVIEW_PROMPT, LOSS_REVIEW_SCHEMA } from "./loss-review";
 import { LESSONS_PROMPT, LESSONS_SCHEMA } from "./lessons";
 import { STORY_JSON_SCHEMA, STORY_SYSTEM_PROMPT } from "./stories";
+import { SECOND_OPINION_PROMPT, SECOND_OPINION_SCHEMA } from "./second-opinion";
+import { THESIS_CHECK_PROMPT, THESIS_CHECK_SCHEMA } from "./thesis-check";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -38,7 +40,7 @@ export interface ModelReply {
   costUsd: number | null;
 }
 
-export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "lessons";
+export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "lessons" | "second_opinion" | "thesis_check";
 export type CallModel = (args: { model: string; effort: Effort; user: string; purpose?: Purpose; images?: Array<{ mediaType: string; data: string }> }) => Promise<ModelReply>;
 
 const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown> }> = {
@@ -48,6 +50,8 @@ const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown>
   review: { system: REVIEW_SYSTEM_PROMPT, schema: REVIEW_JSON_SCHEMA as unknown as Record<string, unknown> },
   loss_review: { system: LOSS_REVIEW_PROMPT, schema: LOSS_REVIEW_SCHEMA as unknown as Record<string, unknown> },
   lessons: { system: LESSONS_PROMPT, schema: LESSONS_SCHEMA as unknown as Record<string, unknown> },
+  second_opinion: { system: SECOND_OPINION_PROMPT, schema: SECOND_OPINION_SCHEMA as unknown as Record<string, unknown> },
+  thesis_check: { system: THESIS_CHECK_PROMPT, schema: THESIS_CHECK_SCHEMA as unknown as Record<string, unknown> },
   inbox: { system: INBOX_SYSTEM_PROMPT, schema: INBOX_JSON_SCHEMA as unknown as Record<string, unknown> },
   inbox_digest: { system: INBOX_DIGEST_PROMPT, schema: INBOX_DIGEST_SCHEMA as unknown as Record<string, unknown> },
   truth: { system: TRUTH_PROMPT, schema: TRUTH_SCHEMA as unknown as Record<string, unknown> },

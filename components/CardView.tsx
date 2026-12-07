@@ -108,6 +108,11 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const beforeExit = nextE && track && !track.exitDate && nextE <= track.deadlineDate;
   // What went wrong, when the stock went 10% or more against the card (lib/scout/loss-review.ts).
   const lossReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, worst_pct, worst_date::text AS worst_date, at FROM loss_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
+  // Another AI's case against the card, and (90 days after entry) whether its facts happened: records, never changes.
+  const [opinion, thesisCheck] = hasDatabase() ? await import("@/lib/db").then(({ query }) => Promise.all([
+    query(`SELECT provider, model, verdict, confidence, strongest_objection, objections, missing_check, at FROM second_opinions WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
+    query(`SELECT verdict, catalyst_happened, invalidation_met, paragraph, at FROM thesis_checks WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
+  ])).catch(() => [null, null]) : [null, null];
   // Days from the entry (or the card, before it enters) to the next earnings report after it: stated on every card.
   const earn = hasDatabase() ? await import("@/lib/scout/earnings-gap").then(async ({ reportDatesFor, earningsGap, gapLine, earningsPlay }) => {
     const g = earningsGap((await reportDatesFor([c.primaryTicker])).get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, track?.deadlineDate ?? null);
@@ -228,7 +233,10 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
         <dt>Invalidation</dt><dd>{k.invalidation}</dd>
         <dt>Time limit</dt><dd>{k.time_limit_days} days</dd>
         {k.expression && <><dt>How to trade it</dt><dd>{k.expression} <span className="small muted">(timing note, not a recommendation; tracked in shares)</span></dd></>}
+        {k.must_go_right && k.must_go_right.length > 0 && <><dt>Must go right</dt><dd>{k.must_go_right.length} thing{k.must_go_right.length === 1 ? "" : "s"}: {k.must_go_right.join("; ")}</dd></>}
         {k.unknowns.length > 0 && <><dt>Unknowns</dt><dd>{k.unknowns.join("; ")}</dd></>}
+        {opinion && <><dt>Second opinion</dt><dd><b className={opinion.verdict === "holds" ? "pos" : opinion.verdict === "broken" ? "neg" : ""}>{opinion.verdict === "holds" ? "Holds up" : opinion.verdict === "broken" ? "Broken" : "Weak"}</b> <span className="muted">· its odds {Math.round(Number(opinion.confidence))}/100 against the card&apos;s {Math.round(k.confidence)} · {opinion.provider === "claude" ? "Claude" : opinion.provider === "openai" ? "OpenAI" : opinion.provider === "gemini" ? "Gemini" : "Grok"} {opinion.model ?? ""}</span><div>{opinion.strongest_objection}</div>{Array.isArray(opinion.objections) && opinion.objections.length > 0 && <div className="small">Also: {opinion.objections.join("; ")}</div>}{opinion.missing_check && <div className="small"><b>Not checked:</b> {opinion.missing_check}</div>}<div className="small muted">Another AI argued against the card from the facts its writer had. It changes no card or score.</div></dd></>}
+        {thesisCheck && <><dt>Did it happen?</dt><dd><b>{thesisCheck.verdict === "right" ? "Thesis right" : thesisCheck.verdict === "partly" ? "Partly right" : thesisCheck.verdict === "wrong" ? "Thesis wrong" : "Unclear"}</b> <span className="muted">· catalyst: {thesisCheck.catalyst_happened} · invalidation met: {thesisCheck.invalidation_met} (90 days after entry, judged from the news without the price)</span><div>{thesisCheck.paragraph}</div></dd></>}
         {c.gateNotes.length > 0 && <><dt>Gate notes</dt><dd className="small secondary">{c.gateNotes.join(" · ")}</dd></>}
         {track && <><dt>Paper track</dt><dd className="small">
           {track?.borrow && c.direction === "short" && <div className={`small ${track.borrow === "easy" ? "muted" : "warn"}`} title="The broker's reading on the day the paper short was entered. A paper short ignores borrow; a real one may cost a fee or not be possible.">{track.borrow === "easy" ? "Easy to borrow when entered." : track.borrow === "hard" ? "Hard to borrow when entered: a real short would pay a fee, or might not be filled." : "Not shortable when entered: this short could not have been placed for real."}</div>}
