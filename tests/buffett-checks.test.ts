@@ -78,7 +78,8 @@ describe("second opinion model fallback", () => {
       if (model === "gemini-4-hydrogen") return new Response("This model is currently experiencing high demand", { status: 503 });
       return new Response(JSON.stringify({ model, choices: [{ message: { content: JSON.stringify({ verdict: "weak", confidence: 48, strongest_objection: "A rumor.", objections: [], missing_check: "x" }) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }));
     }) as unknown as typeof fetch;
-    const { getOpinion } = await import("@/lib/scout/second-opinion");
+    const { getOpinion, BUSY } = await import("@/lib/scout/second-opinion");
+    BUSY.waitMs = 0;
     const store = await import("@/lib/scout/store");
     const spy = vi.spyOn(store, "logLlmCall").mockResolvedValue(undefined);
     const card = { id: 1, createdAt: "2026-12-07T15:00:00Z", direction: "long", primaryTicker: "CCI", status: "promoted", timeLimitDays: 75, prompt: "", card: { title: "T", observation: "O", why_not_priced: "W", catalyst: { what: "C", date: "unknown" }, invalidation: "I", confidence: 51, unknowns: [], evidence: [], tickers: [{ symbol: "CCI" }] } };

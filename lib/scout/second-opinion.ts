@@ -108,15 +108,19 @@ const PRICE: Record<string, { input: number; output: number }> = { openai: { inp
 let chosen: { provider: string; model: string } | null = null;
 /** Models the provider refused (listed, but "no longer available to new users", or no quota on this key's plan). */
 const refused = new Set<string>();
+/** The wait before asking again after an overloaded reply (503), times the attempt; tests set it to 0. */
+export const BUSY = { waitMs: 3000 };
 
-async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fresh = false): Promise<string> {
+async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fresh = false, busy: Set<string> = new Set()): Promise<string> {
   const set = env.SECOND_OPINION_MODEL?.trim();
   if (set) return set;
   if (!fresh && chosen?.provider === p.id) return chosen.model;
   const res = await f(`${p.base}/models`, { headers: { authorization: `Bearer ${env[p.keyVar!]!.trim()}` } });
   if (!res.ok) throw new Error(`${p.label} model list: HTTP ${res.status}`);
   const body = (await res.json()) as { data?: Array<{ id: string }> };
-  const m = pickModel(p.id, (body.data ?? []).map((d) => d.id).filter((id) => !refused.has(id.replace(/^models\//, ""))));
+  const ok = (body.data ?? []).map((d) => d.id).filter((id) => !refused.has(id.replace(/^models\//, "")));
+  // Overloaded models are skipped for this one card only; when every model is busy, the best is asked again.
+  const m = pickModel(p.id, ok.filter((id) => !busy.has(id.replace(/^models\//, "")))) ?? pickModel(p.id, ok);
   if (!m) throw new Error(`${p.label}: no suitable model in its list (set SECOND_OPINION_MODEL)`);
   chosen = { provider: p.id, model: m };
   return m;
@@ -133,14 +137,15 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
   let model = await modelFor(p, env, f);
   let res = await send(model);
   // A listed model the provider refuses (retired, closed to new users, or no quota on this key's plan, as on 7 Dec 2026
-  // with gemini-4-argon and gemini-4-carbon) or that is overloaded (503, as gemini-4-hydrogen on 8 Dec): skip it and try
-  // the next best, up to five.
-  for (let i = 0; i < 5 && !env.SECOND_OPINION_MODEL?.trim(); i++) {
-    if (res.ok) break;
+  // with gemini-4-argon and gemini-4-carbon) is skipped for good. An overloaded one (503, as on 8 Dec) is busy only for
+  // now: wait a little, longer each time, and ask the next best, never marking it refused. Up to six tries.
+  const busy = new Set<string>();
+  for (let i = 0; i < 6 && !res.ok; i++) {
     const why = res.status === 429 ? await res.clone().text().catch(() => "") : "";
-    if (!(res.status === 404 || res.status === 403 || res.status === 503 || (res.status === 429 && /quota|plan|billing/i.test(why)))) break;
-    refused.add(model);
-    model = await modelFor(p, env, f, true);
+    const gone = res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why));
+    if ((!gone && res.status !== 503) || (gone && env.SECOND_OPINION_MODEL?.trim())) break;
+    if (gone) refused.add(model); else { busy.add(model); await new Promise((r) => setTimeout(r, BUSY.waitMs * (i + 1))); }
+    if (!env.SECOND_OPINION_MODEL?.trim()) model = await modelFor(p, env, f, true, busy);
     res = await send(model);
   }
   if (!res.ok) throw new Error(`${p.label} ${model}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
