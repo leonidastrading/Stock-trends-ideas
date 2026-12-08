@@ -38,6 +38,26 @@ export async function moverRows(days = 120): Promise<MoverRow[]> {
     .filter((r) => !/top gainers|trending/i.test(r.source ?? "") || (plainUsSymbol(r.symbol) && !unitWarrantRight(r.symbol)));
 }
 
+/** The last 60 days of closes for each symbol, for the Parabolic table's small charts: from Alpaca, kept for an hour. */
+export async function sparkCloses(symbols: string[]): Promise<Map<string, number[]>> {
+  const want = [...new Set(symbols)].sort();
+  if (!want.length) return new Map();
+  const key = "bubbles:spark";
+  const hit = await store.cacheGet<{ symbols: string[]; closes: Record<string, number[]> }>(key).catch(() => null);
+  if (hit && Date.now() - Date.parse(hit.updatedAt) < 3600_000 && want.every((s) => hit.data.symbols.includes(s))) return new Map(Object.entries(hit.data.closes));
+  const { marketDataFromEnv } = await import("../alpaca");
+  const data = marketDataFromEnv();
+  if (!data) return new Map();
+  const today = toEt(new Date()).date;
+  const closes: Record<string, number[]> = {};
+  for (let i = 0; i < want.length; i += 50) {
+    const bars = await data.getDailyBars(want.slice(i, i + 50), addDays(today, -60), today).catch(() => []);
+    for (const b of bars.slice().sort((x, y) => x.date.localeCompare(y.date))) (closes[b.symbol] ??= []).push(b.c);
+  }
+  await store.cachePut(key, { symbols: want, closes }).catch(() => undefined);
+  return new Map(Object.entries(closes));
+}
+
 export async function themeSummary(): Promise<{ data: ThemeSummary[]; updatedAt: string } | null> {
   return store.cacheGet<ThemeSummary[]>("bubbles:themes").catch(() => null);
 }

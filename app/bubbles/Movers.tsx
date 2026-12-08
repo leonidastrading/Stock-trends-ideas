@@ -5,6 +5,8 @@ import type { CardBrief } from "@/lib/scout/store";
 import { moverOutcome, moverRows, themeSummary, type MoverRow, type ThemeSummary } from "@/lib/scout/bubble-run";
 import { fmtEtAgo } from "@/lib/time";
 import NewSince from "@/components/NewSince";
+import Sparkline from "@/components/Sparkline";
+import { sparkCloses } from "@/lib/scout/bubble-run";
 
 const pct = (x: number | null) => (x === null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}%`);
 const LEVEL: Record<string, [string, string]> = { mania: ["mania", "error"], building: ["building", "late"], quiet: ["quiet", ""] };
@@ -19,6 +21,7 @@ export default async function Movers({ briefs }: { briefs: CardBrief[] }) {
   const live = rows.filter((r) => Date.now() - Date.parse(r.lastSeen) < 36 * 3600_000);
   const order = { mania: 0, building: 1, quiet: 2 } as const;
   live.sort((a, b) => order[a.level] - order[b.level] || (b.sigmas30 ?? 0) - (a.sigmas30 ?? 0));
+  const spark = await sparkCloses(live.map((r) => r.symbol)).catch(() => new Map<string, number[]>());
   const ended = rows.filter((r) => r.priceAfter10 !== null).sort((a, b) => b.firstSeen.localeCompare(a.firstSeen));
   const cardsOn = (s: string) => briefs.filter((c) => c.primaryTicker === s || c.tickers.includes(s));
   const hot = (themes?.data ?? []).filter((t) => t.level !== "quiet");
@@ -59,7 +62,7 @@ export default async function Movers({ briefs }: { briefs: CardBrief[] }) {
               const cards = cardsOn(r.symbol);
               return (
                 <tr key={r.id}>
-                  <td><Ticker symbol={r.symbol} /><NewSince tab="bubbles" at={r.firstSeen} />{r.theme ? <div className="small muted">{r.theme}</div> : null}</td>
+                  <td style={{ whiteSpace: "nowrap" }}><Ticker symbol={r.symbol} /><Sparkline closes={spark.get(r.symbol) ?? []} /><NewSince tab="bubbles" at={r.firstSeen} />{r.theme ? <div className="small muted">{r.theme}</div> : null}</td>
                   <td className="small">{r.why ? (r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.why}</a> : r.why) : <span className="muted">{r.source}</span>}</td>
                   <td className="num">{pct(r.run30)}<div className="small muted">{r.sigmas30 ?? "?"}σ</div></td>
                   <td className="num">{pct(r.run5)}</td>
