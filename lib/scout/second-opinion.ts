@@ -133,11 +133,12 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
   let model = await modelFor(p, env, f);
   let res = await send(model);
   // A listed model the provider refuses (retired, closed to new users, or no quota on this key's plan, as on 7 Dec 2026
-  // with gemini-4-argon and gemini-4-carbon): skip it and try the next best, up to five.
+  // with gemini-4-argon and gemini-4-carbon) or that is overloaded (503, as gemini-4-hydrogen on 8 Dec): skip it and try
+  // the next best, up to five.
   for (let i = 0; i < 5 && !env.SECOND_OPINION_MODEL?.trim(); i++) {
     if (res.ok) break;
     const why = res.status === 429 ? await res.clone().text().catch(() => "") : "";
-    if (!(res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why)))) break;
+    if (!(res.status === 404 || res.status === 403 || res.status === 503 || (res.status === 429 && /quota|plan|billing/i.test(why)))) break;
     refused.add(model);
     model = await modelFor(p, env, f, true);
     res = await send(model);
