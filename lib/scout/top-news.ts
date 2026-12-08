@@ -18,7 +18,7 @@ import { toEt } from "../time";
 import { getText } from "../http";
 export { TOP_NEWS_PROMPT, TOP_NEWS_SCHEMA } from "./top-news-prompt";
 
-export const TOP_NEWS = { candidates: 70, fromFeed: 50, general: 90, picks: 10, everyMin: 30, maxAgeH: 3, /** Two items on one company this many hours apart are different stories (yesterday's rally, today's fall). */ sameCompanyH: 12 };
+export const TOP_NEWS = { candidates: 70, fromFeed: 50, general: 90, picks: 10, everyMin: 30, /** The AI's pick is shown up to this old (the age is on the page) before the rules' ranking replaces it. */ maxAgeH: 12, /** Two items on one company this many hours apart are different stories (yesterday's rally, today's fall). */ sameCompanyH: 12 };
 
 /** Law firms' class-action ads ("investors have opportunity to lead… lawsuit"): never top news. */
 export const CLASS_ACTION_AD = /\b(securities fraud lawsuit|class action (lawsuit )?(has been )?filed (on behalf|against)|announces .{0,30}class action|encourages .{0,30}investors|investors? (have|has|who) .{0,40}(opportunity|lead|contact)|shareholder alert|investor alert|investor notice|discuss your rights|law group|contact the .{0,40}(law|attorney|firm)|sued for securities law violations|rosen law|pomerantz|levi & korsinsky|bragar|bronstein|faruqi|glancy|kessler topaz|schall law|sbs law|robbins geller|reminds investors|deadline alert)\b/i;
@@ -38,7 +38,8 @@ const bare = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export function candidates(items: FeedItem[], now: Date, max = TOP_NEWS.candidates): FeedItem[] {
   // The same headline twice: keep the earliest (the original report).
   const first = new Map<string, FeedItem>();
-  for (const i of items.filter((i) => !i.repostedAt && i.event !== "paused" && ageH(i, now) <= 24 && Date.parse(i.at) <= now.getTime() + 60_000 && !CLASS_ACTION_AD.test(i.headline))) {
+  // The scout's own price alerts are not news: a move with a story behind it comes in as that story's headline.
+  for (const i of items.filter((i) => i.source !== "Scout price watch" && !i.repostedAt && i.event !== "paused" && ageH(i, now) <= 24 && Date.parse(i.at) <= now.getTime() + 60_000 && !CLASS_ACTION_AD.test(i.headline))) {
     const k = bare(i.headline).slice(0, 80), had = first.get(k);
     if (!had || i.at < had.at) first.set(k, i);
   }
