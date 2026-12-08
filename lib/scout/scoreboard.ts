@@ -9,7 +9,7 @@
 import type { IdeaResult } from "./scoring";
 
 export const STAKE = 1000;
-export const PLAYERS = ["scout_trend", "scout_story", "scout_options", "scout_filings", "scout_truth", "scout_sites", "scout_drift", "scout_downgrade", "scout_rumors", "scout_investigations", "scout_themes", "scout_filing_changes", "scout_readthrough", "scout_dots", "scout_earnings", "you", "stream_host", "stream_agent", "inbox_bot"] as const;
+export const PLAYERS = ["scout_trend", "scout_story", "scout_options", "scout_filings", "scout_truth", "scout_sites", "scout_topnews", "scout_drift", "scout_downgrade", "scout_rumors", "scout_investigations", "scout_themes", "scout_filing_changes", "scout_readthrough", "scout_dots", "scout_earnings", "you", "stream_host", "stream_agent", "inbox_bot"] as const;
 export type Player = (typeof PLAYERS)[number];
 export const PLAYER_LABEL: Record<Player, string> = {
   scout_trend: "Scout · trend desk",
@@ -18,6 +18,7 @@ export const PLAYER_LABEL: Record<Player, string> = {
   scout_filings: "Scout · insiders, filings & Congress",
   scout_truth: "Scout · Trump posts",
   scout_sites: "Scout · your websites",
+  scout_topnews: "Scout · Top news",
   scout_drift: "Scout · down drift",
   scout_downgrade: "Scout · downgrade drift",
   scout_rumors: "Scout · rumors (checked)",
@@ -41,9 +42,19 @@ export function filingsPart(term: string | undefined): string {
   return /^insider(\+congress)?:/.test(t) ? "filings_insiders" : /^congress:/.test(t) ? "filings_congress" : "filings_sec";
 }
 
+/**
+ * Pure: the term a card's source is read from. The scout's own Top news research goes in as a website article
+ * ("site: ...", label "Top news"); from 8 Dec 2026 (Vadim) it counts as its own source, Top news, apart from the
+ * websites he follows. Recognised by the label the importer writes into the observation, so older cards move too.
+ */
+export function playerTerm(c: { term: string; observation?: string | null }): string {
+  return /^site:/i.test(c.term) && (c.observation ?? "").includes("(From Top news;") ? `topnews: ${c.term.replace(/^site:\s*/i, "")}` : c.term;
+}
+
 /** Who made the call: by origin, and by the candidate term the card came from. */
 export function playerOf(origin: "scout" | "human", term: string | undefined): Player {
   const t = (term ?? "").toLowerCase();
+  if (origin === "scout" && t.startsWith("topnews:")) return "scout_topnews";
   if (origin === "scout" && t.startsWith("filing change:")) return "scout_filing_changes";
   if (origin === "scout" && t.startsWith("readthrough:")) return "scout_readthrough";
   // The Dots desk researching its own ideas (a Dots idea you sent with "Research it" stays yours).

@@ -17,7 +17,7 @@ import { repeatCards } from "./dedupe";
 import { checkExit, type ExitCheck } from "./exit-checks";
 import { frozenVersion } from "./freeze";
 import { loadIdeas } from "./ideas-load";
-import { PLAYER_LABEL, playerOf, storiesOf, toRound, type Round } from "./scoreboard";
+import { PLAYER_LABEL, playerOf, playerTerm, storiesOf, toRound, type Round } from "./scoreboard";
 import { botOf } from "./card-files";
 import { entryTimeOf } from "./live-entry";
 import { originLink } from "./origin-tag";
@@ -75,7 +75,7 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
     store.allCards(), store.allTracks(), store.candidatesSince(3650), store.calibratedVersionIds(), store.callEntries().catch(() => [] as store.CallEntry[]), frozenVersion(),
   ]);
   const fileOf = new Map((await store.allCardFiles().catch(() => [] as store.CardFile[])).map((f) => [f.cardId, f]));
-  const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
+  const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, playerTerm(c)]));
   const candOf = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const trackOf = new Map(tracks.map((t) => [t.cardId, t]));

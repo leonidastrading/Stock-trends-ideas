@@ -5,7 +5,7 @@
  * only building, or read again), it may not repeat the same side of the same stock within a few days.
  */
 import { normalizeTicker } from "./tickers";
-import { PLAYER_LABEL, playerOf, STORY_DAYS, type Player } from "./scoreboard";
+import { PLAYER_LABEL, playerOf, playerTerm, STORY_DAYS, type Player } from "./scoreboard";
 import type { Candidate, StoredCard, Track } from "./store";
 import type { ImportItem } from "./importer";
 
@@ -19,7 +19,7 @@ export interface Existing { cardId: number; createdAt: string; symbol: string; d
 
 /** Pure: recent cards with their player, leaving out cards excluded from scoring (they followed the wrong security). */
 export function existingCalls(cards: StoredCard[], candidates: Candidate[], tracks: Track[]): Existing[] {
-  const termOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, c.term]));
+  const termOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, playerTerm(c)]));
   const excluded = new Set(tracks.filter((t) => t.excluded).map((t) => t.cardId));
   return cards.filter((c) => !excluded.has(c.id)).map((c) => ({ cardId: c.id, createdAt: c.createdAt, symbol: c.primaryTicker, direction: c.direction, player: playerOf(c.origin, termOf.get(c.id)) }));
 }

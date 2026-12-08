@@ -8,10 +8,11 @@ import TickerSearch from "@/components/TickerSearch";
 import { hasDatabase } from "@/lib/db";
 import { opposingCalls } from "@/lib/scout/calendar";
 import { repeatCards } from "@/lib/scout/dedupe";
-import { FILINGS_PARTS, filingsPart, PLAYER_LABEL, PLAYERS, playerOf, type Player } from "@/lib/scout/scoreboard";
+import { FILINGS_PARTS, filingsPart, PLAYER_LABEL, PLAYERS, playerOf, playerTerm, type Player } from "@/lib/scout/scoreboard";
 import * as store from "@/lib/scout/store";
 import { swingConfigured } from "@/lib/scout/swing";
 import { toEt } from "@/lib/time";
+import { docKind } from "@/lib/scout/origin-tag";
 import RememberFilters from "@/components/RememberFilters";
 import PerDayBars from "@/components/PerDayBars";
 import { perDay } from "@/lib/scout/per-day";
@@ -43,7 +44,7 @@ const PAGE = 10;
 /** Where a card came from, in words: the desk or person, and the story / document / signal behind it. */
 /** The "From:" line: where the idea came from (and a link to it), what it was, and whose score it counts for. */
 
-type SP = { days?: string; source?: string; hide?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
+type SP = { days?: string; source?: string; hide?: string; platform?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
 
 export default async function IdeasPage({ searchParams }: { searchParams: Promise<SP> }) {
   if (!hasDatabase()) return <SetupNotice />;
@@ -62,12 +63,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     ...Object.fromEntries(SCORE_FILTERS.map((f) => [f.param, many(sp[f.param], (x) => SCORE_BANDS(f.param).some((b) => b.key === x))])),
     source: many(sp.source, (x) => (PLAYERS as readonly string[]).includes(x)),
     hide: many(sp.hide, (x) => (PLAYERS as readonly string[]).includes(x) || x in FILINGS_PARTS),
+    platform: many(sp.platform, (x) => /^[A-Za-z ]{1,20}$/.test(x)),
   };
   const joined = (k: string) => (sel[k].size ? [...sel[k]].join(",") : undefined);
   const params: Record<string, string | undefined> = { days: days === 7 ? undefined : String(days), sort: sort === "best" ? undefined : sort, rev: rev ? "1" : undefined, ...Object.fromEntries(Object.keys(sel).map((k) => [k, joined(k)])), penny: sp.penny, page: sp.page };
 
   const [cards, candidates, tracks, fb, recent] = await Promise.all([store.cardsSince(days), store.candidatesSince(days), store.allTracks(), store.latestFeedback(), store.cardsSince(120)]);
-  const [reviews, profiles] = await Promise.all([store.allReviews(), profilesForCards(cards)]);
+  const [reviews, profiles, files] = await Promise.all([store.allReviews(), profilesForCards(cards), store.allCardFiles().catch(() => [] as store.CardFile[])]);
   // No shorts under $5: such cards stay in the log but are hidden unless asked for (older cards checked at today's price).
   const showPenny = sp.penny === "1";
   const shortSyms = [...new Set(cards.filter((c) => c.direction === "short").map((c) => c.primaryTicker))];
@@ -76,9 +78,18 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   // Size and short-interest filters: the card's market cap and % of float short (frozen when written, else today's).
   const opp = opposingCalls(recent, tracks);
   const t = new Map(tracks.map((x) => [x.cardId, x]));
-  const termOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, c.term]));
+  const termOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, playerTerm(c)]));
   const playerFor = (c: store.StoredCard) => playerOf(c.origin, termOf.get(c.id));
   // For hiding, the insiders, filings & Congress desk splits into its three kinds, so insider buys can go on their own.
+  // Your bot's cards by where the idea came from: the platform in the inbox file's name (2026-12-08-youtube-...).
+  const fileOf = new Map(files.map((f) => [f.cardId, f]));
+  const PLATFORM: Record<string, string> = { youtube: "YouTube", reddit: "Reddit", discord: "Discord", x: "X", twitter: "X", website: "Website", web: "Website", stocktwits: "Stocktwits", telegram: "Telegram", podcast: "Podcast", substack: "Newsletter", newsletter: "Newsletter" };
+  const platformOf = (c: store.StoredCard): string => {
+    if (playerFor(c) !== "inbox_bot") return "";
+    const name = (fileOf.get(c.id)?.filePath ?? "").split("/").pop() ?? "";
+    const word = /^\d{4}-\d{2}-\d{2}(?:-\d{4})?-([a-z]+)-/.exec(name.toLowerCase())?.[1];
+    return (word && PLATFORM[word]) || docKind(name) || "Other";
+  };
   const hideKeyOf = (c: store.StoredCard) => { const pl = playerFor(c); return pl === "scout_filings" ? filingsPart(termOf.get(c.id)) : pl; };
   // A later card that repeats an earlier call by the same source is folded under the first one (and scored once).
   const repeats = repeatCards(cards, termOf);
@@ -100,6 +111,9 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     { param: "hide", title: "Hide source", exclude: true, keyOf: hideKeyOf,
       options: PLAYERS.flatMap((pl) => (pl === "scout_filings" ? Object.keys(FILINGS_PARTS) : [pl])).filter((k) => cards.some((c) => hideKeyOf(c) === k))
         .map((k) => ({ value: k, label: k in FILINGS_PARTS ? FILINGS_PARTS[k] : PLAYER_LABEL[k as Player].replace(/^Scout · /, "") })) },
+    // Your bot's ideas by platform (YouTube, Reddit, Discord, ...); ticking one shows only those inbox cards.
+    { param: "platform", title: "Inbox platform", keyOf: platformOf,
+      options: [...new Set(cards.map(platformOf).filter((x) => x))].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))).map((k) => ({ value: k, label: k })) },
   ];
   /** Does a card pass every group (but one, for that group's own counts)? A hide group passes cards it does not name. */
   const passes = (c: store.StoredCard, except?: string) => GROUPS.every((g) => g.param === except || !sel[g.param].size || (g.exclude ? !sel[g.param].has(g.keyOf(c)) : sel[g.param].has(g.keyOf(c))));

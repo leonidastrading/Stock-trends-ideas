@@ -50,3 +50,13 @@ describe("the same story from another outlet", () => {
     expect(considered({ ...p, headline: "Other news", related: ["VZ"] }, [], read)).toMatchObject({ kind: "read" });
   });
 });
+
+describe("Top news is its own source", () => {
+  it("counts the scout's Top news research apart from your websites", async () => {
+    const { playerOf, playerTerm } = await import("@/lib/scout/scoreboard");
+    const top = { term: "site: FTC and U.S. States File Lawsuit to Block Cintas Acquisition", observation: "Top news (Reuters) ... (From Top news; an idea the scout read in a new article on a website Vadim follows)" };
+    expect(playerOf("scout", playerTerm(top))).toBe("scout_topnews");
+    expect(playerOf("scout", playerTerm({ term: "site: A new article", observation: "(From Semianalysis; an idea ...)" }))).toBe("scout_sites");
+    expect(playerOf("human", playerTerm({ term: "Top news (fiscal.ai), 2026-12-08: RKT", observation: "Top news ..." }))).toBe("you");
+  });
+});

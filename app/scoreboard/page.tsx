@@ -14,7 +14,7 @@ import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
 import { droppedRepeatCounts } from "@/lib/scout/scored";
 import { repeatCards } from "@/lib/scout/dedupe";
-import { boardLines, byKind, byVerdict, calibration, LATE_REASONS, lateReason, MOVE_BANDS, moveBand, moveToward, PLAYER_LABEL, PLAYERS, playerOf, score, splitBy, splitMarked, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type MarkedRow, type Round, type SplitRow } from "@/lib/scout/scoreboard";
+import { boardLines, byKind, byVerdict, calibration, LATE_REASONS, lateReason, MOVE_BANDS, moveBand, moveToward, PLAYER_LABEL, PLAYERS, playerOf, playerTerm, score, splitBy, splitMarked, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type MarkedRow, type Round, type SplitRow } from "@/lib/scout/scoreboard";
 import { ruleRows } from "@/lib/scout/rule-books";
 import { SIZE_GROUPS, sizeGroup } from "@/lib/scout/card";
 import type { RuleLine } from "@/lib/scout/rule-lines";
@@ -124,7 +124,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const frozen = await import("@/lib/scout/freeze").then(({ frozenVersion }) => frozenVersion()).catch(() => null);
   const view: "frozen" | "latest" | "all" = asked === "latest" ? "latest" : asked === "all" ? "all" : asked === "frozen" || frozen ? (frozen ? "frozen" : "all") : "all";
   const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles, excursions, callEntries] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[]), store.callExcursions().catch(() => new Map<number, store.CallExcursion>()), store.callEntries().catch(() => [] as store.CallEntry[])]);
-  const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, c.term]));
+  const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, playerTerm(c)]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const ideas = await loadIdeas(cards, tracks);
   const everyRound = ideas.map((i) => {
