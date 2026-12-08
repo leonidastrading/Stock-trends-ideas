@@ -39,3 +39,14 @@ describe("the scout researches new top stories by itself", () => {
     expect(autoResearch([pick({})], [], [{ createdAt: "2026-12-05T17:00:00Z", tickersHint: ["FRHC"], outcome: "rejected", reason: "no evidence", cardId: null }])).toEqual([]);
   });
 });
+
+describe("the same story from another outlet", () => {
+  it("counts a Reuters copy with no ticker as read when the scout read the tagged copy", async () => {
+    const { considered } = await import("@/lib/scout/top-news");
+    const read = [{ createdAt: "2026-12-07T14:35:00Z", tickersHint: ["VZ"], outcome: "rejected", reason: "duplicate: card #497 already calls short VZ", cardId: null, term: "site: Verizon to Acquire Fidium for $6.5 Billion" }];
+    const p = { at: "2026-12-07T18:45:00Z", symbols: [], headline: "Verizon to acquire fiber-optic broadband operator Fidium in $6.5 billion deal" };
+    expect(considered(p, [], read)).toMatchObject({ kind: "read" });
+    expect(considered({ ...p, headline: "Something else entirely happened today" }, [], read)).toBeNull();
+    expect(considered({ ...p, headline: "Other news", related: ["VZ"] }, [], read)).toMatchObject({ kind: "read" });
+  });
+});

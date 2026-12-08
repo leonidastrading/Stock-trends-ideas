@@ -2,7 +2,7 @@ import CardChips from "@/components/CardChips";
 import NewFlag, { SeenScope } from "@/components/NewFlag";
 import Ticker from "@/components/Ticker";
 import type { CardBrief } from "@/lib/scout/store";
-import { BROAD_FUNDS, considered, type TopNews as Top } from "@/lib/scout/top-news";
+import { BROAD_FUNDS, considered, storyStocks, type TopNews as Top } from "@/lib/scout/top-news";
 import ResearchButton from "@/app/filings/ResearchButton";
 import { ago, toEt } from "@/lib/time";
 
@@ -16,7 +16,7 @@ const clock = (iso: string) => {
 const seenKey = (p: { headline: string }) => p.headline.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 120);
 
 /** The top of the News tab: the ten most important stories of the last 24 hours. */
-export default function TopNews({ top, cards, candidates = [] }: { top: Top; cards: CardBrief[]; candidates?: Array<{ createdAt: string; tickersHint: string[]; outcome: string; reason: string | null; cardId: number | null }> }) {
+export default function TopNews({ top, cards, candidates = [] }: { top: Top; cards: CardBrief[]; candidates?: Array<{ createdAt: string; tickersHint: string[]; outcome: string; reason: string | null; cardId: number | null; term?: string }> }) {
   if (!top.picks.length) return null;
   // The scout's promoted cards (last 60 days) whose own stock is in the story: tagged on the headline, or named by the AI
   // as a stock the story bears on (a crypto rout: MSTR, COIN). Never via index funds like SPY or QQQ.
@@ -47,8 +47,8 @@ export default function TopNews({ top, cards, candidates = [] }: { top: Top; car
               const c = considered(p, cards, candidates);
               if (c?.kind === "card") return <div className="small muted">Scout already on it: <a href={`/cards/${c.cardId}`}>card #{c.cardId}</a> ({c.status.replace("_", " ")})</div>;
               if (c?.kind === "read") return <div className="small muted" title={c.reason}>Scout read it and made no card: {c.reason.slice(0, 140)}{c.reason.length > 140 ? "…" : ""}</div>;
-              const own = p.symbols.filter((s) => !BROAD_FUNDS.has(s));
-              return <div className="small"><ResearchButton from={{ label: "Top news", url: p.url || "/news" }} ticker={own.length && own.length <= 3 ? own[0] : null} observation={`Top news (${p.source}), ${p.at.slice(0, 16).replace("T", " ")} UTC: ${p.headline}.${p.why ? ` Why it matters: ${p.why}` : ""}${own.length ? ` Tickers tagged: ${own.join(", ")}.` : ""} Link: ${p.url}`} /></div>;
+              const own = storyStocks(p);
+              return <div className="small"><ResearchButton from={{ label: "Top news", url: p.url || "/news" }} term={p.headline.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")} ticker={own.length && own.length <= 3 ? own[0] : null} observation={`Top news (${p.source}), ${p.at.slice(0, 16).replace("T", " ")} UTC: ${p.headline}.${p.why ? ` Why it matters: ${p.why}` : ""}${own.length ? ` Tickers tagged: ${own.join(", ")}.` : ""} Link: ${p.url}`} /></div>;
             })()}
           </li>
         ))}

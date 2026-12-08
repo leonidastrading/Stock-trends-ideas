@@ -91,7 +91,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, extracted: mine.map((m) => ({ term: m.term, tickers: m.tickers, direction: m.direction ?? null })), queued: later.map((m) => ({ term: m.term, tickers: m.tickers })), found: items.length }, { status: 202 });
     }
     const { tracked } = await import("@/lib/scout/research-requests");
-    const label = term || observation.split(/[.!?\n]/)[0].slice(0, 80);
+    // Invisible characters (Reuters puts zero-width joiners in its headlines) would make every search miss.
+    const label = (term || observation.split(/[.!?\n]/)[0]).replace(/[\u200b-\u200d\u2060\ufeff]/g, "").slice(0, 80);
     // No ticker in the ticker box: the ones named in the idea itself are used ("goog googl, I think will lead ..."),
     // read the way the chat reads them ($NVDA, NVDA, or a lower-case word that is a listed symbol and not an English word).
     const named = tickers?.length ? tickers : await namedTickers(label);

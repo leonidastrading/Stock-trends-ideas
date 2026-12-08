@@ -25,7 +25,7 @@ export default async function NewsPage() {
   return (
     <>
       <h1>News</h1>
-      <TopNews top={top} cards={cards} candidates={candidates.map((c) => ({ createdAt: c.createdAt, tickersHint: c.tickersHint, outcome: c.outcome, reason: c.reason, cardId: c.cardId }))} />
+      <TopNews top={top} cards={cards} candidates={candidates.map((c) => ({ createdAt: c.createdAt, tickersHint: c.tickersHint, outcome: c.outcome, reason: c.reason, cardId: c.cardId, term: c.term }))} />
       <NewsFeed initial={items} />
     </>
   );

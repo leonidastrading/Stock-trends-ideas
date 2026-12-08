@@ -235,7 +235,7 @@ export const storyKey = (headline: string) => headline.toLowerCase().replace(/[^
 export function autoResearch(picks: TopPick[], cards: Parameters<typeof considered>[1], read: Parameters<typeof considered>[2]): ImportItem[] {
   const out: ImportItem[] = [];
   for (const p of picks) {
-    const own = p.symbols.filter((s) => !BROAD_FUNDS.has(s));
+    const own = storyStocks(p);
     if (!own.length || own.length > 3 || considered(p, cards, read)) continue;
     out.push({
       term: p.headline.slice(0, 80), kind: "event", tickers: own, source: "site",
@@ -262,15 +262,23 @@ export type Considered = { kind: "card"; cardId: number; status: string } | { ki
  * shortly before the headline on, or research on that stock in the same window that made no card (with why).
  */
 export function considered(
-  p: Pick<TopPick, "at" | "symbols">,
+  p: Pick<TopPick, "at" | "symbols"> & { headline?: string; related?: string[] },
   cards: Array<{ id: number; createdAt: string; status: string; primaryTicker: string; tickers?: string[] }>,
-  candidates: Array<{ createdAt: string; tickersHint: string[]; outcome: string; reason: string | null; cardId: number | null }>,
+  candidates: Array<{ createdAt: string; tickersHint: string[]; outcome: string; reason: string | null; cardId: number | null; term?: string }>,
 ): Considered {
-  const own = p.symbols.filter((s) => !BROAD_FUNDS.has(s));
-  if (!own.length) return null;
+  const own = storyStocks(p);
   const from = Date.parse(p.at) - CONSIDERED_BEFORE_H * 3600_000;
-  const card = cards.filter((c) => Date.parse(c.createdAt) >= from && (own.includes(c.primaryTicker) || (c.tickers ?? []).some((t) => own.includes(t)))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const card = own.length ? cards.filter((c) => Date.parse(c.createdAt) >= from && (own.includes(c.primaryTicker) || (c.tickers ?? []).some((t) => own.includes(t)))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : undefined;
   if (card) return { kind: "card", cardId: card.id, status: card.status };
-  const read = candidates.filter((c) => c.cardId === null && Date.parse(c.createdAt) >= from && c.tickersHint.some((t) => own.includes(t)) && !/daily (llm|ai)( spending)? cap|queued|out of time|cut off/i.test(c.reason ?? "")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  // Read before: on the same stock, or the same story from another outlet (a Reuters copy of a headline already read).
+  const sameStoryRead = (c: { term?: string }) => !!p.headline && !!c.term && sameStory(p.headline, c.term.replace(/^site:\s*/i, ""));
+  const read = candidates.filter((c) => Date.parse(c.createdAt) >= from && (c.tickersHint.some((t) => own.includes(t)) || sameStoryRead(c)) && !/daily (llm|ai)( spending)? cap|queued|out of time|cut off/i.test(c.reason ?? "")).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  if (read?.cardId) return { kind: "card", cardId: read.cardId, status: read.outcome.replace(/^card:\s*/, "") };
   return read ? { kind: "read", reason: read.reason ?? read.outcome, at: read.createdAt } : null;
 }
+
+/** Pure: the story's own stocks: the tagged ones, else the ones the AI named (a Reuters headline often carries no tag). Never index funds. */
+export const storyStocks = (p: { symbols: string[]; related?: string[] }): string[] => {
+  const tagged = p.symbols.filter((s) => !BROAD_FUNDS.has(s));
+  return tagged.length ? tagged : (p.related ?? []).filter((s) => !BROAD_FUNDS.has(s));
+};
