@@ -72,11 +72,19 @@ The file:
 ${JSON.stringify(example, null, 2)}
 
 - "term": a short name for the idea.
-- "observation": what happened, with the numbers and dates.
+- "observation": what was said, with the numbers and dates.
 - "tickers": US stock symbols, the main one first.
-- "direction": "long" or "short"; leave it out if you have no view.
+- "direction": "long" or "short", only when the source states one; otherwise leave it out.
 - "author": the name of the source: the YouTube channel, subreddit, Discord server, X account or website.
 - "source_url": the link to the video, post or article.
+
+Rules:
+1. Write down what was said. Do not research or judge the ideas: the scout does that.
+2. Name only tickers the source named. If you add one yourself, say so in "observation" ("my pick: ...") and make sure it trades on a US exchange.
+3. Give a direction only when the source states one. Never guess it.
+4. Always cover the main topic: the video's or thread's title.
+5. Skip passing remarks with no figure, date or reason behind them ("Disney on a tear").
+6. Anything you add that was not in the source: mark it "Not in the source:" and put its link in "sources".
 
 Send every idea you find. Do not skip repeats.`;
 }

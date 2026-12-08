@@ -221,7 +221,8 @@ describe("every idea in a bot's file is read, and nothing is left out in silence
     expect(p).toMatch(/"author": the name of the source: the YouTube channel, subreddit/);
     // A bot filtered six ideas out itself on 3 Dec from a line about the 14-day rule; the prompt no longer describes the scout's rules.
     expect(p).not.toMatch(/14 days|Send a stock again/);
-    expect(p.split("\n").length).toBeLessThan(42);
+    // Six rules on what to write (8 Dec 2026: Vadim spreads the work over several free AIs).
+    expect(p.split("\n").length).toBeLessThan(52);
     // The example in the prompt is read as written.
     const block = p.slice(p.indexOf("{"), p.lastIndexOf("}") + 1);
     expect(parseImport(block).errors).toEqual([]);
