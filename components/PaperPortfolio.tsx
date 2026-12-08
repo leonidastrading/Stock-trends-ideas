@@ -26,7 +26,7 @@ const status = (t: TradeRow) => (t.closed ? `Closed${t.exitReason ? `: ${reason(
 const COLUMNS: Column[] = [
   { key: "card", label: "Card", sort: (t) => t.cardId, cell: (t) => <a href={`/cards/${t.cardId}`} title={t.title}>#{t.cardId}</a> },
   { key: "symbol", label: "Symbol", sort: (t) => t.symbol, cell: (t) => <a href={`/chart?symbol=${t.symbol}`}>{t.symbol}</a> },
-  { key: "side", label: "Side", sort: (t) => t.direction, cell: (t) => (t.direction === "long" ? "Long" : "Short") },
+  { key: "side", label: "Side", sort: (t) => t.direction, cell: (t) => (t.direction === "long" ? <span style={{ color: "var(--pos)" }}>Long</span> : <span style={{ color: "var(--neg)" }}>Short</span>) },
   { key: "status", label: "Status", sort: (t) => status(t), cell: (t) => <>{status(t)}{t.note ? <span className="muted" title={t.note}> *</span> : null}</> },
   { key: "ret", label: "Return", num: true, sort: (t) => t.ret, cell: (t) => pct(t.ret), tone: (t) => t.ret },
   { key: "runup", label: "Best run-up", num: true, sort: (t) => t.maxGainPct ?? null, cell: (t) => (t.maxGainPct === null || t.maxGainPct === undefined ? "" : pct(t.maxGainPct / 100)), tone: (t) => t.maxGainPct ?? null, title: (t) => (t.maxGainDate ? `Best since entry, on ${t.maxGainDate}: the intraday high for a long, the low for a short` : "Not measured yet") },
