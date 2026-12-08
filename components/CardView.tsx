@@ -185,7 +185,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
           {peerAgainst.length > 0 && <span className="tag warn wrap" style={{ marginLeft: 8 }} title="Companies in the same industry mostly rise and fall together. Held at once, opposite calls on two of them largely cancel into 'this one beats that one'.">⚠ opposite call on a peer ({peerAgainst[0].label || "same industry"}): {peerAgainst.slice(0, 5).map((p) => <a key={p.cardId} href={`/cards/${p.cardId}`}>#{p.cardId} {p.direction} {p.symbol} </a>)}</span>}
           {opposing?.length ?<span className="tag warn wrap" style={{ marginLeft: 8 }}>⚠ opposite call on {c.primaryTicker}: {opposing.map((id) => <a key={id} href={`/cards/${id}`}>#{id} </a>)}</span> : null}</div>
         <div className="small secondary">
-          {nextE ? <>Next earnings <b>~{fmtDay(nextE)}</b> <span className="muted">({info!.nextBasis})</span></>
+          {nextE ? <>Next earnings <b>about {fmtDay(nextE)}</b> <span className="muted">({info!.nextBasis})</span></>
             : info?.lastEarnings ? <>Next earnings: not enough history to estimate <span className="muted">(last release {fmtDay(info.lastEarnings)})</span></>
             : info ? <>Next earnings: unknown <span className="muted">(no earnings releases on file at the SEC — a fund, an ADR or a new listing)</span></>
             : <>Next earnings: loading — reload in a moment</>}

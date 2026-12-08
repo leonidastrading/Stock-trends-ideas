@@ -24,6 +24,9 @@ describe("earnings play and drawdown by days to the report", () => {
     expect(earningsPlay({ what: "FDA decision", date: "2026-11-20" }, "2026-11-19")).toBe(true);
     expect(earningsPlay({ what: "FDA decision", date: "2026-12-20" }, "2026-11-19")).toBe(false);
     expect(earningsPlay({ what: "Investor day", date: "unknown" }, "2026-11-19")).toBe(false);
+    expect(earningsPlay({ what: "Q3 earnings", date: "unknown" }, "2026-11-19")).toBe(true);
+    // Guidance released on another day is not the coming report (card #887).
+    expect(earningsPlay({ what: "2027 guidance and a board filing", date: "2026-12-03" }, "2027-01-27")).toBe(false);
     expect(earningsPlay({ what: "Q3 earnings", date: "unknown" }, null)).toBeNull();
   });
   it("sets the worst drop and big losers against days to the report, earnings plays apart", () => {

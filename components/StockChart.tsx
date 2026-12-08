@@ -217,7 +217,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
           el.className = `earn-line${l.next ? " next" : ""}`;
           el.style.left = `${Math.round(x)}px`;
           el.title = l.next ? `Next earnings, about ${fmtDay(l.d)} (estimated from past reports)` : `Earnings released ${fmtDay(l.d)}`;
-          el.innerHTML = `<span>${l.next ? `next E ~${fmtDay(l.d).replace(/, \d{4}$/, "")}` : "E"}</span>`;
+          el.innerHTML = `<span>${l.next ? `next E about ${fmtDay(l.d).replace(/, \d{4}$/, "")}` : "E"}</span>`;
           o.appendChild(el);
         }
       };

@@ -59,15 +59,16 @@ export async function reportDatesFor(symbols: string[]): Promise<Map<string, Rep
 const EARNINGS_WORDS = /\b(earnings|quarterly (results|report)|q[1-4] (results|report|earnings)|results? (call|release|report)|reports? (results|earnings)|guidance|fiscal (quarter|year) results|eps)\b/i;
 
 /**
- * Pure: was the card an earnings play? Yes when its catalyst names the report (earnings, quarterly results,
- * guidance) or its catalyst date falls within 3 days of the report. Read from the card's own catalyst, never asked of
- * the AI. Null when there is no report to compare with.
+ * Pure: was the card an earnings play? Yes when its catalyst date falls within 3 days of the report. With no date,
+ * yes when the catalyst names the report (earnings, quarterly results, guidance): guidance already out on another
+ * day is not the coming report. Read from the card's own catalyst, never asked of the AI. Null when there is no
+ * report to compare with.
  */
 export function earningsPlay(catalyst: { what?: string; date?: string } | null | undefined, report: string | null): boolean | null {
   if (!report) return null;
-  if (catalyst?.what && EARNINGS_WORDS.test(catalyst.what)) return true;
   const d = catalyst?.date && /^\d{4}-\d{2}-\d{2}$/.test(catalyst.date) ? catalyst.date : null;
-  return !!d && Math.abs(day(d) - day(report)) <= 3 * 86400_000;
+  if (d) return Math.abs(day(d) - day(report)) <= 3 * 86400_000;
+  return !!catalyst?.what && EARNINGS_WORDS.test(catalyst.what);
 }
 
 export const GAP_BANDS = [["0-2", "0–2 days"], ["3-7", "3–7 days"], ["8-30", "8–30 days"], ["31+", "over 30 days"], ["none known", "no report on file"]] as const;
