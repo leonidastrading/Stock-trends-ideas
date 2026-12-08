@@ -19,7 +19,7 @@ const UPLOAD_IDEAS = 6;
 const PASTE_IDEAS = 12;
 
 const schema = z.object({
-  observation: z.string().trim().min(5).max(200_000),
+  observation: z.string().trim().min(5), // No upper limit: a long paste is read in parts of 60,000 characters.
   term: z.string().trim().min(1).max(80).optional(),
   kind: z.enum(KINDS).nullable().optional(),
   tickers: z.array(z.string().trim().toUpperCase().regex(/^[A-Z]{1,5}(\.[A-Z])?$/)).max(5).optional(),
