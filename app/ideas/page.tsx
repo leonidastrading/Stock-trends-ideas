@@ -149,6 +149,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   // Ideas per day (New York dates): every card logged over the last 30 days, whatever the period and filters below.
   const etDay = (iso: string) => toEt(new Date(iso)).date;
   const byDay = perDay(recent.map((c) => etDay(c.createdAt)), toEt(new Date(Date.now() - 29 * 86400_000)).date, today);
+  const promotedByDay = perDay(recent.filter((c) => c.status === "promoted").map((c) => etDay(c.createdAt)), toEt(new Date(Date.now() - 29 * 86400_000)).date, today);
 
   return (
     <>
@@ -166,6 +167,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       {/* All the filters fold away (remembered); tick any number per group, then Apply. */}
       <IdeasFilters days={String(days)} sort={sort} rev={rev} sorts={SORTS} groups={filterGroups} summary={summary} keep={{ penny: sp.penny ?? "" }} />
       <PerDayBars days={byDay} title="Ideas per day, last 30 days" />
+      <PerDayBars days={promotedByDay} title="Promoted ideas per day, last 30 days" unit="promoted idea" />
       {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
       <div className="toolbar" style={{ justifyContent: "space-between" }}><CollapseAll /><Pager params={params} name="page" page={page.page} pages={page.pages} total={page.total} label="cards" hash="#cards" /></div>
       {page.items.map((c) => {
