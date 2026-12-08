@@ -180,8 +180,14 @@ export interface StoredCard {
   costUsd: number | null; status: CardStatus; gateNotes: string[]; primaryTicker: string; sector: string; direction: "long" | "short"; timeLimitDays: number; catalystDate: string | null; rankScore: number;
 }
 
+/** A thesis the AI began with the prompt's own words ("Long or short? Short X: ..."): shown without them, the stored card is unchanged. */
+export const tidyCard = <T>(card: T): T => {
+  const t = (card as { thesis?: unknown })?.thesis;
+  return typeof t === "string" && /^\s*long or short\?\s*/i.test(t) ? { ...card, thesis: t.replace(/^\s*long or short\?\s*/i, "") } : card;
+};
+
 const toCard = (r: Row): StoredCard => ({
-  id: Number(r.id), versionId: Number(r.version_id), createdAt: iso(r.created_at)!, origin: r.origin, kind: r.kind, title: r.title, card: r.card, model: r.model, modelServed: r.model_served,
+  id: Number(r.id), versionId: Number(r.version_id), createdAt: iso(r.created_at)!, origin: r.origin, kind: r.kind, title: r.title, card: tidyCard(r.card), model: r.model, modelServed: r.model_served,
   costUsd: num(r.cost_usd), status: r.status, gateNotes: r.gate_notes ?? [], primaryTicker: r.primary_ticker, sector: r.sector, direction: r.direction, timeLimitDays: Number(r.time_limit_days),
   catalystDate: dstr(r.catalyst_date), rankScore: Number(r.rank_score),
 });
