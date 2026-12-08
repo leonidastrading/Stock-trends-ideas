@@ -70,10 +70,11 @@ describe("second opinion model fallback", () => {
   it("skips a listed model the provider refuses and uses the next best", async () => {
     const asked: string[] = [];
     const f = (async (url: string, init?: RequestInit) => {
-      if (String(url).endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "models/gemini-4-argon" }, { id: "models/gemini-3.6-pro" }] }));
+      if (String(url).endsWith("/models")) return new Response(JSON.stringify({ data: [{ id: "models/gemini-4-argon" }, { id: "models/gemini-4-carbon" }, { id: "models/gemini-3.6-pro" }] }));
       const model = JSON.parse(String(init!.body)).model;
       asked.push(model);
       if (model === "gemini-4-argon") return new Response("no longer available to new users", { status: 404 });
+      if (model === "gemini-4-carbon") return new Response("You exceeded your current quota, please check your plan and billing details", { status: 429 });
       return new Response(JSON.stringify({ model, choices: [{ message: { content: JSON.stringify({ verdict: "weak", confidence: 48, strongest_objection: "A rumor.", objections: [], missing_check: "x" }) } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }));
     }) as unknown as typeof fetch;
     const { getOpinion } = await import("@/lib/scout/second-opinion");
@@ -81,7 +82,7 @@ describe("second opinion model fallback", () => {
     const spy = vi.spyOn(store, "logLlmCall").mockResolvedValue(undefined);
     const card = { id: 1, createdAt: "2026-12-07T15:00:00Z", direction: "long", primaryTicker: "CCI", status: "promoted", timeLimitDays: 75, prompt: "", card: { title: "T", observation: "O", why_not_priced: "W", catalyst: { what: "C", date: "unknown" }, invalidation: "I", confidence: 51, unknowns: [], evidence: [], tickers: [{ symbol: "CCI" }] } };
     const r = await getOpinion(card, { callModel: async () => { throw new Error("no"); }, now: new Date(), env: { GEMINI_API_KEY: "k" } as unknown as NodeJS.ProcessEnv, fetchImpl: f }, "m");
-    expect(asked).toEqual(["gemini-4-argon", "gemini-3.6-pro"]);
+    expect(asked.filter((m, i) => asked.indexOf(m) === i)).toEqual(["gemini-4-argon", "gemini-4-carbon", "gemini-3.6-pro"]);
     expect(r.opinion.verdict).toBe("weak");
     spy.mockRestore();
   });

@@ -106,7 +106,7 @@ export function pickModel(provider: Provider["id"], ids: string[]): string | nul
 const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 2, output: 12 }, xai: { input: 3, output: 15 } };
 
 let chosen: { provider: string; model: string } | null = null;
-/** Models the provider refused (listed, but "no longer available to new users", like gemini-4-argon on 7 Dec 2026). */
+/** Models the provider refused (listed, but "no longer available to new users", or no quota on this key's plan). */
 const refused = new Set<string>();
 
 async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fresh = false): Promise<string> {
@@ -132,8 +132,12 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
   });
   let model = await modelFor(p, env, f);
   let res = await send(model);
-  // A listed model the provider refuses (retired, or closed to new users): skip it and try the next best, up to three.
-  for (let i = 0; i < 3 && (res.status === 404 || res.status === 403) && !env.SECOND_OPINION_MODEL?.trim(); i++) {
+  // A listed model the provider refuses (retired, closed to new users, or no quota on this key's plan, as on 7 Dec 2026
+  // with gemini-4-argon and gemini-4-carbon): skip it and try the next best, up to five.
+  for (let i = 0; i < 5 && !env.SECOND_OPINION_MODEL?.trim(); i++) {
+    if (res.ok) break;
+    const why = res.status === 429 ? await res.clone().text().catch(() => "") : "";
+    if (!(res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why)))) break;
     refused.add(model);
     model = await modelFor(p, env, f, true);
     res = await send(model);
