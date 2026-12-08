@@ -19,11 +19,14 @@ describe("rumor check: pieces", () => {
     expect(items[1].headline).toBe("Recipes & more");
   });
 
-  it("searches on the ticker and the claim's longest words, without forum filler", () => {
+  it("searches on the claim's names and core words, without forum filler or how the posts frame it", () => {
     const t = searchTerms({ claim: "Posters claim Boeing will lose the Air Force tanker contract", tickers: ["BA"] });
-    expect(t.startsWith("BA ")).toBe(true);
+    expect(t.startsWith("boeing ")).toBe(true);
     expect(t).toContain("contract");
     expect(t).not.toMatch(/posters|claim\b/);
+    // 8 Dec 2026: this searched "combination development negative business present" and missed the Reuters story.
+    expect(searchTerms({ claim: "Posters claim Tesla and SpaceX have ended talks on a business combination, which posts present as a negative development for Tesla.", tickers: ["TSLA"] }))
+      .toBe("tesla spacex combination business ended talks");
   });
 
   it("keeps only headlines that share key words with the claim", () => {

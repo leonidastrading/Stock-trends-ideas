@@ -68,10 +68,20 @@ export function parseGoogleNews(xml: string): Evidence[] {
   }).filter((e) => e.headline && e.url && e.at);
 }
 
-/** Pure: the words to search for a rumor (its most distinctive ones, plus tickers). */
+/** How rumor posts frame a claim: words a news headline on the same story would not use. */
+const FRAMING = /^(posters?|users?|redditors?|thread|threads|reportedly|allege\w*|claim\w*|posts?|presents?|presented|present|positive|negative|development|developments|bullish|bearish|suggests?|suggesting|implies|imply|evidence|sign|signs|show|shows|showing|means|could|would|should|might|being|because|while|which|whether|already)$/;
+
+/**
+ * Pure: the words to search for a rumor: its names first (Tesla, SpaceX, OpenAI: the capitalised words), then its
+ * longest other words, leaving out how the posts frame it. Before 8 Dec 2026 the five longest words were used, so
+ * "Tesla and SpaceX have ended talks ..., which posts present as a negative development" searched for
+ * "combination development negative business present" and missed the Reuters story.
+ */
 export function searchTerms(r: Pick<Rumor, "claim" | "tickers">): string {
-  const ws = [...words(r.claim)].filter((w) => !/^(posters?|users?|redditors?|thread|reportedly|allege\w*|claim\w*)$/.test(w)).sort((a, b) => b.length - a.length).slice(0, 5);
-  return [...r.tickers.slice(0, 1), ...ws].join(" ");
+  const all = [...words(r.claim)].filter((w) => !FRAMING.test(w));
+  const names = [...new Set((r.claim.match(/\b[A-Z][A-Za-z0-9&.-]{1,}\b/g) ?? []).map((w) => w.toLowerCase()))].filter((w) => all.includes(w));
+  const rest = all.filter((w) => !names.includes(w)).sort((a, b) => b.length - a.length);
+  return [...names.slice(0, 3), ...rest].slice(0, 6).join(" ");
 }
 
 /** Pure: headlines that share at least `min` key words with the claim (tickers count as words). */
@@ -134,7 +144,7 @@ export async function checkRumors(deps: { data: MarketData | null; callModel: Ca
   for (const r of due) {
     if (deadline - Date.now() < 45_000) break;
     const since = Date.parse(r.createdAt) - 86400_000;
-    const tickerNews = deps.data && r.tickers.length ? await deps.data.getNews(r.tickers.slice(0, 5), new Date(since), deps.now, 60).catch(() => [] as NewsItem[]) : [];
+    const tickerNews = deps.data && r.tickers.length ? await deps.data.getNews(r.tickers.slice(0, 5), new Date(since), deps.now, 200).catch(() => [] as NewsItem[]) : [];
     const items: Evidence[] = [
       ...tickerNews.map((n) => ({ at: n.ts, headline: n.headline, url: n.url, source: n.source || "news" })),
       ...(await googleNews(searchTerms(r), deps.fetchImpl).catch(() => [] as Evidence[])),
