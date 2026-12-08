@@ -115,7 +115,7 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
         layout: { background: { type: lib.ColorType.Solid, color: "transparent" }, textColor: text, fontSize: 12 },
         grid: { vertLines: { color: grid }, horzLines: { color: grid } },
         rightPriceScale: { borderVisible: false, mode: prefs.log ? lib.PriceScaleMode.Logarithmic : lib.PriceScaleMode.Normal },
-        timeScale: { borderVisible: false },
+        timeScale: { borderVisible: false, fixLeftEdge: true },
         crosshair: { mode: lib.CrosshairMode.Normal },
       });
 

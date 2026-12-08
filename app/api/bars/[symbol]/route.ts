@@ -11,7 +11,10 @@ import { addDays, toEt } from "@/lib/time";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Two years of daily bars and the earnings-release dates (SEC 8-K item 2.02) for the scout's own chart. */
+/** The chart's first day: Alpaca's whole-market daily bars start in 2016. */
+const HISTORY_FROM = "2016-01-01";
+
+/** Daily bars from 2016 (as far back as the market data goes) and the earnings-release dates (SEC 8-K item 2.02) for the scout's own chart. */
 export async function GET(request: Request, ctx: { params: Promise<{ symbol: string }> }) {
   if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const sym = decodeURIComponent((await ctx.params).symbol).toUpperCase();
@@ -21,8 +24,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ symbol: str
   const today = toEt(new Date()).date;
   const ua = process.env.SEC_USER_AGENT?.trim();
   const [bars, earn, info] = await Promise.all([
-    panel<{ bars: DailyBar[]; raw: Array<[string, number, number]>; feed: string }>(`chartbars2:${sym}`, 30, async () => {
-      const from = addDays(today, -760);
+    panel<{ bars: DailyBar[]; raw: Array<[string, number, number]>; feed: string }>(`chartbars3:${sym}`, 30, async () => {
+      const from = HISTORY_FROM;
       // Whole-market bars (the free plan allows them up to 15 minutes ago), else IEX alone.
       const [sip, raw, iex] = await Promise.all([
         data.getDailyBars([sym], from, today, { feed: "sip" }).catch(() => null),
@@ -35,7 +38,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ symbol: str
       return { bars: [...mine(sip), ...mine(iex).filter((b) => !have.has(b.date))], raw: mine(raw).map((b) => [b.date, b.c, b.v] as [string, number, number]), feed: "sip" };
     }, 25_000),
     // A failed SEC lookup is not cached (it used to be kept as "no earnings" for 12 hours, leaving the chart without lines).
-    ua ? panel<string[]>(`earndates:${sym}`, 12 * 60, async () => { const d = await fetchEarningsDates(sym, addDays(today, -800), ua); if (d === null) throw new Error("SEC lookup failed"); return d; }, 15_000) : Promise.resolve({ data: [] as string[], error: null }),
+    ua ? panel<string[]>(`earndates2:${sym}`, 12 * 60, async () => { const d = await fetchEarningsDates(sym, HISTORY_FROM, ua); if (d === null) throw new Error("SEC lookup failed"); return d; }, 15_000) : Promise.resolve({ data: [] as string[], error: null }),
     store.symbolInfo([sym]).then((m) => m.get(sym) ?? null).catch(() => null),
   ]);
   if (!bars.data?.bars.length) return NextResponse.json({ error: bars.error ?? "no bars" }, { status: 502 });
@@ -43,7 +46,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ symbol: str
   const onFile = await store.earningsDatesFor(sym).catch(() => [] as string[]);
   // Finnhub's calendar too (foreign companies report on 6-K, which the SEC source does not read). Not cached when it fails.
   const finn = process.env.FINNHUB_API_KEY?.trim()
-    ? await panel<string[]>(`earndates-fh:${sym}`, 12 * 60, async () => { const d = await import("@/lib/sources/earnings-data").then(({ finnhubEarningsDates }) => finnhubEarningsDates(sym, addDays(today, -760), today)); if (d === null) throw new Error("no key"); return d; }, 8_000)
+    ? await panel<string[]>(`earndates-fh:${sym}`, 12 * 60, async () => { const d = await import("@/lib/sources/earnings-data").then(({ finnhubEarningsDates }) => finnhubEarningsDates(sym, HISTORY_FROM, today)); if (d === null) throw new Error("no key"); return d; }, 8_000)
     : { data: [] as string[] };
   // One line per report: the SEC's filing day first, then what is on file, then the calendar's (they differ by a day or two for the same report).
   const earnings = mergeReportDates([earn.data ?? [], onFile, finn.data ?? []]);
