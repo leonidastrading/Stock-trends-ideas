@@ -67,12 +67,13 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean; inbox?: boolean } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness && !peek.inbox) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean; inbox?: boolean; gemini?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness && !peek.inbox && !peek.gemini) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
   let n = 0;
+  if (peek.gemini) for (const line of await import("./second-opinion").then(({ probeGemini }) => probeGemini(process.env)).catch((e) => [`gemini probe failed: ${e instanceof Error ? e.message : e}`])) { console.log(line); n++; }
   if (peek.spend) {
     const { toEt } = await import("../time");
     const today = toEt(new Date()).date, settings = await store.loadSettings();

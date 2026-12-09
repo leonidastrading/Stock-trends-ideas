@@ -102,6 +102,28 @@ export function pickModel(provider: Provider["id"], ids: string[]): string | nul
   return ok[0] ?? null;
 }
 
+/**
+ * A one-word question to each of the best few models, to see which the key can use (paid billing opens the pro
+ * models a free key gets no quota for). Status and the first words of any error only; the key is never logged.
+ */
+export async function probeGemini(env: NodeJS.ProcessEnv, f: typeof fetch = fetch, tries = 4): Promise<string[]> {
+  const p = opinionProvider(env);
+  if (p.id !== "gemini") return [`gemini probe: no GEMINI_API_KEY set (provider ${p.id})`];
+  const auth = { authorization: `Bearer ${env.GEMINI_API_KEY!.trim()}` };
+  const list = await f(`${p.base}/models`, { headers: auth });
+  if (!list.ok) return [`gemini probe: model list HTTP ${list.status}`];
+  let ids = (((await list.json()) as { data?: Array<{ id: string }> }).data ?? []).map((d) => d.id.replace(/^models\//, ""));
+  const out: string[] = [];
+  for (let i = 0; i < tries; i++) {
+    const m = pickModel("gemini", ids);
+    if (!m) break;
+    ids = ids.filter((x) => x !== m);
+    const res = await f(`${p.base}/chat/completions`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ model: m, messages: [{ role: "user", content: "Reply with the one word: ok" }] }), signal: AbortSignal.timeout(60_000) });
+    out.push(`gemini probe ${m}: ${res.ok ? "OK" : `HTTP ${res.status} ${(await res.text()).replace(/\s+/g, " ").slice(0, 160)}`}`);
+  }
+  return out;
+}
+
 /** Rough list prices for the estimate in the AI spend log, $ per million tokens. */
 const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 2, output: 12 }, xai: { input: 3, output: 15 } };
 
