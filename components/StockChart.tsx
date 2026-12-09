@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import TvChart from "@/components/TvChart";
 import { findThreeB, THREE_B, type Bar, type ThreeB } from "@/lib/market/three-b";
 
-interface BarsReply { symbol: string; bars: Bar[]; raw?: Array<[string, number, number]>; feed?: string; earnings: string[]; next: string | null; nextBasis: string | null; error?: string; name?: string | null; ext?: { price: number; pct: number; label: string; at: string | null } | null }
+interface BarsReply { symbol: string; bars: Bar[]; raw?: Array<[string, number, number]>; feed?: string; earnings: string[]; next: string | null; nextBasis: string | null; error?: string; name?: string | null; cards?: Array<{ id: number; direction: "long" | "short"; entryDate: string }>; ext?: { price: number; pct: number; label: string; at: string | null } | null }
 /**
  * The scout's call on this chart: the paper entry when the trade is open, otherwise the day the card (or theme) was
  * written, priced at that day's close when no price is given.
@@ -166,6 +166,12 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
           if (entry.exitPrice) candles.createPriceLine({ price: entry.exitPrice, color: muted, lineWidth: 1, lineStyle: lib.LineStyle.Dotted, axisLabelVisible: true, title: "exit" });
         }
         }
+      }
+      // Every other card the scout wrote on this stock, at its paper entry: just the card number, longs green under the bar, shorts red over it.
+      for (const c of res.cards ?? []) {
+        if (c.id === entry?.cardId) continue;
+        const long = c.direction === "long";
+        marks.push({ time: keyOf(c.entryDate), position: long ? "belowBar" : "aboveBar", color: long ? pos : neg, shape: long ? "arrowUp" : "arrowDown", text: `#${c.id}` });
       }
       // The 3b short setup (daily bars only): peak, first low, the 50% level, and the trade once it starts.
       if (prefs.setup && !prefs.weekly) {
