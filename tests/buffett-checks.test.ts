@@ -45,6 +45,7 @@ describe("second opinion", () => {
     expect(opinionProvider({} as unknown as NodeJS.ProcessEnv).id).toBe("claude");
     expect(pickModel("openai", ["gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-mini", "gpt-5.6-sol", "gpt-realtime-6", "text-embedding-3"])).toBe("gpt-6.1-sol");
     expect(pickModel("gemini", ["models/gemini-3.6-flash", "models/gemini-3.6-pro", "models/gemini-3.6-flash-lite", "models/embedding-001"])).toBe("gemini-3.6-pro");
+    expect(pickModel("gemini", ["models/gemini-3.5-transcribe", "models/gemini-3.4-pro"])).toBe("gemini-3.4-pro");
   });
   it("parses a reply and shows the call before the facts", () => {
     const o = parseOpinion('```json\n{"verdict":"broken","confidence":31.6,"strongest_objection":"Already priced.","objections":["a","b"],"missing_check":"The short interest."}\n```');

@@ -92,7 +92,7 @@ export function pickModel(provider: Provider["id"], ids: string[]): string | nul
   const names = ids.map((i) => i.replace(/^models\//, ""));
   const rules: Record<string, { keep: RegExp; drop: RegExp; boost: RegExp; cut: RegExp }> = {
     openai: { keep: /^gpt-\d/, drop: /mini|nano|audio|realtime|image|tts|transcribe|search|instruct|chat|codex|oss|preview|embedding/i, boost: /pro|sol|astra/i, cut: /luna|terra/i },
-    gemini: { keep: /^gemini-\d/, drop: /lite|image|tts|embedding|live|audio|exp|preview|nano|robotics|computer|native/i, boost: /pro/i, cut: /flash/i },
+    gemini: { keep: /^gemini-\d/, drop: /lite|image|tts|transcribe|speech|embedding|live|audio|exp|preview|nano|robotics|computer|native/i, boost: /pro/i, cut: /flash/i },
     xai: { keep: /^grok-\d/, drop: /image|vision|mini|imagine|code/i, boost: /heavy|reasoning/i, cut: /fast|non-reasoning/i },
   };
   const r = rules[provider];
@@ -141,8 +141,9 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
   // now: wait a little, longer each time, and ask the next best, never marking it refused. Up to six tries.
   const busy = new Set<string>();
   for (let i = 0; i < 6 && !res.ok; i++) {
-    const why = res.status === 429 ? await res.clone().text().catch(() => "") : "";
-    const gone = res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why));
+    const why = res.status === 429 || res.status === 400 ? await res.clone().text().catch(() => "") : "";
+    // A 400 saying the model cannot take this request (gemini-3.5-transcribe on 9 Dec 2026: "Developer instruction is not enabled") is gone too.
+    const gone = res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why)) || (res.status === 400 && /not enabled|not supported|unsupported/i.test(why));
     if ((!gone && res.status !== 503) || (gone && env.SECOND_OPINION_MODEL?.trim())) break;
     if (gone) refused.add(model); else { busy.add(model); await new Promise((r) => setTimeout(r, BUSY.waitMs * (i + 1))); }
     if (!env.SECOND_OPINION_MODEL?.trim()) model = await modelFor(p, env, f, true, busy);
