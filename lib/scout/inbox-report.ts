@@ -87,8 +87,32 @@ export function ageBucket(i: IdeaRec): string {
   return d < 1 ? "under a day old" : d < 3 ? "1-2 days old" : d < 8 ? "3-7 days old" : d < 31 ? "8-30 days old" : "over 30 days old";
 }
 
+/** Channels that reach the inbox under more than one name (Vadim, 9 Dec: tradingfraternity is The Stock Market's channel). */
+const CHANNEL_ALIAS: Record<string, Record<string, string>> = { youtube: { tradingfraternity: "thestockmarket", realeismanplaybook: "eismanplaybook" }, discord: { itm: "inthemoney", martinshkreli: "shkreli", wallstreetbets: "wsb" } };
+/** Discord servers, matched from the start of the name with its dashes removed ("dumb-money" is "dumbmoney"). */
+const DISCORD_SERVERS = ["dumbmoney", "inthemoney", "itm", "martinshkreli", "shkreli", "wallstreetbets", "wsb", "meetkevin", "scraper"];
+const PLATFORM_NAME: Record<string, string> = { youtube: "YouTube", discord: "Discord", reddit: "Reddit", website: "Website" };
+
+/**
+ * Pure: the channel a bot's files come from, so a channel's many file names count together: the platform and the
+ * channel, server or subreddit, without the video title, the AI that summarized it (grok, muse) or a numbered part.
+ * "youtube-thestockmarket-capex-cycle-is-over-12-8-muse" and "youtube-tradingfraternity" are both "YouTube · thestockmarket".
+ */
+export function channelOf(bot: string): string {
+  const b = bot.trim().toLowerCase();
+  const m = b.match(/^(youtube|discord|reddit|website)(?:-(.*))?$/);
+  if (!m) return b.replace(/-\d+$/, "") || bot;
+  const rest = (m[2] ?? "").replace(/(-(grok|muse|discord|stonks|youtube))+$/, "").replace(/(-\d+)+$/, "");
+  let ch = "";
+  if (m[1] === "discord") { const flat = rest.replace(/-/g, ""); ch = DISCORD_SERVERS.find((x) => flat.startsWith(x)) ?? rest.split("-")[0]; }
+  else ch = rest.split("-")[0];
+  ch = CHANNEL_ALIAS[m[1]]?.[ch] ?? ch;
+  return `${PLATFORM_NAME[m[1]]} · ${ch && !/^\d+$/.test(ch) ? ch : "channel not named"}`;
+}
+
 /** The ways to slice the inbox, in the order the results page shows them. */
 export const DIMENSIONS: Array<{ id: string; title: string; about: string; keys: (i: IdeaRec) => string[] }> = [
+  { id: "channel", title: "Channel", about: "the bot's files from one channel, server or subreddit counted together, whatever the video title, the AI that summarized it or the part number in the file name", keys: (i) => [channelOf(i.bot)] },
   { id: "bot", title: "Bot", about: "from the file name (YYYY-MM-DD-<bot>.json)", keys: (i) => [i.bot] },
   { id: "author", title: "Author or channel", about: "who made or reported the idea, as the file or the document says (case and a leading @ ignored)", keys: (i) => [i.author ? (i.authorKey ?? i.author) : "not given"] },
   { id: "type", title: "Kind of source", about: "the idea's own source: declared, else read from its link", keys: (i) => [i.sourceType ?? "not given"] },
