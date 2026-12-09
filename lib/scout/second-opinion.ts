@@ -106,8 +106,13 @@ export function pickModel(provider: Provider["id"], ids: string[]): string | nul
 const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 2, output: 12 }, xai: { input: 3, output: 15 } };
 
 let chosen: { provider: string; model: string } | null = null;
-/** Models the provider refused (listed, but "no longer available to new users", or no quota on this key's plan). */
-const refused = new Set<string>();
+/**
+ * Models the provider refused (listed, but "no longer available to new users", or no quota left on this key's plan),
+ * for the rest of Google's day (quotas reset at midnight Pacific): a model out of today's free quota is asked again tomorrow.
+ */
+const refusedOn = new Map<string, string>();
+const pacificDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const refused = { has: (m: string) => refusedOn.get(m) === pacificDay(), add: (m: string) => void refusedOn.set(m, pacificDay()) };
 /** The wait before asking again after an overloaded reply (503), times the attempt; tests set it to 0. */
 export const BUSY = { waitMs: 3000 };
 
@@ -136,17 +141,19 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
   });
   let model = await modelFor(p, env, f);
   let res = await send(model);
-  // A listed model the provider refuses (retired, closed to new users, or no quota on this key's plan, as on 7 Dec 2026
-  // with gemini-4-argon and gemini-4-carbon) is skipped for good. An overloaded one (503, as on 8 Dec) is busy only for
-  // now: wait a little, longer each time, and ask the next best, never marking it refused. Up to six tries.
-  const busy = new Set<string>();
-  for (let i = 0; i < 6 && !res.ok; i++) {
+  // A listed model the provider refuses (retired, closed to new users, or out of quota on this key's plan, as on 7 Dec
+  // 2026 with gemini-4-argon and gemini-4-carbon) is skipped for the rest of the day. A busy one (503 overloaded, as on
+  // 8 Dec, or a per-minute rate limit) is skipped for this card only, after a short wait that grows each time. Up to ten
+  // tries, enough to reach the older models when the newer ones are out of today's quota.
+  const busy = new Set<string>(), pinned = !!env.SECOND_OPINION_MODEL?.trim();
+  for (let i = 0; i < 10 && !res.ok; i++) {
     const why = res.status === 429 || res.status === 400 ? await res.clone().text().catch(() => "") : "";
-    // A 400 saying the model cannot take this request (gemini-3.5-transcribe on 9 Dec 2026: "Developer instruction is not enabled") is gone too.
-    const gone = res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why)) || (res.status === 400 && /not enabled|not supported|unsupported/i.test(why));
-    if ((!gone && res.status !== 503) || (gone && env.SECOND_OPINION_MODEL?.trim())) break;
+    const wait = res.status === 503 || (res.status === 429 && /PerMinute/i.test(why));
+    // A 400 saying the model cannot take this request (gemini-3.5-transcribe on 9 Dec: "Developer instruction is not enabled") is gone too.
+    const gone = !wait && (res.status === 404 || res.status === 403 || (res.status === 429 && /quota|plan|billing/i.test(why)) || (res.status === 400 && /not enabled|not supported|unsupported/i.test(why)));
+    if ((!gone && !wait) || (gone && pinned)) break;
     if (gone) refused.add(model); else { busy.add(model); await new Promise((r) => setTimeout(r, BUSY.waitMs * (i + 1))); }
-    if (!env.SECOND_OPINION_MODEL?.trim()) model = await modelFor(p, env, f, true, busy);
+    if (!pinned) model = await modelFor(p, env, f, true, busy);
     res = await send(model);
   }
   if (!res.ok) throw new Error(`${p.label} ${model}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
