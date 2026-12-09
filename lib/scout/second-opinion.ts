@@ -154,11 +154,15 @@ async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fr
 }
 
 /** One call to an OpenAI-style chat endpoint (OpenAI, Gemini's and xAI's compatible ones), JSON reply. */
-async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: typeof fetch): Promise<{ text: string; model: string; usage: { input_tokens: number; output_tokens: number }; costUsd: number | null }> {
+/** What to ask the other company's AI: its instructions and the JSON shape of its reply (the second opinion by default). */
+export interface Ask { system: string; schema: Record<string, unknown>; name: string }
+const OPINION_ASK: Ask = { system: SECOND_OPINION_PROMPT, schema: SECOND_OPINION_SCHEMA as unknown as Record<string, unknown>, name: "second_opinion" };
+
+export async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: typeof fetch, ask: Ask = OPINION_ASK): Promise<{ text: string; model: string; usage: { input_tokens: number; output_tokens: number }; costUsd: number | null }> {
   const send = async (model: string) => f(`${p.base}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${env[p.keyVar!]!.trim()}` },
-    body: JSON.stringify({ model, messages: [{ role: "system", content: SECOND_OPINION_PROMPT }, { role: "user", content: user }], response_format: { type: "json_schema", json_schema: { name: "second_opinion", strict: true, schema: SECOND_OPINION_SCHEMA } } }),
+    body: JSON.stringify({ model, messages: [{ role: "system", content: ask.system }, { role: "user", content: user }], response_format: { type: "json_schema", json_schema: { name: ask.name, strict: true, schema: ask.schema } } }),
     signal: AbortSignal.timeout(180_000),
   });
   let model = await modelFor(p, env, f);

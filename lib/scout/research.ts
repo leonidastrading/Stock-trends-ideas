@@ -288,6 +288,32 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   }
   card = { ...card, origin: input.origin };
 
+  // Fact check (lib/scout/fact-check.ts): another company's AI lists what is factually wrong in the draft; the scout gets
+  // one rewrite, and the rewritten card goes through every check below like any other.
+  let factCheck: import("./fact-check").StoredFactCheck | null = null;
+  const factNotes: string[] = [];
+  {
+    const fc = await import("./fact-check");
+    const left = deps.finishBy ? deps.finishBy - Date.now() - 60_000 : Infinity;
+    const got = await fc.checkFacts(card, prompt, deps, settings.dailyCapUsd, Math.min(120_000, left));
+    if ("skipped" in got) { if (got.skipped) factNotes.push(got.skipped); }
+    else {
+      const draft = card;
+      let rewritten = false, again: Awaited<ReturnType<typeof fc.rethink>> = null;
+      if (got.result.errors.length) {
+        again = await fc.rethink(deps.callModel, settings.model, settings.effort, prompt, replyText, got.result.errors, et.date);
+        if (again) {
+          try {
+            card = { ...parseCard(again.text), origin: input.origin };
+            replyText = again.text; costUsd += again.costUsd ?? 0; rewritten = true;
+          } catch { /* an unusable rewrite: the draft stands, and the note says so */ }
+        }
+      }
+      factCheck = { result: got.result, draft, rewritten, rethinkInput: again?.input ?? null, rethinkReply: again?.text ?? null, rethinkCost: again?.costUsd ?? null };
+      factNotes.push(fc.factCheckNote(got.result.provider.label, got.result.model, got.result.errors, got.result.errors.length ? rewritten : null));
+    }
+  }
+
   // Each ticker must still mean the company named (symbols get reused: SATS was EchoStar, now a Strive preferred).
   const identity = await verifyTickers(card, deps);
   card = identity.card;
@@ -314,6 +340,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
   if (identity.notes.length) gated = { ...gated, notes: [...identity.notes, ...gated.notes] };
+  if (factNotes.length) gated = { ...gated, notes: [...gated.notes, ...factNotes] };
   if (identity.noValidTicker) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, "not promoted: none of the card's tickers is the company's own stock (see the ticker check), so it is not tracked or scored"] };
   // No US price history for a listed symbol (NTZ, card #746): the call could never be tracked or scored, so no card is
   // written (4 Dec 2026, Vadim's choice). A stock that is not listed yet keeps its card: the listing watch follows it once it trades.
@@ -354,6 +381,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     status: gated.status, gateNotes: gated.notes, catalystDate: cDate, rankScore: rankScore(gated.card),
   });
   const candidate = await store.addCandidate({ ...base, outcome: "card", reason: gated.status, cardId: stored.id });
+  if (factCheck) await import("./fact-check").then(({ saveFactCheck }) => saveFactCheck(stored.id, factCheck!)).catch((err) => console.error(`fact check not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
   if (opinion) await import("./second-opinion").then(({ saveOpinion }) => saveOpinion(stored.id, gated.card.confidence, opinion!)).catch((err) => console.error(`second opinion not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
   // The exact file the idea came from, written once with the card, so results can be scored by source file and bot.
   {

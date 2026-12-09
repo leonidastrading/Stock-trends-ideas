@@ -1418,6 +1418,15 @@ CREATE TABLE IF NOT EXISTS scout_lessons (
 CREATE OR REPLACE TRIGGER scout_lessons_ro BEFORE UPDATE OR DELETE ON scout_lessons FOR EACH ROW EXECUTE FUNCTION forbid_change();
 ALTER TABLE scout_lessons ADD COLUMN IF NOT EXISTS missed_n int;
 
+-- Fact checks (lib/scout/fact-check.ts): before a card is logged, another company's AI lists what is factually wrong
+-- in the draft and the scout rewrites it once. The draft, the list and both prompts and replies. Append-only.
+CREATE TABLE IF NOT EXISTS fact_checks (
+  card_id bigint PRIMARY KEY REFERENCES cards(id), at timestamptz NOT NULL DEFAULT now(), provider text, model text,
+  errors jsonb NOT NULL, draft jsonb, rewritten boolean, check_input text, check_reply text, check_cost double precision,
+  rethink_input text, rethink_reply text, rethink_cost double precision
+);
+CREATE OR REPLACE TRIGGER fact_checks_ro BEFORE UPDATE OR DELETE ON fact_checks FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
 -- Second opinions (lib/scout/second-opinion.ts): another AI argues each new card is wrong and gives its own odds,
 -- from the facts the card's writer was shown. Never changes a card. Append-only.
 CREATE TABLE IF NOT EXISTS second_opinions (

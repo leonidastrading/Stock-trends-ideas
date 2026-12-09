@@ -111,6 +111,8 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const lossReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, worst_pct, worst_date::text AS worst_date, at FROM loss_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
   // What the card left on the table, when the stock went on to give far more than the closed trade made (lib/scout/missed-review.ts).
   const missedReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, exit_pct, best_pct, best_date::text AS best_date, at FROM missed_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
+  // The fact check before the card was logged, and whether the scout rewrote it (lib/scout/fact-check.ts).
+  const factCheck = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT provider, model, errors, draft, rewritten, at FROM fact_checks WHERE card_id = $1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
   // Another AI's case against the card, and (90 days after entry) whether its facts happened: records, never changes.
   const [opinion, thesisCheck] = hasDatabase() ? await import("@/lib/db").then(({ query }) => Promise.all([
     query(`SELECT provider, model, verdict, confidence, strongest_objection, objections, missing_check, at FROM second_opinions WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
@@ -156,6 +158,19 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             <div className="small muted">Written by the scout&apos;s loss review {fmtEtAgo(lossReview.at instanceof Date ? lossReview.at.toISOString() : lossReview.at)}. It changes no card or score; the scout draws its <a href="/signals#lessons">lessons</a> from these reviews.</div>
           </div>
         )}
+        {factCheck && (factCheck.errors as unknown[]).length > 0 && (() => {
+          const errs = factCheck.errors as Array<{ quote: string; kind: string; problem: string; facts_say: string }>;
+          const draft = factCheck.draft as { direction?: string; confidence?: number; title?: string } | null;
+          return (
+            <div className="loss-review">
+              <div className="loss-review-label">Fact check before logging · {errs.length} {errs.length === 1 ? "point" : "points"} · {String(factCheck.model)}</div>
+              <ol className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
+                {errs.map((e, i) => <li key={i}><b>&ldquo;{e.quote}&rdquo;</b>: {e.problem} <span className="muted">The facts said: {e.facts_say}</span></li>)}
+              </ol>
+              <div className="small">{factCheck.rewritten ? <>The scout checked each point and rewrote the card{draft ? <> (draft: {String(draft.direction ?? "").toUpperCase()}, confidence {draft.confidence ?? "n/a"}{draft.title && draft.title !== c.card.title ? <>, &ldquo;{draft.title}&rdquo;</> : null})</> : null}. Points it kept are answered under Unknowns (&ldquo;Fact check: …&rdquo;).</> : "The rewrite failed, so this is the draft card."}</div>
+            </div>
+          );
+        })()}
         {missedReview && (
           <div className="loss-review">
             <div className="loss-review-label">What the card left on the table · closed {pct(Number(missedReview.exit_pct))}, best +{Number(missedReview.best_pct).toFixed(1)}% ({String(missedReview.best_date).slice(0, 10)})</div>

@@ -27,6 +27,7 @@ import { REVIEW_JSON_SCHEMA, REVIEW_SYSTEM_PROMPT } from "./review";
 import { LOSS_REVIEW_PROMPT, LOSS_REVIEW_SCHEMA } from "./loss-review";
 import { LESSONS_PROMPT, LESSONS_SCHEMA } from "./lessons";
 import { MISSED_REVIEW_PROMPT, MISSED_REVIEW_SCHEMA } from "./missed-review";
+import { FACT_CHECK_PROMPT, FACT_CHECK_SCHEMA } from "./fact-check";
 import { STORY_JSON_SCHEMA, STORY_SYSTEM_PROMPT } from "./stories";
 import { SECOND_OPINION_PROMPT, SECOND_OPINION_SCHEMA } from "./second-opinion";
 import { THESIS_CHECK_PROMPT, THESIS_CHECK_SCHEMA } from "./thesis-check";
@@ -41,11 +42,13 @@ export interface ModelReply {
   costUsd: number | null;
 }
 
-export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check";
+export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink";
 export type CallModel = (args: { model: string; effort: Effort; user: string; purpose?: Purpose; images?: Array<{ mediaType: string; data: string }> }) => Promise<ModelReply>;
 
 const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown> }> = {
   research: { system: SYSTEM_PROMPT, schema: CARD_JSON_SCHEMA as unknown as Record<string, unknown> },
+  rethink: { system: SYSTEM_PROMPT, schema: CARD_JSON_SCHEMA as unknown as Record<string, unknown> },
+  fact_check: { system: FACT_CHECK_PROMPT, schema: FACT_CHECK_SCHEMA as unknown as Record<string, unknown> },
   triage: { system: TRIAGE_SYSTEM_PROMPT, schema: TRIAGE_JSON_SCHEMA as unknown as Record<string, unknown> },
   stories: { system: STORY_SYSTEM_PROMPT, schema: STORY_JSON_SCHEMA as unknown as Record<string, unknown> },
   review: { system: REVIEW_SYSTEM_PROMPT, schema: REVIEW_JSON_SCHEMA as unknown as Record<string, unknown> },
