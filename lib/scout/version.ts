@@ -14,7 +14,7 @@ import { KNOWN_REVISION } from "./known";
 import { PRICE_CHECK_REVISION } from "./price-check";
 import { CALL_REVISION } from "./earnings-call";
 import { LESSONS_PROMPT, LESSONS_REVISION, LESSONS_SCHEMA, LESSONS_USE, LESSON_MIN_CARDS, WINNER_GAIN_PCT } from "./lessons";
-import { SECOND_OPINION_PROMPT, SECOND_OPINION_SCHEMA } from "./second-opinion";
+import { SECOND_OPINION_PROMPT, SECOND_OPINION_VETO, SECOND_OPINION_SCHEMA } from "./second-opinion";
 import { LOSS_REVIEW_PROMPT, LOSS_REVIEW_SCHEMA, LOSS_REVIEW_VERSION, LOSS_TRIGGER_PCT } from "./loss-review";
 import { MISSED_REVIEW_PROMPT, MISSED_REVIEW_SCHEMA, MISSED_REVIEW_VERSION, MISSED_TRIGGER_PTS } from "./missed-review";
 
@@ -51,7 +51,7 @@ const LESSONS_SPEC = {
 };
 
 /** A card another AI calls "broken" before it is logged is logged but not promoted (lib/scout/second-opinion.ts). */
-const SECOND_OPINION_GATE = { since: "2026-12-07", asks: "every card, before it is logged", blocks: "broken: posted, not promoted; the note says fully or partly",  prompt: SECOND_OPINION_PROMPT, schema: SECOND_OPINION_SCHEMA, providers: ["OPENAI_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY"] };
+const SECOND_OPINION_GATE = { since: "2026-12-07", asks: "every card, before it is logged", blocks: SECOND_OPINION_VETO ? "broken: posted, not promoted; the note says fully or partly" : "nothing since 2026-12-09: a record only, written after the card",  prompt: SECOND_OPINION_PROMPT, schema: SECOND_OPINION_SCHEMA, providers: ["OPENAI_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY"] };
 
 export function versionSpec(model: string, effort: string) {
   return { model, effort, systemPrompt: SYSTEM_PROMPT, replySchema: CARD_JSON_SCHEMA, triagePrompt: TRIAGE_SYSTEM_PROMPT, triageSchema: TRIAGE_JSON_SCHEMA, storyPrompt: STORY_SYSTEM_PROMPT, storySchema: STORY_JSON_SCHEMA, inboxPrompt: INBOX_SYSTEM_PROMPT, inboxSchema: INBOX_JSON_SCHEMA, rules: SCOUT, sources: SOURCE_IDS, sourceRevisions: SOURCE_REVISIONS, sectors: SECTORS, universe: UNIVERSE, peers: PEERS_REVISION, known: KNOWN_REVISION, priceCheck: PRICE_CHECK_REVISION, probeTerm: 2, earningsCall: CALL_REVISION, shareCount: SHARE_COUNT_REVISION, routing: { light: LIGHT_MODEL, purposes: LIGHT_PURPOSES }, exitRule: EXIT_RULE, entryRule: { id: ENTRY_RULE, rule: ENTRY_RULE_TEXT, price: "last trade", maxTradeAgeMin: 20 }, deadlineFromEntrySince: DEADLINE_FROM_ENTRY_SINCE, book: { notShortableSince: NOT_SHORTABLE_SINCE }, lessons: LESSONS_SPEC, secondOpinionGate: SECOND_OPINION_GATE };

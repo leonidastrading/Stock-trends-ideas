@@ -335,8 +335,9 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
 
   // The second opinion, before the card is logged: "broken" means posted but not promoted, and the card says whether
   // the other AI was the full reason or only part of it (other checks held it back too).
+  // Off since 9 Dec 2026 (SECOND_OPINION_VETO): the background job writes the opinion afterwards, as a record only.
   let opinion: import("./second-opinion").OpinionResult | null = null;
-  {
+  if ((await import("./second-opinion")).SECOND_OPINION_VETO) {
     const { opinionBeforeCard, brokenNote } = await import("./second-opinion");
     const left = deps.finishBy ? deps.finishBy - Date.now() - 20_000 : Infinity;
     const got = await opinionBeforeCard({ id: 0, createdAt: deps.now.toISOString(), direction: gated.card.direction, primaryTicker: gated.card.tickers[0].symbol, status: gated.status, timeLimitDays: gated.card.time_limit_days, prompt, card: gated.card }, deps, settings.model, settings.dailyCapUsd, Math.min(120_000, left));

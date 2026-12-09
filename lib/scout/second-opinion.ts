@@ -261,6 +261,14 @@ export const brokenNote = (r: Pick<OpinionResult, "provider" | "model" | "opinio
     : `not promoted, fully because of ${r.provider.label}: it called the card broken (${r.model}); it passed every other check: ${r.opinion.strongest_objection}`).slice(0, 700);
 
 /**
+ * Whether a "broken" second opinion holds a card back. Off from 9 Dec 2026 (Vadim: "it feels like if it were up gemini
+ * every card would be rejected and we would have no trades"): in its first two days Gemini called 89 cards broken and
+ * 51 weak, none sound, and the cards it vetoed did no worse. The opinion is still written for every card, as a record
+ * (the background job), so the veto can be judged and switched back on if its broken calls turn out to do worse.
+ */
+export const SECOND_OPINION_VETO = false;
+
+/**
  * The second opinion as a gate (Vadim, 7 Dec 2026: "can make a card still just dont promote it if gemini rejects it"):
  * asked before a card that would be tracked is logged; "broken" means the card is logged but not promoted. Only another
  * company's AI is a gate: with no OpenAI, Gemini or xAI key, Claude's opinion is a record only. When it
