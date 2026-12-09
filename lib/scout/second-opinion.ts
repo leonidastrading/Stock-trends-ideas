@@ -179,10 +179,13 @@ async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: ty
     res = await send(model);
   }
   if (!res.ok) throw new Error(`${p.label} ${model}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
-  const body = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string | null; refusal?: string | null } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+  const body = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string | null; refusal?: string | null } }>; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
   const msg = body.choices?.[0]?.message;
   if (!msg?.content) throw new Error(`${p.label} ${model}: empty reply${msg?.refusal ? ` (refused: ${msg.refusal.slice(0, 120)})` : ""}`);
-  const usage = { input_tokens: body.usage?.prompt_tokens ?? 0, output_tokens: body.usage?.completion_tokens ?? 0 };
+  // Gemini leaves its thinking out of completion_tokens but bills it as output: it is the rest of total_tokens.
+  const inTok = body.usage?.prompt_tokens ?? 0, outTok = body.usage?.completion_tokens ?? 0;
+  const thinking = Math.max(0, (body.usage?.total_tokens ?? 0) - inTok - outTok);
+  const usage = { input_tokens: inTok, output_tokens: outTok + thinking, ...(thinking ? { thinking_tokens: thinking } : {}) };
   const pr = PRICE[p.id];
   return { text: msg.content, model: body.model ?? model, usage, costUsd: pr ? Math.round(((usage.input_tokens * pr.input + usage.output_tokens * pr.output) / 1e6) * 1e4) / 1e4 : null };
 }
