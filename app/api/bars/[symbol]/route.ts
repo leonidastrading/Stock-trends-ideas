@@ -56,8 +56,9 @@ export async function GET(request: Request, ctx: { params: Promise<{ symbol: str
     info?.name ? Promise.resolve(info.name) : (data.getAsset?.(sym) ?? Promise.resolve(null)).then((a) => a?.name ?? null).catch(() => null),
     import("@/lib/market/quotes").then(({ quote }) => quote(sym, 4000)).catch(() => null),
   ]);
-  // Every card the scout wrote on this stock, marked on the chart at its paper entry.
-  const cards = await import("@/lib/db").then(({ query }) => query(`SELECT c.id, c.direction, t.entry_date::text AS entry_date FROM cards c JOIN tracks t ON t.card_id = c.id WHERE c.primary_ticker = $1 AND t.entry_date IS NOT NULL ORDER BY c.id`, [sym]))
+  // Every card the scout wrote on this stock, marked at its paper entry, or the day it was written until it has one
+  // (a card written before the open gets its open price after the close, from the day's bar).
+  const cards = await import("@/lib/db").then(({ query }) => query(`SELECT c.id, c.direction, coalesce(t.entry_date, (c.created_at AT TIME ZONE 'America/New_York')::date)::text AS entry_date FROM cards c LEFT JOIN tracks t ON t.card_id = c.id WHERE c.primary_ticker = $1 ORDER BY c.id`, [sym]))
     .then((rows) => rows.map((r) => ({ id: Number(r.id), direction: r.direction as "long" | "short", entryDate: String(r.entry_date) })))
     .catch(() => []);
   const ext = q && q.extPct !== null && q.extPct !== undefined ? { price: q.price, pct: q.extPct, label: q.extLabel ?? "after hours", at: q.at } : null;

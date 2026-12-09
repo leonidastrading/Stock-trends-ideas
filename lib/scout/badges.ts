@@ -37,9 +37,9 @@ export async function badgeCounts(since: Partial<Record<BadgeTab, string>>, now 
   add("earnings", (s) => n(`SELECT count(*) AS n FROM earnings_scans WHERE setup IS NOT NULL AND created_at > $1`, s));
   // The News feed's shared copy (no extra calls): new headlines since the tab was last opened.
   add("news", async (s) => {
-    // Only the top stories (big moves, events, your card stocks, pile-ups, Trump), not every headline.
-    const { isTopStory, newsFeed } = await import("./newsfeed");
-    return (await newsFeed(now)).filter((x) => isTopStory(x) && Date.parse(x.at) > Date.parse(s)).length;
+    // Only the top 10 at the top of the News tab (Vadim, 9 Dec: "the notifications should only be for the top 10 news").
+    const [{ newsFeed }, { topNews }] = await Promise.all([import("./newsfeed"), import("./top-news")]);
+    return (await topNews(await newsFeed(now), now)).picks.filter((p) => Date.parse(p.at) > Date.parse(s)).length;
   });
   await Promise.all(jobs);
   return out;

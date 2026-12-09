@@ -36,9 +36,19 @@ export function dueSlot(minutes: number, taken: Set<string>): Slot | null {
   return last && !taken.has(last.key) ? last.key : null;
 }
 
+/**
+ * Pure: a tokenized stock on Stocktwits' list (NVDA.X, "NVIDIA Tokenized Stock (Robinhood)", listed as crypto) shown as
+ * the US stock it tracks, so it gets its chart, cards and research; the snapshot's price stays the token's.
+ */
+export function untokenize(i: StItem): StItem {
+  if (!/\.X$/i.test(i.symbol) || !/tokeni[sz]ed/i.test(i.name ?? "")) return i;
+  const base = i.symbol.replace(/\.X$/i, "").toUpperCase();
+  return { ...i, symbol: base, exchange: null, name: `${(i.name ?? base).replace(/\s*tokeni[sz]ed stock.*$/i, "").trim() || base} (trending on Stocktwits as the tokenized ${i.symbol})` };
+}
+
 const toSnap = (r: Record<string, unknown>): StSnapshot => ({
   id: Number(r.id), date: r.et_date instanceof Date ? r.et_date.toISOString().slice(0, 10) : String(r.et_date).slice(0, 10), slot: r.slot as Slot, takenAt: new Date(r.taken_at as string).toISOString(),
-  market: (r.market as StSnapshot["market"]) ?? [], items: (r.items as StItem[]) ?? [],
+  market: (r.market as StSnapshot["market"]) ?? [], items: ((r.items as StItem[]) ?? []).map(untokenize),
 });
 
 export async function stSnapshots(limit = 30): Promise<StSnapshot[]> {
