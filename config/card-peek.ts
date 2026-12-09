@@ -5,7 +5,7 @@
  * stocks is logged too (to answer "why was there no card on X"). The log is the Vercel project's own.
  */
 export const CARD_PEEK = {
-  rev: 20, ids: [] as number[],
+  rev: 21, ids: [] as number[],
   /** Also log the scout's latest lessons set (lib/scout/lessons.ts), one lesson a line. */
   lessons: false,
   /** Also log every earnings-drift row that was measured again on the report day (first numbers against corrected ones). */
@@ -21,5 +21,7 @@ export const CARD_PEEK = {
   /** Also log each inbox file read in the last day: ideas stored, with a result, with a card, never researched. */
   inbox: false,
   /** Also ask the best few Gemini models one word each and log which ones the key can use (checks paid billing). */
-  gemini: true,
+  gemini: false,
+  /** Stocks whose chart bars to log (count, first and last day, month-end closes). */
+  bars: ["ANDG"] as string[],
 };

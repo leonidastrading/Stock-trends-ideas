@@ -122,7 +122,9 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const earn = hasDatabase() ? await import("@/lib/scout/earnings-gap").then(async ({ reportDatesFor, earningsGap, gapLine, earningsPlay }) => {
     const g = earningsGap((await reportDatesFor([c.primaryTicker])).get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, track?.deadlineDate ?? null);
     const play = earningsPlay(k.catalyst, g.report);
-    return { g, play, line: `${gapLine(g, false)}${play === null ? "" : play ? " · an earnings play (the report is the catalyst)" : " · not an earnings play"}` };
+    // A report after the time limit cannot be the trade's catalyst, whatever the catalyst text says (#955).
+    const after = play && g.beforeLimit === false;
+    return { g, play, line: `${gapLine(g, false)}${play === null ? "" : after ? " · not an earnings play (the report falls after the time limit)" : play ? " · an earnings play (the report is the catalyst)" : " · not an earnings play"}` };
   }).catch(() => null) : null;
   return (
     <CardCollapse id={c.id} startOpen={startOpen}>
