@@ -196,8 +196,11 @@ Content-Type: application/json
   );
 }
 
-function summary(o: Array<{ outcome: string }>): string {
+function summary(o: Array<{ outcome: string }>): React.ReactNode {
   const n = (re: RegExp) => o.filter((x) => re.test(x.outcome)).length;
   const parts = [[n(/card: promoted/), "promoted"], [n(/card: late/), "late"], [n(/card: not_promoted/), "not promoted"], [n(/^rejected/), "rejected"], [n(/^(error|capped)/), "failed"]] as const;
-  return parts.filter(([k]) => k > 0).map(([k, w]) => `${k} ${w}`).join(" · ") || `${o.length} idea(s)`;
+  const shown = parts.filter(([k]) => k > 0);
+  if (!shown.length) return `${o.length} idea(s)`;
+  // Promoted in green.
+  return shown.map(([k, w], i) => <span key={w}>{i ? " · " : ""}{w === "promoted" ? <span className="pos">{k} promoted</span> : `${k} ${w}`}</span>);
 }
