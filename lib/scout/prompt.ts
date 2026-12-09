@@ -35,6 +35,8 @@ export interface PromptInput {
   kindHint: string | null;
   tickersHint: string[];
   observation: string | null;
+  /** An imported idea's source (a bot's file, a stream, pasted text, a website): it is not Vadim's own observation. */
+  from?: string;
   /** Story context from the story desk, when the candidate is a story trade. */
   context?: string;
   today: string;
@@ -52,10 +54,10 @@ function fmtSignal(s: Signal): string {
 
 export function buildUserPrompt(p: PromptInput): string {
   const lines: string[] = [];
-  lines.push(`Today: ${p.today}. Origin: ${p.origin === "human" ? "human (Vadim noticed this himself)" : "scout (found by the daily scan)"}.`);
+  lines.push(`Today: ${p.today}. Origin: ${p.from ? `${p.from} Not Vadim's own observation: wherever the card says where the idea or a fact or check in it came from, name this source exactly (the platform and the community, channel or account, and the bot or AI that passed it on), never Vadim` : p.origin === "human" ? "human (Vadim noticed this himself)" : "scout (found by the daily scan)"}.`);
   if (p.market) lines.push(p.market);
   lines.push(`Candidate term: "${p.term}"${p.kindHint ? `; kind hint: ${p.kindHint}` : ""}${p.tickersHint.length ? `; linked tickers on the watch-list: ${p.tickersHint.join(", ")}` : ""}.`);
-  if (p.observation) lines.push(`\nVadim's observation, in his words:\n"""${p.observation}"""`);
+  if (p.observation) lines.push(p.from ? `\nThe idea as that source gave it (its words, not Vadim's):\n"""${p.observation}"""` : `\nVadim's observation, in his words:\n"""${p.observation}"""`);
   if (p.context) lines.push(`\nStory desk context (the trade to write up; keep its direction and ticker unless the measurements contradict it):\n${p.context}`);
   if (p.trigger?.length) lines.push(`\nWhy the scan flagged it:\n${p.trigger.map(fmtSignal).join("\n")}`);
   lines.push("\nMeasurements from the scout's sources (the only admissible evidence):");

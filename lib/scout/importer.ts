@@ -179,10 +179,36 @@ export function provenanceOf(it: ImportItem, label: string, file?: SourceFile | 
   return { kind, path: file?.path ?? null, sha: file?.sha ?? null, repo: file?.repo ?? null, label, term: importTerm(it) };
 }
 
+/** Platforms a file name, bot name or an idea's sources can name, as written in a card. */
+const PLATFORMS: Array<[RegExp, string]> = [
+  [/discord/i, "Discord"], [/reddit|(^|[^a-z])r\/\w/i, "Reddit"], [/youtube|(^|[^a-z])yt([^a-z]|$)/i, "YouTube"], [/stocktwits/i, "Stocktwits"],
+  [/twitter|(^|[^a-z])x\.com|(^|[-_ ])x([-_ ]|$)/i, "X (Twitter)"], [/telegram/i, "Telegram"], [/substack/i, "Substack"], [/tiktok/i, "TikTok"],
+  [/seeking ?alpha/i, "Seeking Alpha"], [/twitch/i, "Twitch"], [/podcast/i, "a podcast"], [/grok/i, "Grok"], [/chatgpt|openai/i, "ChatGPT"], [/gemini/i, "Gemini"], [/perplexity/i, "Perplexity"],
+];
+
+/**
+ * Pure: where an imported idea came from, in full, for the research prompt: the platform, the file (whose name says
+ * the community, channel or account) and the idea's own sources. None of these ideas is Vadim's own observation, so
+ * the card must credit its claims and checks to this source by name (card #947 wrote "Vadim checked the price" for a
+ * Discord chat read by a bot).
+ */
+export function ideaSource(it: Pick<ImportItem, "source" | "sources">, label: string, file?: SourceFile | null): string {
+  const name = (file?.path ?? label).split("/").pop()!.replace(/\.[^.]+$/, "");
+  const hay = [name, label, ...(it.sources ?? [])].join(" ");
+  const found = [...new Set(PLATFORMS.filter(([re]) => re.test(hay)).map(([, p]) => p))];
+  const where = found.length ? ` Platforms named: ${found.join(", ")}.` : "";
+  const srcs = it.sources?.length ? ` Its own sources: ${it.sources.join(", ")}.` : "";
+  const base = it.source === "bot" ? `an idea from Vadim's research bot, which read it elsewhere; the bot's file is "${name}"${file?.path ? ` (${file.path})` : ""}, and its name says where the bot read it (platform, server or community, channel, account, and the AI that summarized it)`
+    : it.source === "you" ? `text Vadim pasted in ("${label}"); its claims and checks are the text's author's, not Vadim's`
+    : it.source === "site" ? `an article the scout read on ${label}, a website Vadim follows`
+    : `the ${label} daily stream file (${it.source === "host" ? "the stream host's idea" : "the file agent's own idea"})`;
+  return `${base}.${where}${srcs}`;
+}
+
 /** One import item as the research step takes it (the same for an item researched now and one that waits in the queue). */
 export function importResearchInput(it: ImportItem, label: string, file?: SourceFile | null) {
   const tickers = it.tickers.map(normalizeTicker).filter((t): t is string => !!t).slice(0, 5);
-  return { origin: (it.source === "site" ? "scout" : "human") as "scout" | "human", term: importTerm(it), kindHint: it.kind as Kind, tickersHint: tickers, observation: importObservation(it, label), provenance: provenanceOf(it, label, file) };
+  return { origin: (it.source === "site" ? "scout" : "human") as "scout" | "human", term: importTerm(it), kindHint: it.kind as Kind, tickersHint: tickers, observation: importObservation(it, label), from: ideaSource(it, label, file), provenance: provenanceOf(it, label, file) };
 }
 
 export interface ImportResult { term: string; outcome: string; cardId?: number; reason?: string }

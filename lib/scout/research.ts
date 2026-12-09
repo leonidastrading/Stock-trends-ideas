@@ -57,6 +57,8 @@ export interface ResearchInput {
   reactionPct?: number | null;
   /** Run from the catch-up queue (not queued again when the cap turns it away). */
   queued?: boolean;
+  /** Where an imported idea came from, in full (lib/scout/importer.ts ideaSource): put in the prompt so the card credits that source, not Vadim. */
+  from?: string;
   /** An imported idea's exact source (inbox file path and sha, uploaded document): stored with the card, never put in the prompt. */
   provenance?: import("./importer").FileProvenance;
 }
@@ -224,7 +226,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   ]);
   // Name the page an idea was sent from, so the card credits it ("the scout's Dots tab found…"), not "Vadim reports".
   const sourceNote = input.source && input.source.label !== "Your note" ? `Where this idea came from: the ${input.source.label} tab of this scout${input.source.url ? ` (${input.source.url})` : ""}, sent to research by Vadim. Credit it to that page when you describe where the idea came from; the facts in it are what that page read. ` : "";
-  const prompt = buildUserPrompt({ origin: input.origin, term: input.term, kindHint: input.kindHint, tickersHint: input.tickersHint, observation: input.observation ? `${sourceNote}${input.observation}` : input.observation, context: input.context, today: et.date, market: await import("./market-day").then(({ marketDay }) => marketDay(deps.data, deps.now)).catch(() => undefined), results, trigger: input.trigger })
+  const prompt = buildUserPrompt({ origin: input.origin, term: input.term, kindHint: input.kindHint, tickersHint: input.tickersHint, observation: input.observation ? `${sourceNote}${input.observation}` : input.observation, from: input.from, context: input.context, today: et.date, market: await import("./market-day").then(({ marketDay }) => marketDay(deps.data, deps.now)).catch(() => undefined), results, trigger: input.trigger })
     + (optionsLine ? `\n\nOptions pricing (for the "expression" note only; not evidence): ${optionsLine}` : "")
     + (positioning ? `\n\nPositioning (who is already in the trade; say whether the call goes with or against it, and treat a crowded side as a risk, not proof): ${positioning.text}` : "")
     + (known ? `\n\n${known}\nUse it to build a complete picture: say in the thesis or risks when it supports, contradicts or changes the call (an earlier card on the same stock that failed, an investigation's confirmed findings, a lawsuit, an FDA date), and never cite it as if it were news or a source.` : "")
