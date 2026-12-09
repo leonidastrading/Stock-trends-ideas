@@ -595,6 +595,22 @@ CREATE INDEX IF NOT EXISTS research_requests_finished_idx ON research_requests (
 -- A request whose research had to wait: the catch-up queue item that will run it (the row gets the result then).
 ALTER TABLE research_requests ADD COLUMN IF NOT EXISTS queue_id integer;
 CREATE INDEX IF NOT EXISTS research_requests_queue_idx ON research_requests (queue_id) WHERE queue_id IS NOT NULL;
+-- The uploaded document a request came from (a hash of its text), so its page can show how the document was read.
+ALTER TABLE research_requests ADD COLUMN IF NOT EXISTS doc text;
+-- The model's thinking (summary) and reply for research you asked for and for reading your uploads.
+CREATE TABLE IF NOT EXISTS model_thoughts (
+  id bigserial PRIMARY KEY,
+  at timestamptz NOT NULL DEFAULT now(),
+  request_id integer,
+  doc text,
+  purpose text NOT NULL,
+  model text,
+  thinking text,
+  reply text
+);
+CREATE INDEX IF NOT EXISTS model_thoughts_request_idx ON model_thoughts (request_id) WHERE request_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS model_thoughts_doc_idx ON model_thoughts (doc) WHERE doc IS NOT NULL;
+CREATE OR REPLACE TRIGGER model_thoughts_ro BEFORE UPDATE OR DELETE ON model_thoughts FOR EACH ROW EXECUTE FUNCTION forbid_change();
 -- Bubbles: fixed-date events with a run-up into them ("buy the rumor, sell the news"), and what the stock did after.
 CREATE TABLE IF NOT EXISTS bubble_events (
   id serial PRIMARY KEY,

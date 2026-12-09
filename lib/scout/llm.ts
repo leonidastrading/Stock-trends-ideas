@@ -97,6 +97,8 @@ export const callResearchModel: CallModel = async ({ model: chosen, effort, user
     // A PDF (a scanned one, with no text layer) goes as a document block.
     messages: [{ role: "user" as const, content: images?.length ? [...images.map((im) => im.mediaType === "application/pdf" ? ({ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: im.data } }) : ({ type: "image" as const, source: { type: "base64" as const, media_type: im.mediaType as "image/jpeg", data: im.data } })), { type: "text" as const, text: user }] : user }],
     output_config: { effort, format: { type: "json_schema" as const, schema } },
+    // Adaptive thinking is these models' default; "summarized" only returns a summary of it, kept for the Research tab.
+    thinking: { type: "adaptive" as const, display: "summarized" as const },
   };
   let resp: Anthropic.Beta.BetaMessage;
   try {
@@ -110,6 +112,8 @@ export const callResearchModel: CallModel = async ({ model: chosen, effort, user
   if (resp.stop_reason === "refusal") throw new Error("model refused the request");
   if (resp.stop_reason === "max_tokens") throw new Error("reply truncated (max_tokens)");
   const text = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
+  const thinking = resp.content.filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === "thinking").map((b) => b.thinking).join("\n\n");
+  await import("./thoughts").then(({ keepThought }) => keepThought(purpose, resp.model, thinking, text)).catch(() => undefined);
   const usage = {
     input_tokens: resp.usage.input_tokens,
     output_tokens: resp.usage.output_tokens,

@@ -58,7 +58,11 @@ export async function POST(request: Request) {
     if ((observation.length > PASTE_CHARS || doc) && !direct) {
       const deps = defaultDeps();
       const { ideasFrom } = await import("@/lib/scout/inbox");
-      const { items } = await ideasFrom(observation, doc ? `document Vadim uploaded: ${doc}` : "text pasted into I noticed something", deps);
+      // An upload's reading and research are traced by a hash of its text, so the Research tab can show the thinking.
+      const docSha = doc ? (await import("node:crypto")).createHash("sha1").update(observation).digest("hex") : undefined;
+      const { withTrace } = await import("@/lib/scout/thoughts");
+      const traced = <T,>(fn: () => Promise<T>) => (docSha ? withTrace({ doc: docSha }, fn) : fn());
+      const { items } = await traced(() => ideasFrom(observation, doc ? `document Vadim uploaded: ${doc}` : "text pasted into I noticed something", deps));
       if (!items.length) return NextResponse.json({ ok: false, errors: [`No tradeable ideas found in the ${doc ? "document" : "pasted text"}. Add a sentence saying what you noticed, or name the tickers.`] }, { status: 422 });
       const { importResearchInput } = await import("@/lib/scout/importer");
       const { mergeSameStock } = await import("@/lib/scout/dedupe");
@@ -70,7 +74,7 @@ export async function POST(request: Request) {
       const from = { label: doc ? "Uploaded document" : "Pasted text", url: "/research" };
       // The uploaded document's name, kept with each card it leads to (a paste has no file).
       // Its version: a hash of the text, so the same name uploaded again with new text is a new version.
-      const upFile = doc ? { kind: "upload" as const, path: doc.slice(0, 300), sha: (await import("node:crypto")).createHash("sha1").update(observation).digest("hex") } : null;
+      const upFile = doc ? { kind: "upload" as const, path: doc.slice(0, 300), sha: docSha! } : null;
       // An uploaded document's ideas are kept one row each, like an inbox file's.
       if (upFile) await import("@/lib/scout/inbox-ideas").then(({ ideaRows, recordIdeas }) => recordIdeas(ideaRows(pre, { path: upFile.path, sha: upFile.sha, repo: null, bytes: observation.length, via: "model", readAt: new Date().toISOString(), kind: "upload" }, null, () => "uploaded document"))).catch((err) => console.error(`upload ideas not stored: ${err instanceof Error ? err.message : String(err)}`));
       if (later.length) {
@@ -78,13 +82,13 @@ export async function POST(request: Request) {
         const { enqueue } = await import("@/lib/scout/catchup");
         for (const it of later) {
           const input = importResearchInput(it, label, upFile);
-          const requestId = await startRequest({ term: input.term, tickers: input.tickersHint, from }, "queued").catch(() => undefined);
+          const requestId = await traced(() => startRequest({ term: input.term, tickers: input.tickersHint, from }, "queued")).catch(() => undefined);
           await enqueue("research", `upload:${label}:${input.term.toLowerCase()}:${input.tickersHint.join(",")}`, { ...input, requestId });
         }
       }
       const origin = new URL(request.url).origin;
       after(async () => {
-        await runImportJob(mine, label, deps, doc ? from : undefined, upFile).catch((err) => console.error(`pasted import failed: ${err instanceof Error ? err.message : String(err)}`));
+        await traced(() => runImportJob(mine, label, deps, doc ? from : undefined, upFile)).catch((err) => console.error(`pasted import failed: ${err instanceof Error ? err.message : String(err)}`));
         // The ideas in line start as soon as the first six are done (day or night), in calls of their own.
         if (later.length) await import("@/lib/scout/catchup").then(({ kickCatchUp }) => kickCatchUp(origin)).catch(() => undefined);
       });

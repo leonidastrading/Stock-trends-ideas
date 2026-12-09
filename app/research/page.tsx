@@ -73,6 +73,7 @@ export default async function ResearchPage() {
                       : r.cardId ? <a href={`/cards/${r.cardId}`}>card #{r.cardId}{r.cardStatus ? ` (${r.cardStatus.replace("_", " ")})` : ""}</a>
                       : <span className={r.status === "rejected" ? "muted" : "neg"}><LinkedText text={r.reason ?? r.status} /></span>}
                     {r.finishedAt && r.status !== "running" && <span className="muted"> · done {fmtEtAgo(r.finishedAt)}</span>}
+                    {r.thinking && <> · <a href={`/research/thinking/${r.id}`}>thinking</a></>}
                   </td>
                 </tr>
               );

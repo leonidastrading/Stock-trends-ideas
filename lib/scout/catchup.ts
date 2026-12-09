@@ -104,7 +104,8 @@ async function runItem(item: QueueRow, deps: ResearchDeps & { data: MarketData |
       const { finishRequest, finishQueued } = await import("./research-requests");
       // `requestId`: an idea from a document uploaded on the Research tab, in line from the start.
       const { requestId, ...input } = item.payload as QueuedResearch;
-      const r = await researchCandidate({ ...input, queued: true }, deps);
+      const { withTrace } = await import("./thoughts");
+      const r = await withTrace({ request: requestId, doc: input.provenance?.kind === "upload" ? input.provenance.sha ?? undefined : undefined }, () => researchCandidate({ ...input, queued: true }, deps));
       if (r.outcome === "capped") { await tried(item.id, r.reason); return "capped"; }
       const result = r.outcome === "card" ? { outcome: "card", cardId: r.card.id, status: r.card.status } : { outcome: r.outcome, reason: r.reason };
       // Its line on the Research tab gets the result: the upload's own line, and any request that was waiting on this item.

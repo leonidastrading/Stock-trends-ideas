@@ -16,6 +16,8 @@ export interface ResearchRequest {
    * says which while it waits.
    */
   status: "queued" | "running" | "card" | "rejected" | "error"; cardId: number | null; cardStatus: string | null; reason: string | null;
+  /** The scout's thinking was kept for this request or for the document it came from (lib/scout/thoughts.ts). */
+  thinking?: boolean;
 }
 
 export type ResearchResult = { cardId?: number; status?: string; outcome: string; reason?: string };
@@ -27,10 +29,12 @@ const toReq = (r: Record<string, unknown>): ResearchRequest => ({
   id: Number(r.id), createdAt: new Date(r.created_at as string).toISOString(), finishedAt: r.finished_at ? new Date(r.finished_at as string).toISOString() : null,
   term: String(r.term ?? ""), tickers: (r.tickers as string[]) ?? [], fromLabel: (r.from_label as string) ?? null, fromUrl: (r.from_url as string) ?? null,
   status: r.status as ResearchRequest["status"], cardId: r.card_id === null || r.card_id === undefined ? null : Number(r.card_id), cardStatus: (r.card_status as string) ?? null, reason: (r.reason as string) ?? null,
+  thinking: !!r.thinking,
 });
 
 export async function startRequest(m: { term: string; tickers?: string[]; from?: { label: string; url?: string | null } | null }, status: "running" | "queued" = "running"): Promise<number> {
-  const r = await q(`INSERT INTO research_requests (term, tickers, from_label, from_url, status) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [m.term.slice(0, 200), (m.tickers ?? []).slice(0, 8), m.from?.label?.slice(0, 60) ?? null, m.from?.url?.slice(0, 400) ?? null, status]);
+  const doc = (await import("./thoughts")).currentTrace()?.doc ?? null;
+  const r = await q(`INSERT INTO research_requests (term, tickers, from_label, from_url, status, doc) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`, [m.term.slice(0, 200), (m.tickers ?? []).slice(0, 8), m.from?.label?.slice(0, 60) ?? null, m.from?.url?.slice(0, 400) ?? null, status, doc]);
   return Number(r[0].id);
 }
 
@@ -107,7 +111,8 @@ export async function tracked<T extends ResearchResult>(m: { term: string; ticke
   if (!id) return run();
   const ctx = { id, held: false };
   try {
-    const out = await current.run(ctx, run);
+    const { withTrace } = await import("./thoughts");
+    const out = await current.run(ctx, () => withTrace({ request: id }, run));
     if (!ctx.held) await finishRequest(id, out).catch(() => undefined);
     return out;
   } catch (err) {
@@ -120,7 +125,7 @@ export async function tracked<T extends ResearchResult>(m: { term: string; ticke
 export const isStale = (r: ResearchRequest, now = new Date()) => r.status === "running" && now.getTime() - Date.parse(r.createdAt) > STALE_MIN * 60_000;
 
 export async function listRequests(limit = 200): Promise<ResearchRequest[]> {
-  return (await q(`SELECT * FROM research_requests ORDER BY id DESC LIMIT $1`, [limit])).map(toReq);
+  return (await q(`SELECT r.*, EXISTS (SELECT 1 FROM model_thoughts t WHERE t.request_id = r.id OR (r.doc IS NOT NULL AND t.doc = r.doc)) AS thinking FROM research_requests r ORDER BY r.id DESC LIMIT $1`, [limit])).map(toReq);
 }
 
 /**
