@@ -85,9 +85,21 @@ export const confirmed = (m: BigMove, now: Date) => now.getTime() - Date.parse(m
 /** Law firms advertising for plaintiffs: they follow a drop, they do not explain it. */
 export const LAW_FIRM_AD = /\b(law firms?|investigation on behalf of|on behalf of (?:investors|shareholders)|class action|lead plaintiff|shareholder alert|investor alert|securities litigation|investors? who (?:lost|purchased)|encourages? .{0,40}investors|reminds? .{0,40}(?:investors|shareholders)|contact the firm|recover(?:ing)? (?:their )?losses)\b/i;
 
-/** Pure: the most recent headline on the stock in the last 3 hours (the likely reason), if any feed has one; law-firm ads are skipped. */
-export function likelyReason(symbol: string, news: Array<Pick<NewsItem, "ts" | "headline" | "symbols" | "source" | "url">>, now: Date, windowMs = 3 * 3600_000): { headline: string; source: string; url: string } | null {
-  const n = news.filter((x) => x.symbols.includes(symbol) && x.source !== "Nasdaq halts" && !LAW_FIRM_AD.test(x.headline) && now.getTime() - Date.parse(x.ts) <= windowMs).sort((a, b) => b.ts.localeCompare(a.ts))[0];
+/** Words that point a headline up or down. A headline pointing against the move does not explain it. */
+const UP_WORDS = /\b(buybacks?|repurchases?|upgrades?|upgraded|raises?|raised|beats?|tops|record|wins?|won|awarded|approv\w*|deals?|acqui\w*|takeover|partnership|surges?|soars?|pops?|popped|jumps?|jumped|rall(?:y|ies|ied)|climbs?|gains?|higher|boosts?|lifts?|hikes?)\b/i;
+const DOWN_WORDS = /\b(downgrades?|downgraded|cuts?|lowers?|lowered|miss(?:es|ed)?|probe|investigation|lawsuit|sued|offering|dilut\w*|falls?|fell|plunges?|plunged|sinks?|sank|slides?|slid|drops?|dropped|tumbles?|tumbled|slumps?|delays?|recalls?|warns?|lower|halts?|suspends?)\b/i;
+const leaning = (h: string) => (UP_WORDS.test(h) ? 1 : 0) - (DOWN_WORDS.test(h) ? 1 : 0);
+
+/**
+ * Pure: the likely reason, from the stock's headlines in the window (3 hours unless given); law-firm ads are skipped.
+ * With the move's direction, a headline pointing the same way comes first and one pointing against it is never
+ * picked (MU +10.6% on 9 Dec showed "RBC cuts price target" while the news was a possible $130 billion buyback);
+ * otherwise the newest.
+ */
+export function likelyReason(symbol: string, news: Array<Pick<NewsItem, "ts" | "headline" | "symbols" | "source" | "url">>, now: Date, windowMs = 3 * 3600_000, up?: boolean): { headline: string; source: string; url: string } | null {
+  const sign = up === undefined ? 0 : up ? 1 : -1;
+  const n = news.filter((x) => x.symbols.includes(symbol) && x.source !== "Nasdaq halts" && !LAW_FIRM_AD.test(x.headline) && now.getTime() - Date.parse(x.ts) <= windowMs && leaning(x.headline) * sign >= 0)
+    .sort((a, b) => leaning(b.headline) * sign - leaning(a.headline) * sign || b.ts.localeCompare(a.ts))[0];
   return n ? { headline: n.headline, source: n.source, url: n.url } : null;
 }
 
@@ -163,8 +175,9 @@ export function earningsReason(symbol: string, rows: Array<{ symbol: string; dat
 }
 
 /** The likely reason for a move: the newest headline on the stock, else an earnings release today. */
-export async function reasonFor(m: Pick<BigMove, "symbol" | "phase">, news: Array<Pick<NewsItem, "ts" | "headline" | "symbols" | "source" | "url">>, now: Date, windowMs?: number, opts: { web?: boolean; company?: string | null; fetchImpl?: typeof fetch } = {}): Promise<{ headline: string; source: string; url: string } | null> {
-  const hit = likelyReason(m.symbol, news, now, windowMs);
+export async function reasonFor(m: Pick<BigMove, "symbol" | "phase"> & { pct?: number }, news: Array<Pick<NewsItem, "ts" | "headline" | "symbols" | "source" | "url">>, now: Date, windowMs?: number, opts: { web?: boolean; company?: string | null; fetchImpl?: typeof fetch } = {}): Promise<{ headline: string; source: string; url: string } | null> {
+  const up = m.pct === undefined || m.pct === 0 ? undefined : m.pct > 0;
+  const hit = likelyReason(m.symbol, news, now, windowMs, up);
   if (hit) return hit;
   const { earningsOn } = await import("../market/sources");
   const today = toEt(now).date;
@@ -175,16 +188,18 @@ export async function reasonFor(m: Pick<BigMove, "symbol" | "phase">, news: Arra
   // Nothing in the scout's own feeds: the company's news on the web over the last day (Reuters, MT Newswires and
   // others Alpaca does not carry), with the outlet and its own time. (Nvidia fell 10% on Nov 20 with "no headline"
   // in the feeds while Reuters had had the probe story since 4:49 AM.)
-  return webReason(m.symbol, opts.company ?? null, now, opts.fetchImpl);
+  return webReason(m.symbol, opts.company ?? null, now, opts.fetchImpl, up);
 }
 
 /** The newest headline about the company on Google News in the last 24 hours, or null. */
-export async function webReason(symbol: string, company: string | null, now: Date, fetchImpl?: typeof fetch): Promise<{ headline: string; source: string; url: string } | null> {
+export async function webReason(symbol: string, company: string | null, now: Date, fetchImpl?: typeof fetch, up?: boolean): Promise<{ headline: string; source: string; url: string } | null> {
   const name = (company ?? "").replace(/,?\s+(inc|corp|corporation|co|ltd|plc|holdings|group|class a|common stock|ordinary shares|american depositary).*$/i, "").trim();
   const { googleNews } = await import("./rumor-check");
   const items = await googleNews(name ? `"${name}" stock` : `${symbol} stock`, fetchImpl).catch(() => []);
   const first = name ? name.split(/\s+/)[0].toLowerCase() : symbol.toLowerCase();
-  const fresh = items.filter((x) => now.getTime() - Date.parse(x.at) < 24 * 3600_000 && x.headline.toLowerCase().includes(first)).sort((a, b) => b.at.localeCompare(a.at));
+  const sign = up === undefined ? 0 : up ? 1 : -1;
+  const fresh = items.filter((x) => now.getTime() - Date.parse(x.at) < 24 * 3600_000 && x.headline.toLowerCase().includes(first) && leaning(x.headline) * sign >= 0)
+    .sort((a, b) => leaning(b.headline) * sign - leaning(a.headline) * sign || b.at.localeCompare(a.at));
   const top = fresh[0];
   if (!top) return null;
   const when = new Date(top.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });

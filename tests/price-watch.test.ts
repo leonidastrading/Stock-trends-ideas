@@ -148,4 +148,14 @@ describe("live breadth", () => {
     expect(breadthNow(snaps, today, now)).toMatchObject({ advancing: 26, declining: 330, unchanged: 0 });
     expect(breadthNow({ A: snaps.U0 }, today, now)).toBeNull(); // too few names to say
   });
+  it("picks a headline that points the way the stock moved, never one against it", () => {
+    const now = new Date("2026-12-09T16:20:00Z");
+    const news = [
+      { ts: "2026-12-09T15:00:00Z", headline: "Micron's potential $130 billion buyback could drive 80% upside", symbols: ["MU"], source: "benzinga", url: "" },
+      { ts: "2026-12-09T16:00:00Z", headline: "RBC Cuts Price Target on Micron Technology to $1,000 From $1,500", symbols: ["MU"], source: "fiscal.ai", url: "" },
+    ];
+    expect(likelyReason("MU", news, now, 6 * 3600_000, true)?.headline).toMatch(/buyback/);
+    expect(likelyReason("MU", news.slice(1), now, 6 * 3600_000, true)).toBeNull();
+    expect(likelyReason("MU", news, now, 6 * 3600_000)?.headline).toMatch(/RBC/);
+  });
 });

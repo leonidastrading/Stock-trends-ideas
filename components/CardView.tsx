@@ -85,7 +85,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
     const dayStart = new Date(Math.min(now.getTime() - 3 * 3600_000, Date.parse(`${toEt(now).date}T09:00:00Z`)));
     const news = await data.getNews([c.primaryTicker], dayStart, now, 30).catch(() => []);
     const fast = await import("@/lib/sources/wires").then(({ fastNews }) => fastNews()).catch(() => []);
-    return (await import("@/lib/scout/price-watch")).reasonFor({ symbol: c.primaryTicker, phase: moveWhen === "pre-market" ? "pre" : moveWhen === "after hours" ? "post" : "regular" }, [...news, ...fast], now, now.getTime() - dayStart.getTime()).catch(() => null);
+    return (await import("@/lib/scout/price-watch")).reasonFor({ symbol: c.primaryTicker, pct: bigMove ?? undefined, phase: moveWhen === "pre-market" ? "pre" : moveWhen === "after hours" ? "post" : "regular" }, [...news, ...fast], now, now.getTime() - dayStart.getTime()).catch(() => null);
   })() : null;
   const ownStory = bigMove !== null && !moveReason && (bigMove < 0) === (c.direction === "short") && Date.now() - Date.parse(c.createdAt) < 10 * 86400_000;
   // Where the paper entry will be: the same day's open for a card written before 9:30 AM ET, else the next session's.
