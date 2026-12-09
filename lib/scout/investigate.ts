@@ -307,7 +307,7 @@ export async function resetInvestigation(id: number): Promise<boolean> {
 }
 
 export async function startInvestigation(input: string): Promise<number> {
-  return Number((await q(`INSERT INTO investigations (status, title, input) VALUES ('running', $1, $2) RETURNING id`, [input.replace(/\s+/g, " ").slice(0, 80), input.slice(0, 120_000)]))[0].id);
+  return Number((await q(`INSERT INTO investigations (status, title, input) VALUES ('running', $1, $2) RETURNING id`, [input.replace(/\s+/g, " ").slice(0, 80), input]))[0].id);
 }
 
 /** Run one investigation (plan → records → report), saving each step. */
@@ -326,7 +326,7 @@ export async function runInvestigation(id: number, deps: ResearchDeps): Promise<
     return reply.text;
   };
   try {
-    const story = inv.input.slice(0, 100_000);
+    const story = inv.input; // The whole input, uploaded documents too (#39 read only 8 of 13 pages when this was cut at 20,000-30,000 characters).
     const plan = parsePlan(await call("investigate_plan", `Today is ${today}.\n\nStory:\n${story}\n\nReply with the JSON object.`, "low"));
     await q(`UPDATE investigations SET title = $2, plan = $3 WHERE id = $1`, [id, plan.title.slice(0, 200), JSON.stringify(plan)]);
     const records = await pullRecords(plan, deps);
@@ -336,7 +336,7 @@ export async function runInvestigation(id: number, deps: ResearchDeps): Promise<
     });
     await q(`UPDATE investigations SET records = $2 WHERE id = $1`, [id, JSON.stringify(records)]);
     const web = webText(records.web, 4000);
-    const user = [`Today is ${today}.`, `STORY:\n${story.slice(0, 30_000)}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recordsText(records).slice(0, 50_000)}`, web ? `WHAT THE INVESTIGATOR SEARCHED AND READ:\n${web.slice(0, 60_000)}` : "", "Reply with the JSON object."].filter(Boolean).join("\n\n");
+    const user = [`Today is ${today}.`, `STORY:\n${story}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recordsText(records).slice(0, 50_000)}`, web ? `WHAT THE INVESTIGATOR SEARCHED AND READ:\n${web.slice(0, 60_000)}` : "", "Reply with the JSON object."].filter(Boolean).join("\n\n");
     const report = parseReport(await call("investigate_report", user, "medium"));
     await q(`UPDATE investigations SET status = 'done', report = $2, cost_usd = $3 WHERE id = $1`, [id, JSON.stringify(report), cost]);
     await import("./evidence-archive").then(({ queueEvidence, urlsIn }) => queueEvidence(urlsIn(JSON.stringify(report)), `investigation:${id}`)).catch(() => undefined);
@@ -360,7 +360,7 @@ export async function followLeads(story: string, plan: Plan, records: Records, d
   for (let round = 0; round < (canSearch ? LEADS.rounds : 2); round++) {
     if (Date.now() - started > LEADS.budgetMs) { trail.stopped = "time limit"; break; }
     const user = [
-      `Today is ${today}.`, `STORY:\n${story.slice(0, 20_000)}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recText.slice(0, 30_000)}`,
+      `Today is ${today}.`, `STORY:\n${story}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recText.slice(0, 30_000)}`,
       trail.rounds.length ? `SEARCHED AND READ SO FAR:\n${webText(trail, 2500).slice(0, 40_000)}` : "Nothing searched or read yet.",
       canSearch ? "" : "Web search is not available in this investigation: only open links from the records or the story (searches will be skipped).",
       `Round ${round + 1} of at most ${canSearch ? LEADS.rounds : 2}; at most ${LEADS.maxOpens - opens} more documents can be opened. Reply with the JSON object.`,

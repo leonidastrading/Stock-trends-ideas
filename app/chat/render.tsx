@@ -54,7 +54,7 @@ export function renderReply(text: string, tickers: ReadonlySet<string>, cards?: 
 const AMBIGUOUS = new Set(["AI", "IT", "ET", "AM", "PM", "US", "OR", "ON", "ARE", "BE", "SO", "GO", "CEO", "EPS", "ETF", "IPO", "GDP", "CPI", "PPI", "FOMC", "SEC", "FDA", "EU", "UK", "NOW", "ALL", "ONE", "KEY", "CAN", "WELL", "LOW", "HIGH", "NEW", "BIG", "MAIN", "PLAY", "SEE", "TWO", "OUT",
   "ETN", "NAV", "PIK", "CRL", "ATC", "ESG", "LLC", "CIO", "CFO", "COO", "CTO", "DOJ", "FTC", "FAA", "DOT", "IRS", "NYSE", "OTC", "YOY", "QOQ", "TTM", "API", "USD", "EUR", "DD", "IV", "OI", "ATH", "EOD", "PE", "PT", "FED", "BDC", "BDCS", "NONE", "TBD", "FAQ", "ROI", "ROE", "EV", "NOI", "FFO", "AUM", "SPAC", "REIT", "ADR", "ESOP", "CEOS", "HQ", "PR", "TV", "UN", "WHO", "NATO", "OPEC", "IMF", "ECB", "BOJ", "RV", "LEAP", "LEAPS", "DTE", "OTM", "ITM", "ATM", "VIX", "IG", "HY", "CDS", "CLO", "MBS", "GSE", "FX", "PCE", "ISM", "PMI", "JOLTS", "NFP", "QE", "QT", "BPS", "CAGR", "CAPEX", "OPEX", "GAAP", "FCF", "EBIT", "EBITDA", "TAM", "SAAS", "ARR", "MRR", "LTV", "CAC"]);
 
-const TOKEN =/(\*\*[^*]+?\*\*)|(`[^`]+`)|(\bcards? #\d+(?:\s*(?:,|and|\/)\s*#\d+)*)|(#\d{1,5}\b)|(\$?\b[A-Z]{1,5}(?:\.[A-Z])?\b)/g;
+const TOKEN =/(\*\*[^*]+?\*\*)|(`[^`]+`)|(\bcards? #\d+(?:\s*(?:,|and|\/)\s*#\d+)*)|(#\d{1,5}\b)|(\$?\b[A-Z]{1,5}(?:\.[A-Z])?\b)|(\b[Ii]nvestigations? #\d+)/g;
 
 const INDEX_FUNDS = new Set(["SPY", "QQQ", "DIA", "IWM", "VOO", "VTI", "IVV"]);
 
@@ -68,7 +68,9 @@ export function inline(text: string, tickers: ReadonlySet<string>, ctx: Ctx = { 
     const i = m.index!;
     if (i > last) out.push(text.slice(last, i));
     const k = out.length;
-    if (m[1]) out.push(<b key={k}>{inline(m[1].slice(2, -2), tickers, ctx)}</b>);
+    // "investigation #39" is an investigation, not card #39.
+    if (m[6]) out.push(<a key={k} href={`/investigate#inv-${m[6].replace(/\D/g, "")}`}>{m[6]}</a>);
+    else if (m[1]) out.push(<b key={k}>{inline(m[1].slice(2, -2), tickers, ctx)}</b>);
     else if (m[2]) out.push(<code key={k}>{m[2].slice(1, -1)}</code>);
     else if (m[3] || m[4]) {
       const s = m[3] ?? m[4];
