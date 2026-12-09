@@ -31,6 +31,7 @@ import type { Feedback as FeedbackRow, StoredCard, StoredReview, Track } from "@
 import { addDays, daysBetween, fmtEtAgo, toEt, dayAgo } from "@/lib/time";
 import { paperResult, vsSpy } from "@/lib/scout/paper-result";
 import { CAUSES as LOSS_CAUSES } from "@/lib/scout/loss-review";
+import { MISSED_CAUSES } from "@/lib/scout/missed-review";
 import { scoreTone } from "@/lib/scout/score-tone";
 import { thesisFor } from "@/lib/scout/thesis";
 
@@ -108,6 +109,8 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const beforeExit = nextE && track && !track.exitDate && nextE <= track.deadlineDate;
   // What went wrong, when the stock went 10% or more against the card (lib/scout/loss-review.ts).
   const lossReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, worst_pct, worst_date::text AS worst_date, at FROM loss_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
+  // What the card left on the table, when the stock went on to give far more than the closed trade made (lib/scout/missed-review.ts).
+  const missedReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, exit_pct, best_pct, best_date::text AS best_date, at FROM missed_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
   // Another AI's case against the card, and (90 days after entry) whether its facts happened: records, never changes.
   const [opinion, thesisCheck] = hasDatabase() ? await import("@/lib/db").then(({ query }) => Promise.all([
     query(`SELECT provider, model, verdict, confidence, strongest_objection, objections, missing_check, at FROM second_opinions WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
@@ -151,6 +154,16 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             <div className="small" style={{ marginTop: 4 }}><b>What the card missed:</b> {lossReview.missed}</div>
             {lossReview.lesson && lossReview.lesson.toLowerCase() !== "none" ? <div className="small"><b>Lesson:</b> {lossReview.lesson}</div> : null}
             <div className="small muted">Written by the scout&apos;s loss review {fmtEtAgo(lossReview.at instanceof Date ? lossReview.at.toISOString() : lossReview.at)}. It changes no card or score; the scout draws its <a href="/signals#lessons">lessons</a> from these reviews.</div>
+          </div>
+        )}
+        {missedReview && (
+          <div className="loss-review">
+            <div className="loss-review-label">What the card left on the table · closed {pct(Number(missedReview.exit_pct))}, best +{Number(missedReview.best_pct).toFixed(1)}% ({String(missedReview.best_date).slice(0, 10)})</div>
+            <div><b>{MISSED_CAUSES[missedReview.cause as keyof typeof MISSED_CAUSES] ?? missedReview.cause}</b> <span className="muted">· knowable when the card was written: {missedReview.knowable}</span></div>
+            <div style={{ marginTop: 4 }}>{missedReview.paragraph}</div>
+            <div className="small" style={{ marginTop: 4 }}><b>What the card missed:</b> {missedReview.missed}</div>
+            {missedReview.lesson && missedReview.lesson.toLowerCase() !== "none" ? <div className="small"><b>Lesson:</b> {missedReview.lesson}</div> : null}
+            <div className="small muted">Written by the scout&apos;s missed-move review {fmtEtAgo(missedReview.at instanceof Date ? missedReview.at.toISOString() : missedReview.at)}. It changes no card or score; the scout&apos;s <a href="/signals#lessons">lessons</a> read these too.</div>
           </div>
         )}
         {filing && filing.status !== "ok" && (

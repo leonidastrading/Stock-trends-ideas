@@ -34,7 +34,7 @@ export const LOSS_REVIEW_SHARE = 0.2;
 export const reviewBudget = (dailyCapUsd: number) => Math.round(dailyCapUsd * LOSS_REVIEW_SHARE * 100) / 100;
 /** What the reviews and the lessons have spent on an ET date. */
 export async function reviewSpend(etDate: string): Promise<number> {
-  return Number((await q(`SELECT coalesce(sum(cost_usd), 0) AS c FROM llm_calls WHERE et_date = $1 AND purpose IN ('loss_review', 'lessons')`, [etDate]))[0]?.c ?? 0);
+  return Number((await q(`SELECT coalesce(sum(cost_usd), 0) AS c FROM llm_calls WHERE et_date = $1 AND purpose IN ('loss_review', 'missed_review', 'lessons')`, [etDate]))[0]?.c ?? 0);
 }
 export const LOSS_REVIEWS_PER_RUN = 6;
 /** Raise when the instructions or inputs change: a card may then be reviewed again, beside its earlier review. */

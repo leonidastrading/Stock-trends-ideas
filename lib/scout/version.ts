@@ -16,6 +16,7 @@ import { CALL_REVISION } from "./earnings-call";
 import { LESSONS_PROMPT, LESSONS_REVISION, LESSONS_SCHEMA, LESSONS_USE, LESSON_MIN_CARDS, WINNER_GAIN_PCT } from "./lessons";
 import { SECOND_OPINION_PROMPT, SECOND_OPINION_SCHEMA } from "./second-opinion";
 import { LOSS_REVIEW_PROMPT, LOSS_REVIEW_SCHEMA, LOSS_REVIEW_VERSION, LOSS_TRIGGER_PCT } from "./loss-review";
+import { MISSED_REVIEW_PROMPT, MISSED_REVIEW_SCHEMA, MISSED_REVIEW_VERSION, MISSED_TRIGGER_PTS } from "./missed-review";
 
 /**
  * How a paper trade ends: at the card's time limit counted from the entry (or its invalidation). Cards before
@@ -46,6 +47,7 @@ export const LESSONS_SINCE = "2026-12-03";
 const LESSONS_SPEC = {
   since: LESSONS_SINCE, revision: LESSONS_REVISION, prompt: LESSONS_PROMPT, schema: LESSONS_SCHEMA, use: LESSONS_USE, minCards: LESSON_MIN_CARDS, winnerGainPct: WINNER_GAIN_PCT,
   review: { version: LOSS_REVIEW_VERSION, prompt: LOSS_REVIEW_PROMPT, schema: LOSS_REVIEW_SCHEMA, triggerPct: LOSS_TRIGGER_PCT },
+  missedReview: { version: MISSED_REVIEW_VERSION, prompt: MISSED_REVIEW_PROMPT, schema: MISSED_REVIEW_SCHEMA, triggerPts: MISSED_TRIGGER_PTS },
 };
 
 /** A card another AI calls "broken" before it is logged is logged but not promoted (lib/scout/second-opinion.ts). */

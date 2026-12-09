@@ -1398,6 +1398,16 @@ CREATE TABLE IF NOT EXISTS loss_reviews (
 );
 CREATE OR REPLACE TRIGGER loss_reviews_ro BEFORE UPDATE OR DELETE ON loss_reviews FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
+-- Missed-move reviews (lib/scout/missed-review.ts): why a closed trade made far less than the stock went on to give in
+-- the card's direction, with the exact text the model was shown. Read by the lessons step. Append-only.
+CREATE TABLE IF NOT EXISTS missed_reviews (
+  card_id bigint NOT NULL REFERENCES cards(id), prompt_version int NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+  symbol text, direction text, entry_date date, exit_date date, exit_reason text, exit_pct double precision, best_pct double precision, best_date date,
+  cause text NOT NULL, knowable text, paragraph text NOT NULL, missed text, lesson text, evidence jsonb, input_text text, model text, cost_usd double precision,
+  PRIMARY KEY (card_id, prompt_version)
+);
+CREATE OR REPLACE TRIGGER missed_reviews_ro BEFORE UPDATE OR DELETE ON missed_reviews FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
 -- Lessons (lib/scout/lessons.ts): the patterns the scout drew from its loss reviews, one numbered set each time, with
 -- the text the model was shown and its reply. The research step reads the latest set. Append-only.
 CREATE TABLE IF NOT EXISTS scout_lessons (
@@ -1406,6 +1416,7 @@ CREATE TABLE IF NOT EXISTS scout_lessons (
   causes jsonb, lessons jsonb NOT NULL, input_text text, reply_text text, model text, cost_usd double precision
 );
 CREATE OR REPLACE TRIGGER scout_lessons_ro BEFORE UPDATE OR DELETE ON scout_lessons FOR EACH ROW EXECUTE FUNCTION forbid_change();
+ALTER TABLE scout_lessons ADD COLUMN IF NOT EXISTS missed_n int;
 
 -- Second opinions (lib/scout/second-opinion.ts): another AI argues each new card is wrong and gives its own odds,
 -- from the facts the card's writer was shown. Never changes a card. Append-only.
