@@ -106,6 +106,8 @@ export async function runExcursions(now = new Date(), deadline = Infinity): Prom
   const { marketDataFromEnv } = await import("../alpaca");
   const data = marketDataFromEnv();
   const today = toEt(now).date;
+  // A late-open window's live entries are cleared first, so the open (not the live price) is what gets recorded here.
+  await import("./tracking").then(({ fixLateOpenEntries }) => fixLateOpenEntries());
   const [cards, tracks, entries] = await Promise.all([store.callCards(), store.allTracks(), store.callEntries()]);
   const trackOf = new Map(tracks.map((t) => [t.cardId, t]));
   const entryOf = new Map(entries.map((e) => [e.cardId, e]));

@@ -131,6 +131,17 @@ export function inLateOpen(cardAt: string | Date | null | undefined): boolean {
   return until !== undefined && e.minutes >= 9 * 60 + 30 && e.minutes < until;
 }
 
+/** Live entries taken in a late-open window before the skip was deployed are cleared (the tracker then enters them at the open). Never throws. */
+export async function fixLateOpenEntries(): Promise<number[]> {
+  const out: number[] = [];
+  for (const [date, until] of Object.entries(LATE_OPEN)) {
+    const hhmm = `${String(Math.floor(until / 60)).padStart(2, "0")}:${String(until % 60).padStart(2, "0")}`;
+    out.push(...await store.clearLateOpenLiveEntries(etToIso(date, "09:30"), etToIso(date, hhmm)).catch((e) => { console.error(`late-open fix failed: ${e instanceof Error ? e.message : e}`); return []; }));
+  }
+  if (out.length) console.log(`late-open fix: live entries cleared for cards ${out.join(", ")}; they enter at the day's open`);
+  return out;
+}
+
 /** Pure: the session a card enters at: the next open after it was written. */
 export const entryBar = (bars: DailyBarRow[] | undefined, cardDate: string, cardAt: string | null | undefined) =>
   beforeOpen(cardDate, cardAt) || inLateOpen(cardAt) ? firstBarFrom(bars, cardDate) : firstBarAfter(bars, cardDate);
@@ -187,6 +198,7 @@ export interface TrackReport { barsWritten: number; entered: number[]; exited: n
 export async function updateTracks(data: MarketData, now: Date): Promise<TrackReport> {
   const report: TrackReport = { barsWritten: 0, entered: [], exited: [], exits: [], open: 0, notes: [] };
   const et = toEt(now);
+  await fixLateOpenEntries();
   const [tracks, cards] = await Promise.all([store.allTracks(), store.allCards()]);
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const sectors = [...new Set(tracks.map((t) => cardById.get(t.cardId)?.sector).filter((x): x is string => !!x))];

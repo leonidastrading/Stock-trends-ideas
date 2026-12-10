@@ -489,6 +489,21 @@ export async function setEntry(cardId: number, e: { entryDate: string; entryPric
     [cardId, e.entryDate, e.entryPrice, e.spyEntry, e.sectorEntry, e.deadlineDate ?? null, e.entryAt ?? null, e.entryBasis ?? null, e.entryBid ?? null, e.entryAsk ?? null, e.entryTradeAgeS ?? null, e.entryQuoteSource ?? null, e.entryBrokerLast ?? null]);
 }
 
+/**
+ * One-off (tracking.ts LATE_OPEN, Vadim's instruction): live entries taken by cards written in a late-open window,
+ * before the code that skips them was deployed, are cleared so the evening tracker enters them at that day's open.
+ * Each is noted as a "correction" event with the live price it replaces. Returns the card ids.
+ */
+export async function clearLateOpenLiveEntries(fromIso: string, toIso: string): Promise<number[]> {
+  const rows = await q(
+    `WITH old AS (SELECT t.card_id, t.entry_price FROM tracks t JOIN cards c ON c.id = t.card_id WHERE t.entry_basis LIKE 'live%' AND t.exit_date IS NULL AND c.created_at >= $1 AND c.created_at < $2),
+     upd AS (UPDATE tracks t SET entry_date = NULL, entry_price = NULL, spy_entry = NULL, sector_entry = NULL, entry_at = NULL, entry_basis = NULL, entry_bid = NULL, entry_ask = NULL, entry_trade_age_s = NULL,
+       entry_quote_source = NULL, entry_nbbo_bid = NULL, entry_nbbo_ask = NULL, entry_nbbo_at = NULL, entry_nbbo_note = NULL, entry_broker_last = NULL FROM old WHERE t.card_id = old.card_id RETURNING t.card_id)
+     INSERT INTO track_events (card_id, kind, detail) SELECT old.card_id, 'correction', 'entry moved to the day''s open on Vadim''s instruction (the AI credit was out before the open); the live entry it replaces was $' || old.entry_price FROM old JOIN upd USING (card_id) RETURNING card_id`,
+    [fromIso, toIso]);
+  return rows.map((r) => Number(r.card_id));
+}
+
 export async function setExit(cardId: number, x: { exitDate: string; exitPrice: number; spyExit: number | null; sectorExit: number | null; reason: string; maxDrawdownPct: number | null }): Promise<void> {
   await q(`UPDATE tracks SET exit_date = $2, exit_price = $3, spy_exit = $4, sector_exit = $5, exit_reason = $6, max_drawdown_pct = $7 WHERE card_id = $1 AND exit_date IS NULL`, [cardId, x.exitDate, x.exitPrice, x.spyExit, x.sectorExit, x.reason, x.maxDrawdownPct]);
 }
