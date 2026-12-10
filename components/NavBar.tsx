@@ -8,7 +8,7 @@ import { openTab, PREV_KEY, SEEN_KEY } from "@/lib/last-visit";
 interface NavLink { href: string; label: string; badge?: string; also?: string[] }
 /** The menu, grouped by what the pages are for. */
 const GROUPS: Array<{ title: string; links: NavLink[] }> = [
-  { title: "Ideas", links: [{ href: "/", label: "Home" }, { href: "/ideas", label: "Ideas", badge: "ideas" }, { href: "/favorites", label: "★ Favorites" }, { href: "/map", label: "Map" }] },
+  { title: "Ideas", links: [{ href: "/", label: "Home" }, { href: "/home2", label: "Home 2" }, { href: "/ideas", label: "Ideas", badge: "ideas" }, { href: "/favorites", label: "★ Favorites" }, { href: "/map", label: "Map" }] },
   { title: "Ask the scout", links: [{ href: "/research", label: "Research", badge: "research" }, { href: "/notice", label: "I noticed something" }, { href: "/investigate", label: "Investigate", badge: "investigate" }, { href: "/chat", label: "Chat" }, { href: "/inbox", label: "Inbox", badge: "inbox" }] },
   { title: "News", links: [{ href: "/news", label: "News", badge: "news" }, { href: "/prs", label: "Press releases" }, { href: "/calendar", label: "Calendar" }, { href: "/rumors", label: "Rumors", badge: "rumors" }, { href: "/stocktwits", label: "Stocktwits", badge: "stocktwits" }] },
   { title: "Desks", links: [{ href: "/drift", label: "Drift", badge: "drift", also: ["earnings"] }, { href: "/filings", label: "Filings", badge: "filings" }, { href: "/congress", label: "Congress", badge: "congress" }, { href: "/themes", label: "Themes", badge: "themes" }, { href: "/bubbles", label: "Bubbles", badge: "bubbles" }, { href: "/dots", label: "Dots" }, { href: "/pharma", label: "Pharma" }, { href: "/court", label: "Court" }, { href: "/daytrade", label: "Daytrade" }] },

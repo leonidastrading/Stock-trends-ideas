@@ -686,3 +686,15 @@ details.more-cards { display: inline; }
 details.more-cards > summary { display: inline; cursor: pointer; color: var(--accent); text-decoration: underline; list-style: none; }
 details.more-cards > summary::-webkit-details-marker { display: none; }
 details.more-cards[open] > summary { display: none; }
+
+/* Home 2: blocks that can be moved up and down (components/MovableBlocks.tsx). */
+.mv-block { margin-bottom: 14px; }
+.mv-block > .card, .mv-block > section { margin-bottom: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+.mv-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; background: var(--surface-1); border: 1px solid var(--border); border-bottom: 0; border-radius: 8px 8px 0 0; cursor: grab; user-select: none; }
+.mv-bar:active { cursor: grabbing; }
+.mv-grip { color: var(--text-muted); font-size: 14px; line-height: 1; }
+.mv-title { flex: 1; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+.mv-btn { min-width: 34px; height: 28px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-primary); cursor: pointer; font-size: 12px; }
+.mv-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.mv-btn:disabled { opacity: .3; cursor: default; }
+.mv-dragging { opacity: .5; }

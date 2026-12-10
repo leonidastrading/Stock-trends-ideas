@@ -240,6 +240,16 @@ export interface CardFile { cardId: number; kind: SourceKind; filePath: string |
 
 const toCardFile = (r: Row): CardFile => ({ cardId: Number(r.card_id), kind: r.kind as CardFile["kind"], filePath: (r.file_path as string) ?? null, fileSha: (r.file_sha as string) ?? null, repo: (r.repo as string) ?? null, label: (r.label as string) ?? null, ideaTerm: (r.idea_term as string) ?? null, matched: r.matched as CardFile["matched"], createdAt: iso(r.created_at)! });
 
+export interface InboxTopCard { id: number; createdAt: string; day: string; status: string; direction: "long" | "short"; ticker: string; title: string; rankScore: number; filePath: string | null }
+
+/** The highest-ranked cards from inbox files on the latest New York day that has any (looked for over two weeks). */
+export async function topInboxCards(n: number): Promise<InboxTopCard[]> {
+  const rows = await q(`WITH x AS (SELECT c.id, c.created_at, (c.created_at AT TIME ZONE 'America/New_York')::date AS d, c.status, c.direction, c.primary_ticker, c.title, c.rank_score, s.file_path
+      FROM cards c JOIN card_sources s ON s.card_id = c.id WHERE s.kind = 'inbox' AND c.created_at > now() - interval '14 days')
+    SELECT * FROM x WHERE d = (SELECT max(d) FROM x) ORDER BY rank_score DESC, id DESC LIMIT $1`, [n]);
+  return rows.map((r) => ({ id: Number(r.id), createdAt: iso(r.created_at)!, day: dstr(r.d)!, status: String(r.status), direction: r.direction as "long" | "short", ticker: String(r.primary_ticker ?? ""), title: String(r.title), rankScore: Number(r.rank_score), filePath: (r.file_path as string) ?? null }));
+}
+
 export type Whose = "own" | "passed_on";
 
 /** Whose idea a note was (the latest answer stands). A label for the source table: no prompt reads it. */
