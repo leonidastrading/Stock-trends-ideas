@@ -140,7 +140,31 @@ export async function fixLateOpenEntries(): Promise<number[]> {
     out.push(...await store.clearLateOpenLiveEntries(etToIso(date, "09:30"), etToIso(date, hhmm)).catch((e) => { console.error(`late-open fix failed: ${e instanceof Error ? e.message : e}`); return []; }));
   }
   if (out.length) console.log(`late-open fix: live entries cleared for cards ${out.join(", ")}; they enter at the day's open`);
+  await enterLateOpenNow().catch((e) => console.error(`late-open entry failed: ${e instanceof Error ? e.message : e}`));
   return out;
+}
+
+/**
+ * Cards written in today's late-open window that have no entry yet get today's open now, from the same daily bar the
+ * evening tracker reads (its open is fixed once the session has started), so the entry shows without waiting for the close.
+ */
+async function enterLateOpenNow(now = new Date()): Promise<void> {
+  const today = toEt(now).date;
+  if (LATE_OPEN[today] === undefined) return;
+  const waiting = (await store.allTracks()).filter((t) => !t.entryDate && !t.exitDate && t.cardDate === today && inLateOpen(t.cardAt));
+  if (!waiting.length) return;
+  const data = (await import("../alpaca")).marketDataFromEnv();
+  if (!data) return;
+  const open = new Map((await data.getDailyBars([...new Set(waiting.flatMap((t) => [t.symbol, "SPY", t.sectorEtf]))], today, today)).filter((b) => b.date === today && b.o > 0).map((b) => [b.symbol, b.o]));
+  const done: string[] = [];
+  for (const t of waiting) {
+    const o = open.get(t.symbol);
+    if (!o) continue; // no trade on this feed yet: the evening tracker enters it
+    const limit = (await store.getCard(t.cardId))?.timeLimitDays;
+    await store.setEntry(t.cardId, { entryDate: today, entryPrice: o, spyEntry: open.get("SPY") ?? null, sectorEntry: open.get(t.sectorEtf) ?? null, entryAt: etToIso(today, "09:30"), entryBasis: "open", ...(limit ? { deadlineDate: addDays(today, limit) } : {}) });
+    done.push(`#${t.cardId} ${t.symbol} $${o}`);
+  }
+  if (done.length) console.log(`late-open entry at today's open: ${done.join(", ")}`);
 }
 
 /** Pure: the session a card enters at: the next open after it was written. */
