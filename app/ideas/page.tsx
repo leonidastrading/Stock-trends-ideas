@@ -15,7 +15,7 @@ import { toEt } from "@/lib/time";
 import { docKind } from "@/lib/scout/origin-tag";
 import RememberFilters from "@/components/RememberFilters";
 import PerDayBars from "@/components/PerDayBars";
-import { perDay } from "@/lib/scout/per-day";
+import { byStockCount, cardsPerStock, perDay } from "@/lib/scout/per-day";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { isPennyShort } from "@/lib/scout/card";
 import { profilesForCards, shortPct, SIZE_KEYS, sizeKey } from "@/lib/scout/card-profiles";
@@ -32,6 +32,7 @@ const SORTS = [
   { value: "confidence", label: "Confidence", fwd: "Highest first", rev: "Lowest first" },
   { value: "catalyst", label: "Catalyst date", fwd: "Soonest first", rev: "Latest first" },
   { value: "short", label: "Short interest", fwd: "Highest first", rev: "Lowest first" },
+  { value: "stock", label: "Cards on the stock", fwd: "Most first", rev: "Fewest first" },
 ];
 /** Earlier links: the reversed orders used to be sorts of their own. */
 const OLD_SORTS: Record<string, string> = { oldest: "newest", confidence_low: "confidence" };
@@ -126,8 +127,12 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const flip = rev ? -1 : 1;
   // % of float short (the same number the Short interest filter uses); cards without one go last in either order.
   const si = (c: { id: number }) => shortPct(profiles.get(c.id)) ?? null;
+  // Every card on each stock in the period (repeats and filtered-out cards too): the "Cards on the stock" order and its headings.
+  const perStock = cardsPerStock(cards);
+  const stockOrder = byStockCount<store.StoredCard>(perStock, flip);
   const rows = base.filter((c) => passes(c) || c.id === wantedId).sort((a, b) =>
-    sort === "newest" ? flip * b.createdAt.localeCompare(a.createdAt)
+    sort === "stock" ? stockOrder(a, b)
+    : sort === "newest" ? flip * b.createdAt.localeCompare(a.createdAt)
       : sort === "confidence" ? flip * (b.card.confidence - a.card.confidence || b.rankScore - a.rankScore)
       : sort === "short" ? (si(a) !== null && si(b) !== null ? flip * (si(b)! - si(a)!) : Number(si(a) === null) - Number(si(b) === null)) || b.rankScore - a.rankScore
       : sort === "catalyst" ? (due(a) && due(b) ? flip * due(a)!.localeCompare(due(b)!) : Number(!due(a)) - Number(!due(b))) || b.rankScore - a.rankScore
@@ -170,10 +175,12 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <PerDayBars days={promotedByDay} title="Promoted ideas per day, last 30 days" unit="promoted idea" />
       {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
       <div className="toolbar" style={{ justifyContent: "space-between" }}><CollapseAll /><Pager params={params} name="page" page={page.page} pages={page.pages} total={page.total} label="cards" hash="#cards" /></div>
-      {page.items.map((c) => {
+      {page.items.map((c, i) => {
         const tr = t.get(c.id) ?? null;
+        const ps = sort === "stock" && page.items[i - 1]?.primaryTicker !== c.primaryTicker ? perStock.get(c.primaryTicker) : undefined;
         return (
           <div key={c.id}>
+            {ps && <h3 style={{ margin: "14px 0 6px" }}>{c.primaryTicker} <span className="small muted" style={{ fontWeight: 400 }}>· {ps.n} card{ps.n === 1 ? "" : "s"} {days === ALL_DAYS ? "in all" : `in the last ${days} days`}: {ps.long} long, {ps.short} short{rows.filter((r) => r.primaryTicker === c.primaryTicker).length !== ps.n ? ` · ${rows.filter((r) => r.primaryTicker === c.primaryTicker).length} shown with these filters` : ""}</span></h3>}
             {/* The source is on the card's badge (and in full in the CSV export); only same-call and repeat notes are shown here. */}
             {(angles.get(c.id)?.length || repeats.has(c.id)) ? (
               <div className="small muted from-line">

@@ -9,3 +9,20 @@ export function perDay(dates: string[], from: string, to: string): Array<{ date:
   }
   return out;
 }
+
+/** Pure: how many cards each stock has, with its longs and shorts. */
+export function cardsPerStock(cards: Array<{ primaryTicker: string; direction: "long" | "short" }>): Map<string, { n: number; long: number; short: number }> {
+  const out = new Map<string, { n: number; long: number; short: number }>();
+  for (const c of cards) {
+    const x = out.get(c.primaryTicker) ?? { n: 0, long: 0, short: 0 };
+    x.n++; x[c.direction]++;
+    out.set(c.primaryTicker, x);
+  }
+  return out;
+}
+
+/** Pure: stocks with the most cards first (fewest first when flipped); a stock's cards stay together, newest first. */
+export function byStockCount<T extends { primaryTicker: string; createdAt: string }>(counts: Map<string, { n: number }>, flip: 1 | -1 = 1): (a: T, b: T) => number {
+  const n = (c: T) => counts.get(c.primaryTicker)?.n ?? 0;
+  return (a, b) => flip * (n(b) - n(a)) || a.primaryTicker.localeCompare(b.primaryTicker) || b.createdAt.localeCompare(a.createdAt);
+}
