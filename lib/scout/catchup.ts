@@ -131,6 +131,14 @@ async function runItem(item: QueueRow, deps: ResearchDeps & { data: MarketData |
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error(`catch-up: ${label} failed (try ${item.attempts + 1}): ${msg}`);
+    // The same item failing again and again is not sent to the model forever: after a few failures in a row it is closed, with the reason.
+    const { noteFailure, RETRY } = await import("./retry-guard");
+    if ((await noteFailure("catchup", String(item.id), msg)) >= RETRY.triesBeforeRest) {
+      const gaveUp = `gave up after ${RETRY.triesBeforeRest} failed tries: ${msg.slice(0, 300)}`;
+      await finish(item.id, gaveUp).catch(() => undefined);
+      await import("./research-requests").then(({ finishQueued }) => finishQueued(item.id, String((item.payload as { term?: string } | null)?.term ?? item.key), { error: gaveUp })).catch(() => undefined);
+      return "failed";
+    }
     await tried(item.id, msg).catch(() => undefined);
     await import("./research-requests").then(({ noteQueued }) => noteQueued(item.id, `waiting: the last try failed (${msg.slice(0, 300)}); tried again on the next pass`)).catch(() => undefined);
     return "failed";

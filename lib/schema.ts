@@ -1175,6 +1175,17 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Items that keep failing at the model (a review, a queued idea): after a few failures in a row they rest a day
+-- instead of being sent again on every run. A row is removed when the item works.
+CREATE TABLE IF NOT EXISTS model_retries (
+  job text NOT NULL,
+  key text NOT NULL,
+  fails int NOT NULL DEFAULT 0,
+  last_at timestamptz NOT NULL DEFAULT now(),
+  last_error text,
+  PRIMARY KEY (job, key)
+);
+
 -- Where an imported idea came from: the exact file (an inbox file's path and git blob sha, an uploaded document's name),
 -- one row per card, written once and never edited. Cards themselves are read-only, so the link lives here.
 CREATE TABLE IF NOT EXISTS card_sources (

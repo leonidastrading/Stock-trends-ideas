@@ -115,16 +115,21 @@ export const callResearchModel: CallModel = async ({ model: chosen, effort, user
     if (!(err instanceof Anthropic.BadRequestError) || !/fallback|beta/i.test(msg)) throw err;
     resp = await client.beta.messages.create(base);
   }
-  if (resp.stop_reason === "refusal") throw new Error("model refused the request");
-  if (resp.stop_reason === "max_tokens") throw new Error("reply truncated (max_tokens)");
-  const text = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-  const thinking = resp.content.filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === "thinking").map((b) => b.thinking).join("\n\n");
-  await import("./thoughts").then(({ keepThought }) => keepThought(purpose, resp.model, thinking, text)).catch(() => undefined);
   const usage = {
     input_tokens: resp.usage.input_tokens,
     output_tokens: resp.usage.output_tokens,
     cache_read_input_tokens: resp.usage.cache_read_input_tokens,
     cache_creation_input_tokens: resp.usage.cache_creation_input_tokens,
   };
+  const failed = resp.stop_reason === "refusal" ? "model refused the request" : resp.stop_reason === "max_tokens" ? "reply truncated (max_tokens)" : null;
+  if (failed) {
+    // A refused or cut-off reply is still charged. The caller only records spend for a reply it gets, so it is recorded here:
+    // the daily cap and each job's own budget then count it.
+    await import("./store").then(async (s) => s.logLlmCall({ etDate: (await import("../time")).toEt(new Date()).date, model, purpose, usage, costUsd: callCost(model, usage), ok: false })).catch(() => undefined);
+    throw new Error(failed);
+  }
+  const text = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
+  const thinking = resp.content.filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === "thinking").map((b) => b.thinking).join("\n\n");
+  await import("./thoughts").then(({ keepThought }) => keepThought(purpose, resp.model, thinking, text)).catch(() => undefined);
   return { text, stopReason: resp.stop_reason, modelServed: resp.model, usage, costUsd: callCost(model, usage) };
 };

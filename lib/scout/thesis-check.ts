@@ -105,7 +105,11 @@ export async function runThesisChecks(deps: CheckDeps, deadline = Date.now() + 2
   }
   const budget = Math.round(settings.dailyCapUsd * THESIS_CHECK_SHARE * 100) / 100;
   let written = 0, failed = 0, cost = 0, lastError = "";
+  // An item that failed several times in a row rests a day instead of being sent again on every run.
+  const { resting, noteFailure } = await import("./retry-guard");
+  const rest = await resting("thesis_check");
   for (const r of due) {
+    if (rest.has(String(r.card_id))) continue;
     if (written >= CHECKS_PER_RUN || Date.now() > deadline) break;
     if ((await store.spendOnPurpose(today, "thesis_check")) >= budget) return `thesis checks: ${written} written; today's budget for them ($${budget.toFixed(2)}) is used, the rest wait`;
     if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `thesis checks: ${written} written; the daily AI cap is reached, the rest wait`;
@@ -127,6 +131,7 @@ export async function runThesisChecks(deps: CheckDeps, deadline = Date.now() + 2
       written++; cost += reply.costUsd ?? 0;
     } catch (e) {
       failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
+      await noteFailure("thesis_check", String(r.card_id), e instanceof Error ? e.message : String(e));
     }
   }
   return `thesis checks: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}${failed ? `, ${failed} failed (${lastError})` : ""}`;

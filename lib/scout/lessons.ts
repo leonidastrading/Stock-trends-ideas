@@ -232,10 +232,19 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   const input = buildLessonsInput(losers, winners, today, missed);
   let lessons: Lesson[] = [], replyText = "", model = settings.model, cost: number | null = null;
   if (known.length + knownMissed.length >= LESSON_MIN_CARDS) {
-    const reply = await deps.callModel({ model: settings.model, effort: "high", user: input, purpose: "lessons" });
-    await store.logLlmCall({ etDate: today, model: settings.model, purpose: "lessons", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-    lessons = checkLessons(reply.text, known.map((l) => l.cardId), winners.map((w) => w.cardId), knownMissed.map((m) => m.cardId));
-    replyText = reply.text; model = reply.modelServed ?? settings.model; cost = reply.costUsd;
+    // A set that failed several times in a row rests a day instead of being asked for again on every run.
+    const { resting, noteFailure, noteSuccess } = await import("./retry-guard");
+    if ((await resting("lessons")).has("set")) return "lessons: the last tries failed; the next one is a day after the last";
+    try {
+      const reply = await deps.callModel({ model: settings.model, effort: "high", user: input, purpose: "lessons" });
+      await store.logLlmCall({ etDate: today, model: settings.model, purpose: "lessons", usage: reply.usage, costUsd: reply.costUsd, ok: true });
+      lessons = checkLessons(reply.text, known.map((l) => l.cardId), winners.map((w) => w.cardId), knownMissed.map((m) => m.cardId));
+      replyText = reply.text; model = reply.modelServed ?? settings.model; cost = reply.costUsd;
+      await noteSuccess("lessons", "set");
+    } catch (e) {
+      await noteFailure("lessons", "set", e instanceof Error ? e.message : String(e));
+      throw e;
+    }
   }
   const row = await q(`INSERT INTO scout_lessons (revision, reviews_n, knowable_n, winners_n, missed_n, causes, lessons, input_text, reply_text, model, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
     [LESSONS_REVISION, losers.length, known.length, winners.length, missed.length, JSON.stringify(causeTally(losers)), JSON.stringify(lessons), input, replyText, model, cost]);

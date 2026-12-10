@@ -205,7 +205,11 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
   if (!due.length) return "loss reviews: none waiting";
   const budget = reviewBudget(settings.dailyCapUsd);
   let written = 0, failed = 0, lastError = "", cost = 0;
+  // An item that failed several times in a row rests a day instead of being sent again on every run.
+  const { resting, noteFailure } = await import("./retry-guard");
+  const rest = await resting("loss_review");
   for (const r of due) {
+    if (rest.has(String(r.card_id))) continue;
     if (written >= LOSS_REVIEWS_PER_RUN || Date.now() > deadline) break;
     if ((await reviewSpend(today)) >= budget) return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}; today's budget for them ($${budget.toFixed(2)}, a fifth of the day's AI cap) is used, ${waiting - written} wait`;
     if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `loss reviews: ${written} written; the scout's daily AI cap is reached, ${waiting - written} wait`;
@@ -247,6 +251,7 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
       }
     } catch (e) {
       failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
+      await noteFailure("loss_review", String(r.card_id), e instanceof Error ? e.message : String(e));
     }
   }
   return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}, ${Math.max(0, waiting - written)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;

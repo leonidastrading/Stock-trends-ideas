@@ -158,7 +158,11 @@ export async function runMissedReviews(deps: MissedReviewDeps, deadline = Date.n
   const waiting = Number((await q(`SELECT count(*)::int AS n ${DUE}`, [MISSED_TRIGGER_PTS, MISSED_REVIEW_VERSION]))[0]?.n ?? 0);
   const budget = reviewBudget(settings.dailyCapUsd);
   let written = 0, failed = 0, lastError = "", cost = 0;
+  // An item that failed several times in a row rests a day instead of being sent again on every run.
+  const { resting, noteFailure } = await import("./retry-guard");
+  const rest = await resting("missed_review");
   for (const r of due) {
+    if (rest.has(String(r.card_id))) continue;
     if (written >= MISSED_REVIEWS_PER_RUN || Date.now() > deadline) break;
     if ((await reviewSpend(today)) >= budget) return `missed-move reviews: ${written} written; today's budget for the reviews ($${budget.toFixed(2)}) is used, ${waiting - written} wait`;
     if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `missed-move reviews: ${written} written; the scout's daily AI cap is reached, ${waiting - written} wait`;
@@ -199,6 +203,7 @@ export async function runMissedReviews(deps: MissedReviewDeps, deadline = Date.n
       written++; cost += reply.costUsd ?? 0;
     } catch (e) {
       failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
+      await noteFailure("missed_review", String(r.card_id), e instanceof Error ? e.message : String(e));
     }
   }
   return `missed-move reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}, ${Math.max(0, waiting - written)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
