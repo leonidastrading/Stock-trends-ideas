@@ -118,9 +118,22 @@ export function beforeOpen(cardDate: string, cardAt: string | null | undefined):
   return e.date === cardDate && e.minutes < 9 * 60 + 30;
 }
 
+/**
+ * One-off, on Vadim's instruction: the Anthropic credit was out from 6:52 to 9:32 AM ET on 10 Dec 2026, so no card
+ * could be written before the open. Cards written that day until 9:43 AM ET enter at that day's open, as if on time.
+ */
+export const LATE_OPEN: Record<string, number> = { "2026-12-10": 9 * 60 + 43 };
+
+/** Pure: is the card written in a late-open window (see LATE_OPEN)? */
+export function inLateOpen(cardAt: string | Date | null | undefined): boolean {
+  if (!cardAt) return false;
+  const e = toEt(new Date(cardAt)), until = LATE_OPEN[e.date];
+  return until !== undefined && e.minutes >= 9 * 60 + 30 && e.minutes < until;
+}
+
 /** Pure: the session a card enters at: the next open after it was written. */
 export const entryBar = (bars: DailyBarRow[] | undefined, cardDate: string, cardAt: string | null | undefined) =>
-  beforeOpen(cardDate, cardAt) ? firstBarFrom(bars, cardDate) : firstBarAfter(bars, cardDate);
+  beforeOpen(cardDate, cardAt) || inLateOpen(cardAt) ? firstBarFrom(bars, cardDate) : firstBarAfter(bars, cardDate);
 
 export const signedReturn = (direction: "long" | "short", entry: number, exit: number) => (direction === "long" ? 1 : -1) * (exit / entry - 1);
 
