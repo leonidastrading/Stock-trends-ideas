@@ -247,7 +247,7 @@ export async function recentDiffs(limit = 60): Promise<FilingDiff[]> {
   return (await q(`SELECT * FROM filing_diffs ORDER BY created_at DESC LIMIT $1`, [limit]).catch(() => [])).map(toDiff);
 }
 
-const docText = async (url: string, ua: string, fetchImpl?: typeof fetch) => htmlText(await getText(url, { headers: { "user-agent": ua, "accept-encoding": "gzip, deflate" }, minIntervalMs: SEC_MS, cacheMs: 0, timeoutMs: 60_000, retries: 1, fetchImpl }));
+export const docText = async (url: string, ua: string, fetchImpl?: typeof fetch) => htmlText(await getText(url, { headers: { "user-agent": ua, "accept-encoding": "gzip, deflate" }, minIntervalMs: SEC_MS, cacheMs: 0, timeoutMs: 60_000, retries: 1, fetchImpl }));
 
 export async function submissions(cik: string, ua: string, fetchImpl?: typeof fetch): Promise<SubmissionsDoc> {
   return getJson<SubmissionsDoc>(`https://data.sec.gov/submissions/CIK${cik.padStart(10, "0")}.json`, { headers: { "user-agent": ua }, minIntervalMs: SEC_MS, cacheMs: 3 * 3600_000, fetchImpl, retries: 1 });

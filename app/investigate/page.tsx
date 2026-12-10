@@ -48,6 +48,7 @@ export default async function InvestigatePage() {
             <li><b>Export controls</b>: US Entity List additions and export rules (Federal Register).</li>
             <li><b>Federal court dockets</b> (CourtListener; needs COURTLISTENER_TOKEN, free).</li>
             <li><b>Exchange filings</b>: Hong Kong (HKEXnews), mainland China (cninfo), Japan (EDINET; needs EDINET_API_KEY), Korea (DART; needs DART_API_KEY), and SEC full-text search across all filers (through the EDGAR relay on your computer). Canada (SEDAR+) and Europe have no open API: the investigator finds those filings by web search.</li>
+            <li><b>The company&apos;s own report</b>: when a story rests on what a US-listed company filed, the scout fetches that company&apos;s latest 10-Q or 10-K from EDGAR itself (no web search or upload needed), reads all of it against the story, and keeps the passages that bear on it, word for word.</li>
             <li><b>Following leads</b>: then the investigator searches the web (needs BRAVE_SEARCH_API_KEY) and opens pages and documents — filings on any exchange, dockets, government notices, PDFs, scanned pages — for up to four rounds, following each new name it finds, before it writes.</li>
           </ul>
           <p>Each finding is marked <span className="pos">confirmed by records</span>, <span className="warn">partly confirmed</span> or <span className="muted">the story only</span>, with a link to the record. Then it names the listed companies exposed and how. <b>Research</b> sends one to the normal research step; those cards score as &quot;Scout · investigations&quot;. About three to six AI calls per investigation (plan, up to four rounds of leads, report, plus any scanned pages read), within the daily cap. Video sites block automated readers: paste the transcript (YouTube: … → Show transcript).</p>
@@ -122,6 +123,12 @@ function InvestigationView({ inv, open, researched, t }: { inv: Investigation; o
           {rec.pacs.map((p, k) => (
             <div key={`p${k}`} style={{ marginTop: 6 }}><b>PAC / campaign, &quot;{p.name}&quot;</b>{p.error ? <span className="neg"> · {p.error}</span> : !p.committees.length ? <span className="muted"> · no committee found</span> : <span className="muted"> · {p.committees.map((c) => c.name).join("; ")}</span>}
               {p.spending.slice(0, 25).map((s, j) => <div key={j}>{s.date} · {s.committee} → {s.recipient}{s.candidate ? ` (${s.candidate})` : ""} · {usd(s.amount)} · {s.purpose} · <a href={s.url} target="_blank" rel="noreferrer">FEC</a></div>)}
+            </div>
+          ))}
+          {(rec.filings ?? []).map((f, k) => (
+            <div key={`f${k}`} style={{ marginTop: 6 }}><b>{f.ticker}&apos;s own {f.form ?? "10-Q / 10-K"}</b>{f.url ? <> · <a href={f.url} target="_blank" rel="noreferrer">filed {f.filed}</a></> : null}{f.error ? <span className="neg"> · {f.error}</span> : <span className="muted"> · fetched from EDGAR, {f.part === "sections" ? `legal, risk and discussion sections read (${f.sent?.toLocaleString("en-US")} of ${f.chars?.toLocaleString("en-US")} characters)` : `read in full (${f.chars?.toLocaleString("en-US")} characters)`}{f.passages.length ? "" : " · nothing on this story"}{f.dropped ? ` · ${f.dropped} quote${f.dropped === 1 ? "" : "s"} left out (not word for word)` : ""}</span>}
+              {f.passages.map((p, j) => <div key={j}>{p.about} <span className="muted">&ldquo;{p.quote}&rdquo;</span></div>)}
+              {f.silentOn.length > 0 && <div className="muted">Says nothing on: {f.silentOn.join("; ")}</div>}
             </div>
           ))}
           {(rec.more ?? []).map((m, k) => (

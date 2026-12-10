@@ -14,6 +14,8 @@ import { contractAwards, lobbyingFor, pacSpending, type ContractAward, type Lobb
 import { cnFilings, courtDockets, exportNotices, hkFilings, secFullText, type Lookup } from "../sources/world-records";
 import { hasWebSearch, openDocument, webSearch, type SearchHit } from "../sources/websearch";
 import { dartFilings, edinetFilings } from "../sources/asia-filings";
+import { LIGHT_MODEL } from "@/config/scout";
+import { filingsText, readLatestFiling, type FilingRead } from "./filing-read";
 import { searchRegs } from "../sources/regulations";
 import { toEt } from "../time";
 import type { ResearchDeps } from "./research";
@@ -37,6 +39,7 @@ Name what to look up:
   - court_parties (3): companies or agencies that could be parties to federal lawsuits about this (as named in court, e.g. "Nvidia Corporation").
   - foreign_companies (3): companies listed in Hong Kong or mainland China that matter (English name for Hong Kong, Chinese name or pinyin for Shanghai/Shenzhen).
   - sec_phrases (2): exact phrases to find in any SEC filing (a supplier's name, a program, a related party).
+  - filings_of (2): US-listed companies, by ticker, whose own latest quarterly or annual report (10-Q or 10-K) the story's claims rest on or should be checked against; the company the story is about first. The scout fetches and reads that report itself. Empty when no such report would help.
   - japan_companies (2): companies listed in Japan that matter, as the 4-digit Tokyo securities code (e.g. "7203") or else the Japanese name.
   - korea_companies (2): companies listed in Korea that matter, as the 6-digit KRX code (e.g. "005930") or else the Korean or English name.
   - regulatory_terms (3): what to look up on regulations.gov: drug or device names, company names, petitioners (e.g. a short seller), or docket numbers (e.g. "FDA-2025-P-0182").
@@ -53,10 +56,11 @@ export const INVESTIGATE_PLAN_SCHEMA = {
     officials: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "role"], properties: { name: { type: "string" }, role: { type: "string" } } } },
     programs: { type: "array", items: { type: "string" } },
     lookups: {
-      type: "object", additionalProperties: false, required: ["contract_keywords", "contract_recipients", "lobbying_clients", "pac_names", "tickers", "export_names", "court_parties", "foreign_companies", "sec_phrases", "japan_companies", "korea_companies", "regulatory_terms", "archived_pages"],
+      type: "object", additionalProperties: false, required: ["contract_keywords", "contract_recipients", "lobbying_clients", "pac_names", "tickers", "export_names", "court_parties", "foreign_companies", "sec_phrases", "filings_of", "japan_companies", "korea_companies", "regulatory_terms", "archived_pages"],
       properties: {
         contract_keywords: { type: "array", items: { type: "string" } }, contract_recipients: { type: "array", items: { type: "string" } }, lobbying_clients: { type: "array", items: { type: "string" } }, pac_names: { type: "array", items: { type: "string" } }, tickers: { type: "array", items: { type: "string" } },
         export_names: { type: "array", items: { type: "string" } }, court_parties: { type: "array", items: { type: "string" } }, foreign_companies: { type: "array", items: { type: "string" } }, sec_phrases: { type: "array", items: { type: "string" } },
+        filings_of: { type: "array", items: { type: "string" } },
         japan_companies: { type: "array", items: { type: "string" } }, korea_companies: { type: "array", items: { type: "string" } },
         regulatory_terms: { type: "array", items: { type: "string" } },
         archived_pages: { type: "array", items: { type: "string" } },
@@ -74,6 +78,7 @@ const planSchema = z.object({
   lookups: z.object({
     contract_keywords: z.array(z.string()).catch([]), contract_recipients: z.array(z.string()).catch([]), lobbying_clients: z.array(z.string()).catch([]), pac_names: z.array(z.string()).catch([]), tickers: z.array(z.string()).catch([]),
     export_names: z.array(z.string()).catch([]), court_parties: z.array(z.string()).catch([]), foreign_companies: z.array(z.string()).catch([]), sec_phrases: z.array(z.string()).catch([]),
+    filings_of: z.array(z.string()).catch([]),
     japan_companies: z.array(z.string()).catch([]), korea_companies: z.array(z.string()).catch([]),
     regulatory_terms: z.array(z.string()).catch([]),
     archived_pages: z.array(z.string()).catch([]),
@@ -96,6 +101,7 @@ export function parsePlan(text: string): Plan {
       contract_keywords: uniq(p.lookups.contract_keywords, 3), contract_recipients: uniq(p.lookups.contract_recipients, 4), lobbying_clients: uniq(p.lookups.lobbying_clients, 4),
       pac_names: uniq(p.lookups.pac_names, 3), tickers: [...new Set(p.lookups.tickers.map(cleanTicker).filter(okTicker))].slice(0, 6),
       export_names: uniq(p.lookups.export_names, 3), court_parties: uniq(p.lookups.court_parties, 3), foreign_companies: uniq(p.lookups.foreign_companies, 3, 2), sec_phrases: uniq(p.lookups.sec_phrases, 2, 4),
+      filings_of: [...new Set(p.lookups.filings_of.map(cleanTicker).filter(okTicker))].slice(0, 2),
       japan_companies: uniq(p.lookups.japan_companies, 2, 2), korea_companies: uniq(p.lookups.korea_companies, 2, 2),
       regulatory_terms: uniq(p.lookups.regulatory_terms, 3, 3),
       archived_pages: uniq(p.lookups.archived_pages ?? [], 3, 10).filter((x) => /^https?:\/\//.test(x)),
@@ -112,6 +118,8 @@ export interface Records {
   news: Array<{ ticker: string; headlines: Array<{ at: string; headline: string; url: string }> }>;
   /** Export notices, court dockets, Hong Kong / China / SEC filings (investigations before Nov 2026 have none). */
   more?: Array<{ source: MoreSource; lookup: Lookup }>;
+  /** The companies' own latest 10-Q / 10-K, fetched from EDGAR and read against the story (investigations before 10 Dec 2026 have none). */
+  filings?: FilingRead[];
   /** What the investigator searched and read while following leads. */
   web?: WebTrail;
 }
@@ -317,11 +325,13 @@ export async function runInvestigation(id: number, deps: ResearchDeps): Promise<
   const settings = await store.loadSettings();
   const today = toEt(deps.now).date;
   let cost = 0;
-  const call = async (purpose: "investigate_plan" | "investigate_leads" | "investigate_report", user: string, effort: "low" | "medium") => {
+  const call = async (purpose: "investigate_plan" | "investigate_filing" | "investigate_leads" | "investigate_report", user: string, effort: "low" | "medium") => {
     const spend = await store.spendOn(today);
     if (spend.cost >= settings.dailyCapUsd) throw new Error(`daily AI cap reached ($${spend.cost.toFixed(2)} of $${settings.dailyCapUsd})`);
-    const reply = await deps.callModel({ model: settings.model, effort, user, purpose });
-    await store.logLlmCall({ etDate: today, model: settings.model, purpose, usage: reply.usage, costUsd: reply.costUsd, ok: true });
+    // Reading a whole 10-Q / 10-K is bulk reading: the cheaper model, named here (the frozen list of light purposes is for the steps that shape cards).
+    const model = purpose === "investigate_filing" ? LIGHT_MODEL : settings.model;
+    const reply = await deps.callModel({ model, effort, user, purpose });
+    await store.logLlmCall({ etDate: today, model, purpose, usage: reply.usage, costUsd: reply.costUsd, ok: true });
     cost += reply.costUsd ?? 0;
     return reply.text;
   };
@@ -329,14 +339,17 @@ export async function runInvestigation(id: number, deps: ResearchDeps): Promise<
     const story = inv.input; // The whole input, uploaded documents too (#39 read only 8 of 13 pages when this was cut at 20,000-30,000 characters).
     const plan = parsePlan(await call("investigate_plan", `Today is ${today}.\n\nStory:\n${story}\n\nReply with the JSON object.`, "low"));
     await q(`UPDATE investigations SET title = $2, plan = $3 WHERE id = $1`, [id, plan.title.slice(0, 200), JSON.stringify(plan)]);
-    const records = await pullRecords(plan, deps);
+    // The companies' own reports are read while the other records are pulled.
+    const brief = `Today is ${today}.\n\nSTORY (${plan.title}): ${plan.summary}\n\nOPEN QUESTIONS:\n${plan.questions.map((x) => `- ${x}`).join("\n")}\n\nTHE STORY AS GIVEN:\n${story.slice(0, 30_000)}`;
+    const [records, filings] = await Promise.all([pullRecords(plan, deps), Promise.all((plan.lookups.filings_of ?? []).map((t) => readLatestFiling(t, brief, deps.env, (user) => call("investigate_filing", user, "low"), deps.fetchImpl)))]);
+    if (filings.length) records.filings = filings;
     await q(`UPDATE investigations SET records = $2 WHERE id = $1`, [id, JSON.stringify(records)]);
     records.web = await followLeads(story, plan, records, deps, today, (purpose, user) => call(purpose, user, "low"), async (w) => {
       await q(`UPDATE investigations SET records = $2 WHERE id = $1`, [id, JSON.stringify({ ...records, web: w })]);
     });
     await q(`UPDATE investigations SET records = $2 WHERE id = $1`, [id, JSON.stringify(records)]);
     const web = webText(records.web, 4000);
-    const user = [`Today is ${today}.`, `STORY:\n${story}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recordsText(records).slice(0, 50_000)}`, web ? `WHAT THE INVESTIGATOR SEARCHED AND READ:\n${web.slice(0, 60_000)}` : "", "Reply with the JSON object."].filter(Boolean).join("\n\n");
+    const user = [`Today is ${today}.`, `STORY:\n${story}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recordsText(records).slice(0, 50_000)}`, records.filings?.length ? `THE COMPANIES' OWN SEC REPORTS:\n${filingsText(records.filings)}` : "", web ? `WHAT THE INVESTIGATOR SEARCHED AND READ:\n${web.slice(0, 60_000)}` : "", "Reply with the JSON object."].filter(Boolean).join("\n\n");
     const report = parseReport(await call("investigate_report", user, "medium"));
     await q(`UPDATE investigations SET status = 'done', report = $2, cost_usd = $3 WHERE id = $1`, [id, JSON.stringify(report), cost]);
     await import("./evidence-archive").then(({ queueEvidence, urlsIn }) => queueEvidence(urlsIn(JSON.stringify(report)), `investigation:${id}`)).catch(() => undefined);
@@ -361,6 +374,7 @@ export async function followLeads(story: string, plan: Plan, records: Records, d
     if (Date.now() - started > LEADS.budgetMs) { trail.stopped = "time limit"; break; }
     const user = [
       `Today is ${today}.`, `STORY:\n${story}`, `PLAN:\n${JSON.stringify(plan)}`, `PUBLIC RECORDS:\n${recText.slice(0, 30_000)}`,
+      records.filings?.length ? `THE COMPANIES' OWN SEC REPORTS (already read; do not search for or open them again):\n${filingsText(records.filings)}` : "",
       trail.rounds.length ? `SEARCHED AND READ SO FAR:\n${webText(trail, 2500).slice(0, 40_000)}` : "Nothing searched or read yet.",
       canSearch ? "" : "Web search is not available in this investigation: only open links from the records or the story (searches will be skipped).",
       `Round ${round + 1} of at most ${canSearch ? LEADS.rounds : 2}; at most ${LEADS.maxOpens - opens} more documents can be opened. Reply with the JSON object.`,

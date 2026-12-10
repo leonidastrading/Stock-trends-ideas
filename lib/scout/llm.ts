@@ -10,6 +10,7 @@ import { THEMES_PROMPT, THEMES_SCHEMA } from "./themes";
 import { DOTS_PROMPT, DOTS_SCAN_PROMPT, DOTS_SCAN_SCHEMA, DOTS_SCHEMA } from "./dots";
 import { IMAGE_PROMPT, IMAGE_SCHEMA } from "./image-read";
 import { FILING_DIFF_PROMPT, FILING_DIFF_SCHEMA } from "./filing-diff";
+import { FILING_READ_PROMPT, FILING_READ_SCHEMA } from "./filing-read";
 import { READTHROUGH_PROMPT, READTHROUGH_SCHEMA } from "./readthrough";
 import { SITE_DIGEST_PROMPT, SITE_DIGEST_SCHEMA } from "./site-digest";
 import { INVESTIGATE_LEADS_PROMPT, INVESTIGATE_LEADS_SCHEMA, INVESTIGATE_PLAN_PROMPT, INVESTIGATE_PLAN_SCHEMA, INVESTIGATE_REPORT_PROMPT, INVESTIGATE_REPORT_SCHEMA } from "./investigate";
@@ -42,7 +43,7 @@ export interface ModelReply {
   costUsd: number | null;
 }
 
-export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink";
+export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_filing" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink";
 export type CallModel = (args: { model: string; effort: Effort; user: string; purpose?: Purpose; images?: Array<{ mediaType: string; data: string }> }) => Promise<ModelReply>;
 
 const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown> }> = {
@@ -77,6 +78,7 @@ const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown>
   filing_diff: { system: FILING_DIFF_PROMPT, schema: FILING_DIFF_SCHEMA as unknown as Record<string, unknown> },
   site_digest: { system: SITE_DIGEST_PROMPT, schema: SITE_DIGEST_SCHEMA as unknown as Record<string, unknown> },
   readthrough: { system: READTHROUGH_PROMPT, schema: READTHROUGH_SCHEMA as unknown as Record<string, unknown> },
+  investigate_filing: { system: FILING_READ_PROMPT, schema: FILING_READ_SCHEMA as unknown as Record<string, unknown> },
   investigate_leads: { system: INVESTIGATE_LEADS_PROMPT, schema: INVESTIGATE_LEADS_SCHEMA as unknown as Record<string, unknown> },
   investigate_report: { system: INVESTIGATE_REPORT_PROMPT, schema: INVESTIGATE_REPORT_SCHEMA as unknown as Record<string, unknown> },
 };
