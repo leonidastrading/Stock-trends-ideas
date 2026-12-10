@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const body = await request.text();
   if (!validSignature(body, request.headers.get("x-hub-signature-256"), secret)) return NextResponse.json({ error: "bad signature" }, { status: 401 });
   if (request.headers.get("x-github-event") === "ping") return NextResponse.json({ ok: true, pong: true });
-  // Quiet hours (9 PM–5 AM ET): the push is not read now; the inbox check after 5 AM reads its files, so the database can sleep.
+  // Quiet hours (midnight–6 AM ET): the push is not read now; the inbox check after 6 AM reads its files, so the database can sleep.
   const resting = quietReply(request, "minutes");
   if (resting) return NextResponse.json(resting);
   after(async () => {
