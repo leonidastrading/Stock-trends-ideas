@@ -130,13 +130,17 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   // Every card on each stock in the period (repeats and filtered-out cards too): the "Cards on the stock" order and its headings.
   const perStock = cardsPerStock(cards);
   const stockOrder = byStockCount<store.StoredCard>(perStock, flip);
-  const rows = base.filter((c) => passes(c) || c.id === wantedId).sort((a, b) =>
+  const sorted = base.filter((c) => passes(c) || c.id === wantedId).sort((a, b) =>
     sort === "stock" ? stockOrder(a, b)
     : sort === "newest" ? flip * b.createdAt.localeCompare(a.createdAt)
       : sort === "confidence" ? flip * (b.card.confidence - a.card.confidence || b.rankScore - a.rankScore)
       : sort === "short" ? (si(a) !== null && si(b) !== null ? flip * (si(b)! - si(a)!) : Number(si(a) === null) - Number(si(b) === null)) || b.rankScore - a.rankScore
       : sort === "catalyst" ? (due(a) && due(b) ? flip * due(a)!.localeCompare(due(b)!) : Number(!due(a)) - Number(!due(b))) || b.rankScore - a.rankScore
         : flip * (STATUS_RANK[a.status] - STATUS_RANK[b.status] || b.rankScore - a.rankScore || b.createdAt.localeCompare(a.createdAt)));
+  // By cards on the stock: each stock once, shown by its newest card; its other cards are linked from the heading.
+  const rows = sort === "stock" ? sorted.filter((c, i) => sorted[i - 1]?.primaryTicker !== c.primaryTicker || c.id === wantedId) : sorted;
+  const shownIds = new Set(rows.map((c) => c.id));
+  const restOf = (ticker: string) => sorted.filter((c) => c.primaryTicker === ticker && !shownIds.has(c.id));
   const wanted = Number(sp.card);
   const at = wanted ? rows.findIndex((c) => c.id === wanted) : -1;
   const page = paginate(rows, at >= 0 ? Math.floor(at / PAGE) + 1 : Number(sp.page ?? 1), PAGE);
@@ -180,7 +184,12 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
         const ps = sort === "stock" && page.items[i - 1]?.primaryTicker !== c.primaryTicker ? perStock.get(c.primaryTicker) : undefined;
         return (
           <div key={c.id}>
-            {ps && <h3 style={{ margin: "14px 0 6px" }}>{c.primaryTicker} <span className="small muted" style={{ fontWeight: 400 }}>· {ps.n} card{ps.n === 1 ? "" : "s"} {days === ALL_DAYS ? "in all" : `in the last ${days} days`}: {ps.long} long, {ps.short} short{rows.filter((r) => r.primaryTicker === c.primaryTicker).length !== ps.n ? ` · ${rows.filter((r) => r.primaryTicker === c.primaryTicker).length} shown with these filters` : ""}</span></h3>}
+            {ps && (
+              <div style={{ margin: "14px 0 6px" }}>
+                <h3 style={{ margin: 0 }}>{c.primaryTicker} <span className="small muted" style={{ fontWeight: 400 }}>· {ps.n} card{ps.n === 1 ? "" : "s"} {days === ALL_DAYS ? "in all" : `in the last ${days} days`}: {ps.long} long, {ps.short} short</span></h3>
+                {restOf(c.primaryTicker).length > 0 && <div className="small">The newest is below. The others: {restOf(c.primaryTicker).map((o) => <a key={o.id} href={`/cards/${o.id}`} title={o.title} style={{ marginRight: 10, whiteSpace: "nowrap" }}><span className={o.direction === "long" ? "pos" : "neg"}>{o.direction === "long" ? "▲" : "▼"}</span> #{o.id} {new Date(o.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}</a>)}</div>}
+              </div>
+            )}
             {/* The source is on the card's badge (and in full in the CSV export); only same-call and repeat notes are shown here. */}
             {(angles.get(c.id)?.length || repeats.has(c.id)) ? (
               <div className="small muted from-line">
