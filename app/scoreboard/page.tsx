@@ -20,6 +20,8 @@ import { SIZE_GROUPS, sizeGroup } from "@/lib/scout/card";
 import type { RuleLine } from "@/lib/scout/rule-lines";
 import { crowdingFor, STAGE_LABEL, timing } from "@/lib/scout/crowding";
 import * as store from "@/lib/scout/store";
+import { PASS_MARK } from "@/config/pass-mark";
+import { dayRanks, loadCallFacts, markRows as passMarkRows, oncePerStock, WHAT_IF, whatIfRow, type CallFact, type WhatIfRow } from "@/lib/scout/what-if";
 
 const FREEZE_FROM = FREEZE.from;
 
@@ -45,6 +47,16 @@ function SplitTable({ title, rows }: { title: string; rows: SplitRow[] }) {
         {rows.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.calls}</td><td className="num">{r.closed}</td><td className="num">{r.wins}</td><td className="num">{pc(r.hitRate)}</td><td className={`num ${cls(r.banked)}`}>{pts(r.banked)}</td><td className={`num ${cls(r.avg)}`}>{pts(r.avg)}</td></tr>)}
         {rows.length === 0 && <tr><td colSpan={7} className="muted small">No calls with a reading yet.</td></tr>}
       </tbody>
+    </table></div>
+  );
+}
+
+function WhatIfTable({ rows }: { rows: WhatIfRow[] }) {
+  const pct = (v: number | null, d = 2) => (v === null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(d)}%`);
+  return (
+    <div className="table-wrap"><table>
+      <thead><tr><th>Group</th><th className="num">Calls</th><th className="num">Held to now</th><th className="num">Against SPY</th><th className="num">Made money</th><th className="num">With the target</th><th className="num">Reached it</th><th className="num">Gapped past it</th><th className="num">Average gap fill</th></tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.calls}</td><td className={`num ${cls(r.hold)}`}>{pct(r.hold)}</td><td className={`num ${cls(r.overSpy)}`}>{pct(r.overSpy)}</td><td className="num">{r.winPct === null ? "—" : `${r.winPct.toFixed(0)}%`}</td><td className={`num ${cls(r.withTarget)}`}>{pct(r.withTarget)}</td><td className="num">{r.hits}</td><td className="num">{r.gapped}</td><td className="num">{pct(r.gapFill, 1)}</td></tr>)}</tbody>
     </table></div>
   );
 }
@@ -123,7 +135,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   // The frozen rules (config/freeze.ts) are the default view once a freeze is recorded: one set of rules per result.
   const frozen = await import("@/lib/scout/freeze").then(({ frozenVersion }) => frozenVersion()).catch(() => null);
   const view: "frozen" | "latest" | "all" = asked === "latest" ? "latest" : asked === "all" ? "all" : asked === "frozen" || frozen ? (frozen ? "frozen" : "all") : "all";
-  const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles, excursions, callEntries] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[]), store.callExcursions().catch(() => new Map<number, store.CallExcursion>()), store.callEntries().catch(() => [] as store.CallEntry[])]);
+  const [cards, tracks, candidates, reviews, calibrated, versions, cardFiles, excursions, callEntries, noteTags, callFacts] = await Promise.all([store.allCards(), store.allTracks(), store.candidatesSince(3650), store.allReviews(), store.calibratedVersionIds(), store.listVersions(), store.allCardFiles().catch(() => [] as store.CardFile[]), store.callExcursions().catch(() => new Map<number, store.CallExcursion>()), store.callEntries().catch(() => [] as store.CallEntry[]), store.noteTags().catch(() => new Map<number, store.Whose>()), loadCallFacts().catch(() => null)]);
   const termByCard = new Map(candidates.filter((c) => c.cardId).map((c) => [c.cardId!, playerTerm(c)]));
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const ideas = await loadIdeas(cards, tracks);
@@ -178,7 +190,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const unlinked = botRounds.filter((r) => !fileOf.has(r.cardId)).length;
   const sourced = new Set(cardFiles.map((f) => f.cardId));
   const sourceOf = new Map(cardFiles.map((f) => [f.cardId, f]));
-  const allKey = (r: Round) => { const f = sourceOf.get(r.cardId); if (!f) return null; return f.kind === "inbox" ? `Your bot · ${f.filePath ? botOf(f.filePath) : "file not recorded"}` : f.kind === "scout" || f.kind === "stream" ? (f.label ?? f.kind).replace(/\s\(.*\)$/, "") : f.kind === "site" ? `Website · ${f.label ?? ""}` : f.kind === "upload" ? "You · uploaded document" : f.kind === "pasted" ? "You · pasted text" : "You · a note"; };
+  const allKey = (r: Round) => { const f = sourceOf.get(r.cardId); if (!f) return null; return f.kind === "inbox" ? `Your bot · ${f.filePath ? botOf(f.filePath) : "file not recorded"}` : f.kind === "scout" || f.kind === "stream" ? (f.label ?? f.kind).replace(/\s\(.*\)$/, "") : f.kind === "site" ? `Website · ${f.label ?? ""}` : f.kind === "upload" ? "You · uploaded document" : f.kind === "pasted" ? "You · pasted text" : `You · a note · ${noteTags.get(r.cardId) === "own" ? "your own idea" : noteTags.get(r.cardId) === "passed_on" ? "passed on" : "not marked"}`; };
   const allKeys = (() => { const n = new Map<string, number>(); for (const r of rounds) { const k = allKey(r); if (k) n.set(k, (n.get(k) ?? 0) + 1); } return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k); })();
   const byEverySource = splitBy(rounds, allKey, allKeys);
   const missing = cards.filter((c) => !sourced.has(c.id)).length;
@@ -194,6 +206,22 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   };
   const neverSummary = neverBy(neverRows);
   const neverLatest = neverRows.slice().sort((a, b) => b.c.id - a.c.id).slice(0, 60);
+  // Reports only (lib/scout/what-if.ts): the pass mark for the frozen batch, and what-if checks on the calls in view and on every call.
+  const facts = callFacts ?? [];
+  const ranks = dayRanks(facts, (id) => cardById.get(id)?.rankScore ?? null);
+  const statusOf = (id: number) => cardById.get(id)?.status ?? null;
+  const whatIf = (fs: CallFact[]): WhatIfRow[] => {
+    const once = oncePerStock(fs), side = (d: string) => (f: CallFact) => f.direction === d;
+    return [
+      whatIfRow("All calls", fs), whatIfRow("Longs", fs.filter(side("long"))), whatIfRow("Shorts", fs.filter(side("short"))),
+      whatIfRow("Each stock once · all", once), whatIfRow("Each stock once · longs", once.filter(side("long"))), whatIfRow("Each stock once · shorts", once.filter(side("short"))),
+      whatIfRow(`Top ${WHAT_IF.topOfDay} of the day by rank score`, fs.filter((f) => ranks.get(f.cardId) === "top")), whatIfRow("Rest of the day's upper half", fs.filter((f) => ranks.get(f.cardId) === "upper")), whatIfRow("The day's lower half", fs.filter((f) => ranks.get(f.cardId) === "lower")),
+      whatIfRow("Promoted", fs.filter((f) => statusOf(f.cardId) === "promoted")), whatIfRow("Late", fs.filter((f) => statusOf(f.cardId) === "late")),
+    ];
+  };
+  const factsInView = facts.filter((f) => { const c = cardById.get(f.cardId); return c ? inViewCard(c) : false; });
+  const frozenFacts = frozen ? facts.filter((f) => { const c = cardById.get(f.cardId); return !!c && c.versionId === frozen.versionId && c.createdAt >= frozen.frozenAt; }) : [];
+  const mark = passMarkRows(frozenFacts, statusOf, ranks);
   // Cards without a source yet: worked out after this page is sent (one run at a time).
   if (missing) after(async () => { if (await store.tryLock("lock:card-files", 300)) await import("@/lib/scout/card-files").then(({ backfillCardFiles }) => backfillCardFiles()).then((r) => console.log(`card files: ${r}`)).catch((err) => console.error(`card files failed: ${err instanceof Error ? err.message : String(err)}`)).finally(() => store.unlock("lock:card-files").catch(() => undefined)); });
   const measured = rounds.filter((r) => entryOf(r)).length;
@@ -254,6 +282,23 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <LinesTable lines={lines} dropped={dropped} board="leaderboard" empty="No tracked calls yet. A call enters at the live price when the market is open, else at the next open." />
         <p className="small">Downloads (CSV): leaderboard <a href="/api/export/scoreboard?v=all">all versions</a> · <a href="/api/export/scoreboard?v=frozen">frozen rules</a>{view === "latest" ? <> · <a href="/api/export/scoreboard?v=latest">latest version</a></> : null}; every call behind it <a href="/api/export/scoreboard?rows=calls&v=all">all versions</a> · <a href="/api/export/scoreboard?rows=calls&v=frozen">frozen rules</a>; <a href="/api/export">every card and track</a> · <a href="/api/export?format=jsonl">the same with each card&apos;s full text, for an AI to read (JSON lines)</a>; <a href="/api/export/book">the book</a> · <a href="/api/export/book?table=daily">day by day</a>. The frozen files stay empty until the frozen version has results; the all-versions files are the history.</p>
         <p className="small secondary">Points are against each call&apos;s sector fund (against SPY for the few cards with no sector fund price); the small figure under Banked is the same stories against SPY. Hit rate = closed stories that beat their sector fund. The luck check asks how often a coin flipped once per story would win at least as many; under 5% starts to look like skill, and it needs at least 10 closed stories to say anything.</p>
+      </section>
+
+      <section className="card" id="pass-mark">
+        <h2>The pass mark, fixed before the results</h2>
+        <p className="small secondary">Set on {PASS_MARK.setOn}, when no call under the freeze had a result: a group passes when at least {PASS_MARK.minCards} of its calls have reached {PASS_MARK.days} days and either {PASS_MARK.winPct}% of them made money or they beat SPY by {PASS_MARK.overSpyPct} points on average. Only calls made under the frozen rules count{frozen ? ` (since ${toEt(new Date(frozen.frozenAt)).date})` : " (no freeze is recorded yet)"}; a new freeze starts the count again. Each call is read on its close {PASS_MARK.days} days after its entry, whatever its own exit did. With {PASS_MARK.groups.length} groups one can pass by luck, so a pass means look closer, not done.</p>
+        {callFacts === null ? <p className="small muted">The stored prices could not be read just now.</p> : (
+          <div className="table-wrap"><table>
+            <thead><tr><th>Group</th><th className="num">Reached {PASS_MARK.days} days</th><th className="num">Still waiting</th><th className="num">Made money</th><th className="num">Against SPY</th><th>Verdict</th></tr></thead>
+            <tbody>{mark.map((m) => <tr key={m.group}><td>{m.group}</td><td className="num">{m.judged} of {PASS_MARK.minCards}</td><td className="num">{m.waiting}</td><td className="num">{m.winPct === null ? "—" : `${m.winPct.toFixed(0)}%`}</td><td className={`num ${cls(m.overSpyPct)}`}>{m.overSpyPct === null ? "—" : `${m.overSpyPct >= 0 ? "+" : "−"}${Math.abs(m.overSpyPct).toFixed(2)}`}</td><td className={m.verdict === "pass" ? "pos" : m.verdict === "fail" ? "neg" : "muted"}>{m.verdict === "waiting" ? "too early" : m.verdict}</td></tr>)}</tbody>
+          </table></div>
+        )}
+        <h3 style={{ marginTop: "1rem" }}>What if: a {WHAT_IF.targetPct}% profit target, the scout&apos;s own top picks, one call per stock</h3>
+        <p className="small secondary">Reports only: no rule and no recorded result depends on them. Every tracked call (promoted and late) is read as if it never exited, from its entry to the latest close. The target column sells at +{WHAT_IF.targetPct}% (a short covers at −{WHAT_IF.targetPct}%), looked for from the session after the entry day; a day that opens beyond the target fills at its open, which is the &quot;gapped&quot; count and its average fill. &quot;Each stock once&quot; keeps the first call on a stock and side. Rank groups need a day with more than {WHAT_IF.topOfDay} ranked calls. These cuts were first looked at on 10 Dec 2026, so what stood out then is a question for the frozen batch, not a finding.</p>
+        {callFacts === null ? null : (<>
+          {view !== "all" && <><h3 style={{ marginTop: "0.6rem" }}>{view === "frozen" ? "Calls under the frozen rules" : "Calls in the latest version"}</h3><WhatIfTable rows={whatIf(factsInView)} /><h3 style={{ marginTop: "0.6rem" }}>Every call, all versions</h3></>}
+          <WhatIfTable rows={whatIf(facts)} />
+        </>)}
       </section>
 
       <section className="card" id="rules">

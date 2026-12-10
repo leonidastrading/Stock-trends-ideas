@@ -30,6 +30,8 @@ const schema = z.object({
   background: z.boolean().optional(),
   /** Sent by the Research tab's upload: the observation is this document's text (the file name, for the record). */
   doc: z.string().trim().min(1).max(200).optional(),
+  /** Whose idea a short note is: Vadim's own, or one he is passing on. Kept beside the card; the research never sees it. */
+  whose: z.enum(["own", "passed_on"]).optional(),
 });
 
 /**
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, errors: ["database not connected"] }, { status: 503 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 422 });
-  const { observation, term, kind, tickers, direct, from, background, doc } = parsed.data;
+  const { observation, term, kind, tickers, direct, from, background, doc, whose } = parsed.data;
   try {
     // A long paste, or a document uploaded on its own (however short): the ideas are pulled out first.
     if ((observation.length > PASTE_CHARS || doc) && !direct) {
@@ -110,11 +112,22 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, started: true }, { status: 202 });
     }
     const r = await run();
+    if (r.cardId && whose) await import("@/lib/scout/store").then((s) => s.setNoteTag(r.cardId!, whose)).catch((err) => console.error(`note tag not saved for #${r.cardId}: ${err instanceof Error ? err.message : String(err)}`));
     if (r.cardId) return NextResponse.json({ ok: true, cardId: r.cardId, status: r.status });
     return NextResponse.json({ ok: false, outcome: r.outcome, errors: [r.reason] }, { status: 422 });
   } catch (err) {
     return NextResponse.json({ ok: false, errors: [err instanceof Error ? err.message : String(err)] }, { status: 500 });
   }
+}
+
+/** Say whose idea a note card was (own or passed on), now or later. */
+export async function PATCH(request: Request) {
+  if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!hasDatabase()) return NextResponse.json({ ok: false, errors: ["database not connected"] }, { status: 503 });
+  const body = z.object({ cardId: z.number().int().positive(), whose: z.enum(["own", "passed_on"]) }).safeParse(await request.json().catch(() => null));
+  if (!body.success) return NextResponse.json({ ok: false, errors: ["send a card number and own or passed_on"] }, { status: 422 });
+  await import("@/lib/scout/store").then((s) => s.setNoteTag(body.data.cardId, body.data.whose));
+  return NextResponse.json({ ok: true });
 }
 
 /** Read an uploaded image (base64, already shrunk in the browser) and return what to fill the form with. */

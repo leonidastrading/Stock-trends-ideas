@@ -26,7 +26,7 @@ async function toJpeg(file: Blob): Promise<{ data: string; preview: string }> {
 }
 
 export default function NoticeForm() {
-  const [f, setF] = useState({ observation: "", term: "", kind: "", tickers: "" });
+  const [f, setF] = useState({ observation: "", term: "", kind: "", tickers: "", whose: "" });
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [result, setResult] = useState<{ cardId: number; status: string } | null>(null);
@@ -65,7 +65,7 @@ export default function NoticeForm() {
     setResult(null);
     setExtracted(null);
     const tickers = f.tickers.split(/[\s,]+/).map((t) => t.trim().toUpperCase()).filter(Boolean);
-    const res = await fetch("/api/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ observation: f.observation, term: f.term || undefined, kind: f.kind || null, tickers }) });
+    const res = await fetch("/api/notice", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ observation: f.observation, term: f.term || undefined, kind: f.kind || null, tickers, whose: f.whose || undefined }) });
     const j = await res.json().catch(() => ({ errors: [`HTTP ${res.status}`] }));
     setBusy(false);
     if (!res.ok || !j.ok) return setErrors(j.errors ?? ["failed"]);
@@ -96,6 +96,8 @@ export default function NoticeForm() {
         <label className="field"><span className="field-label">Term to measure (optional)</span><input value={f.term} onChange={(e) => set("term", e.target.value)} placeholder="the product, app or theme name" /><span className="field-hint">What the sources should search for. Defaults to your first sentence.</span></label>
         <label className="field"><span className="field-label">Kind (optional)</span>
           <select value={f.kind} onChange={(e) => set("kind", e.target.value)}>{KINDS.map((k) => <option key={k} value={k}>{k ? k.replace("_", "-") : "let the scout decide"}</option>)}</select></label>
+        <label className="field"><span className="field-label">Whose idea is it?</span>
+          <select value={f.whose} onChange={(e) => set("whose", e.target.value)}><option value="">not said</option><option value="own">my own idea</option><option value="passed_on">passed on (Reddit, Discord, YouTube, someone else)</option></select><span className="field-hint">Only for the Scoreboard&apos;s source table. The research never sees it.</span></label>
         <label className="field"><span className="field-label">Tickers you have in mind (optional)</span><input value={f.tickers} onChange={(e) => set("tickers", e.target.value)} placeholder="AAPL, MSFT" /></label>
       </div>
       <div className="actions">

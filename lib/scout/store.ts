@@ -240,6 +240,17 @@ export interface CardFile { cardId: number; kind: SourceKind; filePath: string |
 
 const toCardFile = (r: Row): CardFile => ({ cardId: Number(r.card_id), kind: r.kind as CardFile["kind"], filePath: (r.file_path as string) ?? null, fileSha: (r.file_sha as string) ?? null, repo: (r.repo as string) ?? null, label: (r.label as string) ?? null, ideaTerm: (r.idea_term as string) ?? null, matched: r.matched as CardFile["matched"], createdAt: iso(r.created_at)! });
 
+export type Whose = "own" | "passed_on";
+
+/** Whose idea a note was (the latest answer stands). A label for the source table: no prompt reads it. */
+export async function setNoteTag(cardId: number, whose: Whose): Promise<void> {
+  await q(`INSERT INTO note_tags (card_id, whose) VALUES ($1, $2) ON CONFLICT (card_id) DO UPDATE SET whose = EXCLUDED.whose, at = now()`, [cardId, whose]);
+}
+
+export async function noteTags(): Promise<Map<number, Whose>> {
+  return new Map((await q(`SELECT card_id, whose FROM note_tags`)).map((r) => [Number(r.card_id), r.whose as Whose]));
+}
+
 /** Written once: a later call for the same card changes nothing. */
 export async function addCardFile(f: Omit<CardFile, "createdAt">): Promise<void> {
   await q(`INSERT INTO card_sources (card_id, kind, file_path, file_sha, repo, label, idea_term, matched) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (card_id) DO NOTHING`, [f.cardId, f.kind, f.filePath, f.fileSha, f.repo, f.label, f.ideaTerm, f.matched]);

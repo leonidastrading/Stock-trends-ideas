@@ -1177,6 +1177,14 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Whose idea a note was: Vadim's own, or one he passed on (Reddit, Discord, YouTube, someone else). A label for
+-- the Scoreboard's source table only: it is never put in a prompt and changes no card.
+CREATE TABLE IF NOT EXISTS note_tags (
+  card_id bigint PRIMARY KEY,
+  whose text NOT NULL CHECK (whose IN ('own', 'passed_on')),
+  at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Items that keep failing at the model (a review, a queued idea): after a few failures in a row they rest a day
 -- instead of being sent again on every run. A row is removed when the item works.
 CREATE TABLE IF NOT EXISTS model_retries (
