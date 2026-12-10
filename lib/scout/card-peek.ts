@@ -67,8 +67,8 @@ export async function peekEarningsFixes(): Promise<string[]> {
   return out;
 }
 
-export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean; inbox?: boolean; gemini?: boolean; bars?: string[] } = CARD_PEEK): Promise<number> {
-  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness && !peek.inbox && !peek.gemini && !peek.bars?.length) return 0;
+export async function runCardPeek(origin: string, peek: { rev: number; ids: number[]; symbols?: string[]; days?: number; earningsFixes?: boolean; lessons?: boolean; spend?: boolean; queue?: boolean; lateness?: boolean; inbox?: boolean; gemini?: boolean; bars?: string[]; dbload?: boolean } = CARD_PEEK): Promise<number> {
+  if (!peek.ids.length && !peek.symbols?.length && !peek.earningsFixes && !peek.lessons && !peek.spend && !peek.queue && !peek.lateness && !peek.inbox && !peek.gemini && !peek.bars?.length && !peek.dbload) return 0;
   const key = `card-peek:${peek.rev}`;
   if (await store.cacheGet(key).catch(() => null)) return 0;
   await store.cachePut(key, { at: new Date().toISOString(), ids: peek.ids });
@@ -83,6 +83,14 @@ export async function runCardPeek(origin: string, peek: { rev: number; ids: numb
     console.log(`card-peek bars ${sym}: ${b.length} bars, ${b[0]?.date ?? "none"} to ${b.at(-1)?.date ?? "none"}; month ends ${[...months.values()].join(", ")}`.slice(0, 1800)); n++;
   }
   if (peek.gemini) for (const line of await import("./second-opinion").then(({ probeGemini }) => probeGemini(process.env)).catch((e) => [`gemini probe failed: ${e instanceof Error ? e.message : e}`])) { console.log(line); n++; }
+  // What reads the most out of the database: the largest cache entries, and the statements returning the most rows.
+  if (peek.dbload) {
+    const { query } = await import("../db");
+    const cache = await query(`SELECT key, length(data::text) AS b, updated_at FROM dashboard_cache ORDER BY 2 DESC LIMIT 15`).catch((e) => [{ key: `failed: ${e instanceof Error ? e.message : e}`, b: 0 }]);
+    console.log(`card-peek dbload cache: ${cache.map((r) => `${r.key} ${Math.round(Number(r.b) / 1e3)}KB`).join(", ")}`.slice(0, 1800)); n++;
+    const st = await query(`SELECT calls, rows, round(total_exec_time) AS ms, left(regexp_replace(query, '\\s+', ' ', 'g'), 220) AS q FROM pg_stat_statements ORDER BY rows DESC LIMIT 25`).catch((e) => [{ calls: 0, rows: 0, ms: 0, q: `failed: ${e instanceof Error ? e.message : e}` }]);
+    for (const r of st) { console.log(`card-peek dbload stmt: rows ${r.rows} calls ${r.calls} ms ${r.ms}: ${r.q}`); n++; }
+  }
   if (peek.spend) {
     const { toEt } = await import("../time");
     const today = toEt(new Date()).date, settings = await store.loadSettings();
