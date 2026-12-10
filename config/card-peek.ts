@@ -25,5 +25,5 @@ export const CARD_PEEK = {
   /** Stocks whose chart bars to log (count, first and last day, month-end closes). */
   bars: [] as string[],
   /** Also log the largest cache entries and the statements returning the most rows (finds what reads the database out). */
-  dbload: true,
+  dbload: false,
 };

@@ -212,8 +212,20 @@ export async function getCard(id: number): Promise<StoredCard | null> {
   return rows[0] ? toCard(rows[0]) : null;
 }
 
+/**
+ * Cards already read by this server instance. Cards are never changed (the database forbids it), so a card read once
+ * stays right: later loads fetch only the ids, and only the cards not held yet. This keeps the every-minute jobs from
+ * reading every card out of the database each time (most of the database's network transfer). Copies are handed out.
+ */
+const cardMemo = new Map<number, StoredCard>();
+async function cardsByIds(ids: number[]): Promise<StoredCard[]> {
+  const missing = ids.filter((id) => !cardMemo.has(id));
+  if (missing.length) for (const r of await q(`SELECT ${CARD_COLS} FROM cards WHERE id = ANY($1::int[])`, [missing])) { const c = toCard(r); cardMemo.set(c.id, c); }
+  return ids.flatMap((id) => { const c = cardMemo.get(id); return c ? [structuredClone(c)] : []; });
+}
+
 export async function cardsSince(days: number): Promise<StoredCard[]> {
-  return (await q(`SELECT ${CARD_COLS} FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map(toCard);
+  return cardsByIds((await q(`SELECT id FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map((r) => Number(r.id)));
 }
 
 /** The research term and observation a card came from (where the idea started). */
@@ -398,7 +410,7 @@ export async function cardsOnSymbols(symbols: string[], days = 730): Promise<imp
 }
 
 export async function allCards(): Promise<StoredCard[]> {
-  return (await q(`SELECT ${CARD_COLS} FROM cards ORDER BY created_at`)).map(toCard);
+  return cardsByIds((await q(`SELECT id FROM cards ORDER BY created_at`)).map((r) => Number(r.id)));
 }
 
 export async function cardPrompt(id: number): Promise<{ prompt: string; replyText: string } | null> {
