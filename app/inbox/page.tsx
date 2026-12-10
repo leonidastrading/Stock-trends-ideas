@@ -142,6 +142,15 @@ export default async function InboxPage() {
                 <td className="small">{r.error ? <span className="neg">{r.error}</span> : r.read}{r.format ? <div className="warn">{r.format}</div> : null}</td>
                 <td className="num">{r.ideas ?? "—"}</td>
                 <td className="small">
+                  {/* The cards this file led to, always in view: side, ticker and how the gates left it. */}
+                  {r.outcomes.some((o) => o.cardId) && (
+                    <div style={{ marginBottom: 4 }}>
+                      {r.outcomes.filter((o) => o.cardId).map((o) => {
+                        const c = cardById.get(o.cardId!), status = o.outcome.replace(/^card: /, "");
+                        return <a key={o.cardId} href={`/cards/${o.cardId}`} title={c?.title ?? o.term} style={{ display: "inline-block", marginRight: 10, whiteSpace: "nowrap" }}><b className={c ? (c.direction === "long" ? "pos" : "neg") : ""}>{c ? `${c.direction === "long" ? "▲" : "▼"} ${c.primaryTicker}` : `card #${o.cardId}`}</b> <span className={`tag ${status.replace(" ", "_")}`}>{status}</span></a>;
+                      })}
+                    </div>
+                  )}
                   {r.outcomes.length ? (
                     <details>
                       <summary>{summary(r.outcomes)}{r.researchedAt ? ` · done ${fmtEtAgo(r.researchedAt)}` : ""}</summary>
