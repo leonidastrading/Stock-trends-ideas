@@ -19,7 +19,11 @@ export function csvCell(v: unknown): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** CSV of every card with its paper track. */
+/** One export row as a JSON line: every CSV column by name (empty cells as null), then the card as the scout wrote it. */
+export const jsonLine = (head: string[], values: unknown[], card: unknown): string =>
+  JSON.stringify({ ...Object.fromEntries(head.map((h, i) => [h, values[i] === undefined || values[i] === "" ? null : values[i]])), card });
+
+/** Every card with its paper track: CSV, or with ?format=jsonl one JSON object per line that also holds the card's full text (for analysis by an AI). */
 export async function GET(request: Request) {
   if (!checkBasicAuth(request.headers.get("authorization"))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!hasDatabase()) return NextResponse.json({ error: "database not connected" }, { status: 503 });
@@ -39,6 +43,7 @@ export async function GET(request: Request) {
   // export, the Scoreboard and the Book read, so the files cannot disagree.
   const ledger = await loadLedger(bookSettings((k) => new URL(request.url).searchParams.get(k)));
   const blank = (id: number) => LEDGER_COLUMNS.map(([h]) => (h === "scored" ? false : h === "not_scored_because" ? "no price: the card was never tracked" : h === "version" ? cards.find((c) => c.id === id)?.versionId ?? "" : ""));
+  const jsonl = new URL(request.url).searchParams.get("format") === "jsonl";
   const rows = cards.map((c) => {
     const k = c.card;
     const x = t.get(c.id);
@@ -46,8 +51,10 @@ export async function GET(request: Request) {
     const e = en.get(c.id), ex = excursions.get(c.id), xx = ex?.x;
     const sc = cand.get(c.id), o = originLink(c.origin, sc?.term, sc?.observation, sc ? { label: sc.sourceLabel ?? null, url: sc.sourceUrl ?? null } : null), d = idea.get(c.id);
     const arr = (v: unknown) => (Array.isArray(v) ? v.join(" | ") : "");
-    return [c.id, c.createdAt, c.versionId, c.origin, ledger.rows.get(c.id)?.player ?? PLAYER_LABEL[playerOf(c.origin, sc?.term)], c.kind, c.status, k.title, c.direction, c.primaryTicker, c.sector, k.scores.novelty, k.scores.materiality, k.scores.breadth_of_evidence, k.scores.lateness, k.confidence, c.rankScore, k.expression ?? "", k.lateness.stock_move_30d_pct, k.lateness.news_stories_30d, c.timeLimitDays, c.catalystDate, x?.entryDate, x?.entryPrice, x?.exitDate, x?.exitPrice, x?.exitReason, x?.spyEntry, x?.spyExit, x?.sectorEntry, x?.sectorExit, x?.maxDrawdownPct, x?.tappedAt, c.gateNotes.join(" | "), s?.kind, s?.filePath, s?.fileSha, s?.kind === "inbox" && s.filePath ? botOf(s.filePath) : "", s?.label, s?.matched, e?.basis, e?.entryDate, e?.entryPrice, xx?.maxGainPct, xx?.maxGainDate, xx?.maxGainPrice, xx?.maxLossPct, xx?.maxLossDate, xx?.maxLossPrice, xx?.heldPct, xx?.throughDate, ex?.note, xx?.recoveredDate ?? "", xx ? xx.daysUnderwater ?? "" : "", xx?.ret10 ?? "", xx?.ret30 ?? "", xx?.ret60 ?? "", xx?.ret90 ?? "", sc?.term, o.tag, o.url, d?.author, d?.source_type, d?.source_url, d?.published_at, arr(d?.source_domains), d?.idea_no,
-      ...(() => { const l = ledger.rows.get(c.id); return l ? LEDGER_COLUMNS.map(([, f]) => f(l)) : blank(c.id); })()].map(csvCell).join(",");
+    const values = [c.id, c.createdAt, c.versionId, c.origin, ledger.rows.get(c.id)?.player ?? PLAYER_LABEL[playerOf(c.origin, sc?.term)], c.kind, c.status, k.title, c.direction, c.primaryTicker, c.sector, k.scores.novelty, k.scores.materiality, k.scores.breadth_of_evidence, k.scores.lateness, k.confidence, c.rankScore, k.expression ?? "", k.lateness.stock_move_30d_pct, k.lateness.news_stories_30d, c.timeLimitDays, c.catalystDate, x?.entryDate, x?.entryPrice, x?.exitDate, x?.exitPrice, x?.exitReason, x?.spyEntry, x?.spyExit, x?.sectorEntry, x?.sectorExit, x?.maxDrawdownPct, x?.tappedAt, c.gateNotes.join(" | "), s?.kind, s?.filePath, s?.fileSha, s?.kind === "inbox" && s.filePath ? botOf(s.filePath) : "", s?.label, s?.matched, e?.basis, e?.entryDate, e?.entryPrice, xx?.maxGainPct, xx?.maxGainDate, xx?.maxGainPrice, xx?.maxLossPct, xx?.maxLossDate, xx?.maxLossPrice, xx?.heldPct, xx?.throughDate, ex?.note, xx?.recoveredDate ?? "", xx ? xx.daysUnderwater ?? "" : "", xx?.ret10 ?? "", xx?.ret30 ?? "", xx?.ret60 ?? "", xx?.ret90 ?? "", sc?.term, o.tag, o.url, d?.author, d?.source_type, d?.source_url, d?.published_at, arr(d?.source_domains), d?.idea_no,
+      ...(() => { const l = ledger.rows.get(c.id); return l ? LEDGER_COLUMNS.map(([, f]) => f(l)) : blank(c.id); })()];
+    return jsonl ? jsonLine(head, values, k) : values.map(csvCell).join(",");
   });
+  if (jsonl) return new NextResponse(rows.join("\n"), { headers: { "content-type": "application/x-ndjson; charset=utf-8", "content-disposition": `attachment; filename="trend-scout-cards.jsonl"` } });
   return new NextResponse([head.join(","), ...rows].join("\n"), { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="trend-scout-cards.csv"` } });
 }

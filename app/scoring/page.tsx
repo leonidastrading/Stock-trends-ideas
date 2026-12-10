@@ -102,7 +102,7 @@ export default async function ScoringPage({ searchParams }: { searchParams: Prom
             </tbody>
           </table>
         </div>
-        <p className="small"><a href="/api/export">Download every card and track as CSV</a></p>
+        <p className="small"><a href="/api/export">Download every card and track as CSV</a> · <a href="/api/export?format=jsonl">every card in full with its results, for an AI to read (JSON lines)</a></p>
       </section>
     </>
   );
