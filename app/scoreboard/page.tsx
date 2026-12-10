@@ -21,7 +21,7 @@ import type { RuleLine } from "@/lib/scout/rule-lines";
 import { crowdingFor, STAGE_LABEL, timing } from "@/lib/scout/crowding";
 import * as store from "@/lib/scout/store";
 import { PASS_MARK } from "@/config/pass-mark";
-import { dayRanks, loadCallFacts, markRows as passMarkRows, oncePerStock, WHAT_IF, whatIfRow, type CallFact, type WhatIfRow } from "@/lib/scout/what-if";
+import { bothSides, dayRanks, loadCallFacts, markRows as passMarkRows, oncePerStock, oppositePairs, pairLine, pairsByDesk, pairsByRank, WHAT_IF, whatIfRow, type CallFact, type DeskPairs, type OppositePair, type PairLine, type WhatIfRow } from "@/lib/scout/what-if";
 
 const FREEZE_FROM = FREEZE.from;
 
@@ -48,6 +48,24 @@ function SplitTable({ title, rows }: { title: string; rows: SplitRow[] }) {
         {rows.length === 0 && <tr><td colSpan={7} className="muted small">No calls with a reading yet.</td></tr>}
       </tbody>
     </table></div>
+  );
+}
+
+function PairTables({ lines, desks }: { lines: PairLine[]; desks: DeskPairs[] }) {
+  const of = (won: number, n: number) => (n ? `${won} of ${n} (${Math.round((100 * won) / n)}%)` : "—");
+  const pct = (v: number | null) => (v === null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(2)}%`);
+  if (!lines[0]?.pairs) return <p className="small muted">No opposite pairs here.</p>;
+  return (
+    <>
+      <div className="table-wrap"><table>
+        <thead><tr><th>Pairs</th><th className="num">Pairs</th><th className="num">First call won</th><th className="num">Second call won</th><th className="num">Second call, average</th></tr></thead>
+        <tbody>{lines.map((l) => <tr key={l.key}><td>{l.key}</td><td className="num">{l.pairs}</td><td className="num">{of(l.firstWon, l.pairs)}</td><td className="num">{of(l.secondWon, l.pairs)}</td><td className={`num ${cls(l.secondAvg)}`}>{pct(l.secondAvg)}</td></tr>)}</tbody>
+      </table></div>
+      <div className="table-wrap" style={{ marginTop: 8 }}><table>
+        <thead><tr><th>Desk</th><th className="num">Made the first call: won</th><th className="num">Made the second call: won</th></tr></thead>
+        <tbody>{desks.map((d) => <tr key={d.desk}><td>{d.desk}</td><td className="num">{of(d.wonAsFirst, d.asFirst)}</td><td className="num">{of(d.wonAsSecond, d.asSecond)}</td></tr>)}</tbody>
+      </table></div>
+    </>
   );
 }
 
@@ -210,15 +228,26 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const facts = callFacts ?? [];
   const ranks = dayRanks(facts, (id) => cardById.get(id)?.rankScore ?? null);
   const statusOf = (id: number) => cardById.get(id)?.status ?? null;
+  // Opposite calls on one stock, paired over every call (a pair can start before the view does).
+  const pairs = oppositePairs(facts);
+  const paired = new Set(pairs.flatMap((p) => [p.first.cardId, p.second.cardId]));
+  const noView = bothSides(facts);
   const whatIf = (fs: CallFact[]): WhatIfRow[] => {
-    const once = oncePerStock(fs), side = (d: string) => (f: CallFact) => f.direction === d;
+    const once = oncePerStock(fs), unpaired = fs.filter((f) => !paired.has(f.cardId)), side = (d: string) => (f: CallFact) => f.direction === d;
     return [
       whatIfRow("All calls", fs), whatIfRow("Longs", fs.filter(side("long"))), whatIfRow("Shorts", fs.filter(side("short"))),
-      whatIfRow("Each stock once · all", once), whatIfRow("Each stock once · longs", once.filter(side("long"))), whatIfRow("Each stock once · shorts", once.filter(side("short"))),
+      whatIfRow("Opposite pairs left out · all", unpaired), whatIfRow("Opposite pairs left out · longs", unpaired.filter(side("long"))), whatIfRow("Opposite pairs left out · shorts", unpaired.filter(side("short"))),
+      whatIfRow("Each stock once, its first call · all", once), whatIfRow("Each stock once · longs", once.filter(side("long"))), whatIfRow("Each stock once · shorts", once.filter(side("short"))),
+      whatIfRow("Each stock once, stocks called both ways left out", once.filter((f) => !noView.has(f.symbol))),
       whatIfRow(`Top ${WHAT_IF.topOfDay} of the day by rank score`, fs.filter((f) => ranks.get(f.cardId) === "top")), whatIfRow("Rest of the day's upper half", fs.filter((f) => ranks.get(f.cardId) === "upper")), whatIfRow("The day's lower half", fs.filter((f) => ranks.get(f.cardId) === "lower")),
       whatIfRow("Promoted", fs.filter((f) => statusOf(f.cardId) === "promoted")), whatIfRow("Late", fs.filter((f) => statusOf(f.cardId) === "late")),
     ];
   };
+  const deskOf = (id: number) => { const c = cardById.get(id); return c ? PLAYER_LABEL[playerOf(c.origin, termByCard.get(id))] : "unknown"; };
+  const pairTables = (ps: OppositePair[]) => ({
+    lines: [pairLine("All opposite pairs", ps), pairLine("Entered the same day", ps.filter((p) => p.sameDay)), pairLine("Entered on a later day", ps.filter((p) => !p.sameDay)), ...pairsByRank(ps, (id) => cardById.get(id)?.rankScore ?? null)],
+    desks: pairsByDesk(ps, deskOf),
+  });
   const factsInView = facts.filter((f) => { const c = cardById.get(f.cardId); return c ? inViewCard(c) : false; });
   const frozenFacts = frozen ? facts.filter((f) => { const c = cardById.get(f.cardId); return !!c && c.versionId === frozen.versionId && c.createdAt >= frozen.frozenAt; }) : [];
   const mark = passMarkRows(frozenFacts, statusOf, ranks);
@@ -294,10 +323,14 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
           </table></div>
         )}
         <h3 style={{ marginTop: "1rem" }}>What if: a {WHAT_IF.targetPct}% profit target, the scout&apos;s own top picks, one call per stock</h3>
-        <p className="small secondary">Reports only: no rule and no recorded result depends on them. Every tracked call (promoted and late) is read as if it never exited, from its entry to the latest close. The target column sells at +{WHAT_IF.targetPct}% (a short covers at −{WHAT_IF.targetPct}%), looked for from the session after the entry day; a day that opens beyond the target fills at its open, which is the &quot;gapped&quot; count and its average fill. &quot;Each stock once&quot; keeps the first call on a stock and side. Rank groups need a day with more than {WHAT_IF.topOfDay} ranked calls. These cuts were first looked at on 10 Dec 2026, so what stood out then is a question for the frozen batch, not a finding.</p>
+        <p className="small secondary">Reports only: no rule and no recorded result depends on them. Every tracked call (promoted and late) is read as if it never exited, from its entry to the latest close. The target column sells at +{WHAT_IF.targetPct}% (a short covers at −{WHAT_IF.targetPct}%), looked for from the session after the entry day; a day that opens beyond the target fills at its open, which is the &quot;gapped&quot; count and its average fill. &quot;Each stock once&quot; keeps the first call on a stock, whichever side it took. Rank groups need a day with more than {WHAT_IF.topOfDay} ranked calls. These cuts were first looked at on 10 Dec 2026, so what stood out then is a question for the frozen batch, not a finding.</p>
         {callFacts === null ? null : (<>
           {view !== "all" && <><h3 style={{ marginTop: "0.6rem" }}>{view === "frozen" ? "Calls under the frozen rules" : "Calls in the latest version"}</h3><WhatIfTable rows={whatIf(factsInView)} /><h3 style={{ marginTop: "0.6rem" }}>Every call, all versions</h3></>}
           <WhatIfTable rows={whatIf(facts)} />
+          <h3 style={{ marginTop: "1rem" }}>Opposite calls on one stock: which side won</h3>
+          <p className="small secondary">A pair is a call that went against an earlier call on the same stock, entered within {WHAT_IF.pairDays} days of it (each such call is paired with the latest earlier one). From the second entry on, one side&apos;s gain is the other&apos;s loss, so the winner is read from the second call&apos;s return since its entry, held to the latest close. The last column is that return on average; the first call&apos;s over the same days is its negative. &quot;Opposite pairs left out&quot; in the table above drops both calls of every pair; &quot;each stock once&quot; keeps a stock&apos;s first call, whichever side it took.</p>
+          {view !== "all" && <><h3 style={{ marginTop: "0.6rem" }}>{view === "frozen" ? "Second call made under the frozen rules" : "Second call in the latest version"}</h3><PairTables {...pairTables(pairs.filter((p) => factsInView.some((f) => f.cardId === p.second.cardId)))} /><h3 style={{ marginTop: "0.6rem" }}>Every pair, all versions</h3></>}
+          <PairTables {...pairTables(pairs)} />
         </>)}
       </section>
 

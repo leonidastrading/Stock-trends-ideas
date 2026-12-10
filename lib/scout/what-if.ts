@@ -6,7 +6,8 @@
 import { PASS_MARK } from "@/config/pass-mark";
 import { query as q } from "../db";
 
-export const WHAT_IF = { targetPct: 10, topOfDay: 5 } as const;
+/** pairDays: two calls on one stock the other way round are a pair when the second was entered within this many days of the first (the repeat rule's window). */
+export const WHAT_IF = { targetPct: 10, topOfDay: 5, pairDays: 14 } as const;
 
 /** One tracked call as the bars show it. Returns are fractions, counted with the call's direction. */
 export interface CallFact {
@@ -75,11 +76,68 @@ export function whatIfRow(key: string, facts: CallFact[]): WhatIfRow {
   };
 }
 
-/** Pure: the first call on each stock and side (by entry day, then card number): one stock counts once. */
+const byEntry = (a: CallFact, b: CallFact) => a.entryDate.localeCompare(b.entryDate) || a.cardId - b.cardId;
+
+/** Pure: the first call on each stock (by entry day, then card number), whichever side it took: one stock counts once. */
 export function oncePerStock(facts: CallFact[]): CallFact[] {
   const first = new Map<string, CallFact>();
-  for (const f of facts.slice().sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.cardId - b.cardId)) if (!first.has(`${f.symbol}|${f.direction}`)) first.set(`${f.symbol}|${f.direction}`, f);
+  for (const f of facts.slice().sort(byEntry)) if (!first.has(f.symbol)) first.set(f.symbol, f);
   return [...first.values()];
+}
+
+/** Pure: stocks the calls took both sides of ("no view"). */
+export function bothSides(facts: CallFact[]): Set<string> {
+  const sides = new Map<string, Set<string>>();
+  for (const f of facts) sides.set(f.symbol, (sides.get(f.symbol) ?? new Set()).add(f.direction));
+  return new Set([...sides.entries()].filter(([, d]) => d.size > 1).map(([s]) => s));
+}
+
+/** Two calls on one stock, the second the other way round. `second.hold` is the second call's return since both were open; the first call's over those days is its negative. */
+export interface OppositePair { first: CallFact; second: CallFact; sameDay: boolean; winner: "first" | "second" | null }
+
+const daysApart = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
+
+/**
+ * Pure: every call that went against an earlier call on the same stock, entered within WHAT_IF.pairDays of it, paired
+ * with the latest such earlier call. From the second entry on, one side's gain is the other's loss, so the side that
+ * won is read from the second call's return since its entry.
+ */
+export function oppositePairs(facts: CallFact[]): OppositePair[] {
+  const seen = new Map<string, CallFact[]>(), out: OppositePair[] = [];
+  for (const f of facts.slice().sort(byEntry)) {
+    const earlier = seen.get(f.symbol) ?? [];
+    const first = earlier.findLast((e) => e.direction !== f.direction && daysApart(e.entryDate, f.entryDate) <= WHAT_IF.pairDays);
+    if (first) out.push({ first, second: f, sameDay: first.entryDate === f.entryDate, winner: f.hold > 0 ? "second" : f.hold < 0 ? "first" : null });
+    seen.set(f.symbol, [...earlier, f]);
+  }
+  return out;
+}
+
+export interface PairLine { key: string; pairs: number; firstWon: number; secondWon: number; secondAvg: number | null }
+
+/** Pure: one line of the pairs table. */
+export function pairLine(key: string, pairs: OppositePair[]): PairLine {
+  return { key, pairs: pairs.length, firstWon: pairs.filter((p) => p.winner === "first").length, secondWon: pairs.filter((p) => p.winner === "second").length, secondAvg: mean(pairs.map((p) => p.second.hold)) };
+}
+
+/** Pure: the pairs where the two calls had different rank scores, split by which one was ranked higher. */
+export function pairsByRank(pairs: OppositePair[], rankOf: (cardId: number) => number | null): PairLine[] {
+  const ranked = pairs.map((p) => ({ p, a: rankOf(p.first.cardId), b: rankOf(p.second.cardId) })).filter((x) => x.a !== null && x.b !== null && x.a !== x.b);
+  return [pairLine("The first call was ranked higher", ranked.filter((x) => x.a! > x.b!).map((x) => x.p)), pairLine("The second call was ranked higher", ranked.filter((x) => x.b! > x.a!).map((x) => x.p))];
+}
+
+export interface DeskPairs { desk: string; asFirst: number; wonAsFirst: number; asSecond: number; wonAsSecond: number }
+
+/** Pure: for each desk, the pairs it made the first call of and the second call of, and how many of each its call won. */
+export function pairsByDesk(pairs: OppositePair[], deskOf: (cardId: number) => string): DeskPairs[] {
+  const by = new Map<string, DeskPairs>();
+  const row = (desk: string) => by.get(desk) ?? by.set(desk, { desk, asFirst: 0, wonAsFirst: 0, asSecond: 0, wonAsSecond: 0 }).get(desk)!;
+  for (const p of pairs) {
+    const a = row(deskOf(p.first.cardId)), b = row(deskOf(p.second.cardId));
+    a.asFirst++; if (p.winner === "first") a.wonAsFirst++;
+    b.asSecond++; if (p.winner === "second") b.wonAsSecond++;
+  }
+  return [...by.values()].sort((x, y) => y.asFirst + y.asSecond - (x.asFirst + x.asSecond) || x.desk.localeCompare(y.desk));
 }
 
 export type DayRank = "top" | "upper" | "lower";

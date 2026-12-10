@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PASS_MARK } from "@/config/pass-mark";
 import { setQuerierForTests } from "@/lib/db";
 import * as store from "@/lib/scout/store";
-import { dayRanks, factOf, loadCallFacts, markRow, markRows, oncePerStock, whatIfRow, type CallFact } from "@/lib/scout/what-if";
+import { bothSides, dayRanks, factOf, loadCallFacts, markRow, markRows, oncePerStock, oppositePairs, pairLine, pairsByDesk, pairsByRank, whatIfRow, type CallFact } from "@/lib/scout/what-if";
 import { sampleCard } from "./card.test";
 
 const row = { cardId: 1, symbol: "ABC", direction: "long" as const, cardDate: "2026-12-01", entryDate: "2026-12-01", entry: 100, spyEntry: 500, lastClose: 104, spyLast: 505, hitOpen: null as number | null, markClose: null as number | null, spyMark: null as number | null };
@@ -39,9 +39,27 @@ describe("what-if reports (pure)", () => {
     expect(whatIfRow("none", [])).toMatchObject({ calls: 0, hold: null, withTarget: null, gapFill: null });
   });
 
-  it("keeps the first call on a stock and side", () => {
+  it("keeps the first call on a stock, whichever side it took, and names stocks called both ways", () => {
     const fs = [fact({ cardId: 5, entryDate: "2026-12-03" }), fact({ cardId: 2, entryDate: "2026-12-02" }), fact({ cardId: 9, direction: "short", entryDate: "2026-12-04" }), fact({ cardId: 7, symbol: "XYZ" })];
-    expect(oncePerStock(fs).map((f) => f.cardId).sort()).toEqual([2, 7, 9]);
+    expect(oncePerStock(fs).map((f) => f.cardId).sort()).toEqual([2, 7]);
+    expect([...bothSides(fs)]).toEqual(["ABC"]);
+  });
+
+  it("pairs a call with the latest earlier call the other way, and reads the winner from the second call", () => {
+    const fs = [
+      fact({ cardId: 1, entryDate: "2026-12-01", hold: 0.1 }), fact({ cardId: 2, direction: "short", entryDate: "2026-12-01", hold: -0.08 }), // same day: the long won
+      fact({ cardId: 3, entryDate: "2026-12-05", hold: 0.04 }), // against the short #2: this long won
+      fact({ cardId: 4, entryDate: "2026-12-06", hold: 0.03 }), // same side as #3, still against #2
+      fact({ cardId: 5, symbol: "XYZ", entryDate: "2026-11-01" }), fact({ cardId: 6, symbol: "XYZ", direction: "short", entryDate: "2026-12-01", hold: 0.2 }), // 30 days apart: no pair
+      fact({ cardId: 7, symbol: "QQ", entryDate: "2026-12-01" }), fact({ cardId: 8, symbol: "QQ", direction: "short", entryDate: "2026-12-02", hold: 0 }), // flat: no winner
+    ];
+    const ps = oppositePairs(fs);
+    expect(ps.map((p) => [p.first.cardId, p.second.cardId, p.sameDay, p.winner])).toEqual([[1, 2, true, "first"], [7, 8, false, null], [2, 3, false, "second"], [2, 4, false, "second"]]);
+    expect(pairLine("all", ps)).toMatchObject({ pairs: 4, firstWon: 1, secondWon: 2 });
+    expect(pairLine("all", ps).secondAvg).toBeCloseTo((-0.08 + 0 + 0.04 + 0.03) / 4);
+    const rank = new Map([[1, 20], [2, 10], [3, 30], [4, 10], [7, 5], [8, 5]]);
+    expect(pairsByRank(ps, (id) => rank.get(id) ?? null).map((l) => [l.pairs, l.firstWon, l.secondWon])).toEqual([[1, 1, 0], [1, 0, 1]]); // #2 against #4 and #7 against #8 are ranked the same
+    expect(pairsByDesk(ps, (id) => (id % 2 ? "odd desk" : "even desk"))).toEqual([{ desk: "even desk", asFirst: 2, wonAsFirst: 0, asSecond: 3, wonAsSecond: 1 }, { desk: "odd desk", asFirst: 2, wonAsFirst: 1, asSecond: 1, wonAsSecond: 1 }]);
   });
 
   it("ranks the calls of a day by the scout's score, and skips a day with five or fewer", () => {
