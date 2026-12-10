@@ -71,7 +71,7 @@ export default function IdeasFilters({ days, sort, rev, sorts, groups, summary, 
       <div className="toolbar">
         <span className="filter-links small">
           <span className="filter-title">Sort by</span>
-          {sorts.map((o) => <button type="button" key={o.value} className={`chip${s === o.value ? " active" : ""}`} onClick={() => setS(o.value)}>{o.label}</button>)}
+          {sorts.map((o) => <button type="button" key={o.value} className={`chip${s === o.value ? " active" : ""}`} onClick={() => { if (o.value !== s) setR(false); setS(o.value); }}>{o.label}</button>)}
         </span>
       </div>
       <div className="toolbar">

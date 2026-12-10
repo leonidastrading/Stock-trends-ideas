@@ -141,6 +141,11 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const rows = sort === "stock" ? sorted.filter((c, i) => sorted[i - 1]?.primaryTicker !== c.primaryTicker || c.id === wantedId) : sorted;
   const shownIds = new Set(rows.map((c) => c.id));
   const restOf = (ticker: string) => sorted.filter((c) => c.primaryTicker === ticker && !shownIds.has(c.id));
+  // The ranking itself, for the table above the cards: every stock with more than one card in the period, most first.
+  const shownOf = new Map(rows.map((c) => [c.primaryTicker, c.id]));
+  const newestOf = new Map<string, string>();
+  for (const c of cards) if ((newestOf.get(c.primaryTicker) ?? "") < c.createdAt) newestOf.set(c.primaryTicker, c.createdAt);
+  const ranking = [...perStock.entries()].filter(([, v]) => v.n > 1).sort((a, b) => flip * (b[1].n - a[1].n) || a[0].localeCompare(b[0]));
   const wanted = Number(sp.card);
   const at = wanted ? rows.findIndex((c) => c.id === wanted) : -1;
   const page = paginate(rows, at >= 0 ? Math.floor(at / PAGE) + 1 : Number(sp.page ?? 1), PAGE);
@@ -178,6 +183,26 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <PerDayBars days={byDay} title="Ideas per day, last 30 days" />
       <PerDayBars days={promotedByDay} title="Promoted ideas per day, last 30 days" unit="promoted idea" />
       {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
+      {sort === "stock" && (
+        <section className="card">
+          <h2>Stocks by number of cards, {periodLabel(days).toLowerCase()}</h2>
+          <p className="small secondary">{ranking.length} stock{ranking.length === 1 ? "" : "s"} with more than one card{perStock.size > ranking.length ? `; ${perStock.size - ranking.length} more have one` : ""}. Every card counts, including repeats the list hides. A ticker jumps to its newest card below; the cards under this table follow the same order, one stock each.</p>
+          <div className="table-wrap" style={{ maxHeight: 440, overflowY: "auto" }}><table>
+            <thead><tr><th>#</th><th>Stock</th><th className="num">Cards</th><th className="num">Long</th><th className="num">Short</th><th>Newest card</th></tr></thead>
+            <tbody>
+              {ranking.map(([sym, v], i) => (
+                <tr key={sym}>
+                  <td className="muted">{i + 1}</td>
+                  <td>{shownOf.has(sym) ? <a href={hrefWith(params, { card: String(shownOf.get(sym)), page: undefined }, `#card-${shownOf.get(sym)}`)}><b>{sym}</b></a> : <b title="Hidden by the filters above">{sym}</b>}</td>
+                  <td className="num"><b>{v.n}</b></td><td className="num pos">{v.long || ""}</td><td className="num neg">{v.short || ""}</td>
+                  <td className="small muted">{newestOf.get(sym) ? new Date(newestOf.get(sym)!).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }) : ""}</td>
+                </tr>
+              ))}
+              {ranking.length === 0 && <tr><td colSpan={6} className="muted small">No stock has more than one card in this period.</td></tr>}
+            </tbody>
+          </table></div>
+        </section>
+      )}
       <div className="toolbar" style={{ justifyContent: "space-between" }}><CollapseAll /><Pager params={params} name="page" page={page.page} pages={page.pages} total={page.total} label="cards" hash="#cards" /></div>
       {page.items.map((c, i) => {
         const tr = t.get(c.id) ?? null;
