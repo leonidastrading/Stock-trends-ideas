@@ -86,7 +86,11 @@ const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown>
 /** Models that accept the server-side refusal fallback. */
 export const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
-export const callResearchModel: CallModel = async ({ model: chosen, effort, user, purpose = "research", images }) => {
+/** Pure: text with any half of a two-part character (an emoji cut by a length limit) replaced, because the API refuses a request that holds one. */
+export const wellFormed = (s: string) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
+
+export const callResearchModel: CallModel = async ({ model: chosen, effort, user: given, purpose = "research", images }) => {
+  const user = wellFormed(given);
   // Bulk purposes run on the cheaper model; the cost below is priced on the model actually called.
   const model = modelFor(purpose, chosen);
   const client = new Anthropic(); // ANTHROPIC_API_KEY from the environment

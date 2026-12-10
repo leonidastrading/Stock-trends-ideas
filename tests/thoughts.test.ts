@@ -11,3 +11,12 @@ describe("thinking trace", () => {
     await expect(keepThought("research", "m", "t", "r")).resolves.toBeUndefined();
   });
 });
+
+describe("text sent to the model", () => {
+  it("replaces half of an emoji left by a length cut, and leaves whole ones alone", async () => {
+    const { wellFormed } = await import("@/lib/scout/llm");
+    expect(wellFormed("0 🔒 docket".slice(0, 3))).toBe("0 �");
+    expect(wellFormed("0 🔒 docket")).toBe("0 🔒 docket");
+    expect(() => JSON.parse(JSON.stringify(wellFormed("\uDC00x")))).not.toThrow();
+  });
+});
