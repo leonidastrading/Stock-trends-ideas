@@ -160,19 +160,6 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
             <div className="small muted">Written by the scout&apos;s loss review {fmtEtAgo(lossReview.at instanceof Date ? lossReview.at.toISOString() : lossReview.at)}. It changes no card or score; the scout draws its <a href="/signals#lessons">lessons</a> from these reviews.</div>
           </div>
         )}
-        {factCheck && (factCheck.errors as unknown[]).length > 0 && (() => {
-          const errs = factCheck.errors as Array<{ quote: string; kind: string; problem: string; facts_say: string }>;
-          const draft = factCheck.draft as { direction?: string; confidence?: number; title?: string } | null;
-          return (
-            <div className="loss-review">
-              <div className="loss-review-label">Fact check before logging · {errs.length} {errs.length === 1 ? "point" : "points"} · {String(factCheck.model)}</div>
-              <ol className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
-                {errs.map((e, i) => <li key={i}><b>&ldquo;{e.quote}&rdquo;</b>: {e.problem} <span className="muted">The facts said: {e.facts_say}</span></li>)}
-              </ol>
-              <div className="small">{factCheck.rewritten ? <>The scout checked each point and rewrote the card{draft ? <> (draft: {String(draft.direction ?? "").toUpperCase()}, confidence {draft.confidence ?? "n/a"}{draft.title && draft.title !== c.card.title ? <>, &ldquo;{draft.title}&rdquo;</> : null})</> : null}. Points it kept are answered under Unknowns (&ldquo;Fact check: …&rdquo;).</> : "The rewrite failed, so this is the draft card."}</div>
-            </div>
-          );
-        })()}
         {missedReview && (
           <div className="loss-review">
             <div className="loss-review-label">What the card left on the table · closed {pct(Number(missedReview.exit_pct))}, best +{Number(missedReview.best_pct).toFixed(1)}% ({String(missedReview.best_date).slice(0, 10)})</div>
@@ -265,6 +252,19 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
         {k.expression && <><dt>How to trade it</dt><dd>{k.expression} <span className="small muted">(timing note, not a recommendation; tracked in shares)</span></dd></>}
         {k.must_go_right && k.must_go_right.length > 0 && <><dt>Must go right</dt><dd>{k.must_go_right.length} thing{k.must_go_right.length === 1 ? "" : "s"}: {k.must_go_right.join("; ")}</dd></>}
         {k.unknowns.length > 0 && <><dt>Unknowns</dt><dd>{k.unknowns.join("; ")}</dd></>}
+        {factCheck && (factCheck.errors as unknown[]).length > 0 && (() => {
+          const errs = factCheck.errors as Array<{ quote: string; kind: string; problem: string; facts_say: string }>;
+          const draft = factCheck.draft as { direction?: string; confidence?: number; title?: string } | null;
+          return (
+            <><dt>Fact check</dt><dd>
+              <div className="small muted">Before logging · {errs.length} {errs.length === 1 ? "point" : "points"} · {String(factCheck.model)}</div>
+              <ol className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
+                {errs.map((e, i) => <li key={i}><b>&ldquo;{e.quote}&rdquo;</b>: {e.problem} <span className="muted">The facts said: {e.facts_say}</span></li>)}
+              </ol>
+              <div className="small">{factCheck.rewritten ? <>The scout checked each point and rewrote the card{draft ? <> (draft: {String(draft.direction ?? "").toUpperCase()}, confidence {draft.confidence ?? "n/a"}{draft.title && draft.title !== c.card.title ? <>, &ldquo;{draft.title}&rdquo;</> : null})</> : null}. Points it kept are answered under Unknowns (&ldquo;Fact check: …&rdquo;).</> : "The rewrite failed, so this is the draft card."}</div>
+            </dd></>
+          );
+        })()}
         {opinion && <><dt>Second opinion</dt><dd><b className={opinion.verdict === "holds" ? "pos" : opinion.verdict === "broken" ? "neg" : ""}>{opinion.verdict === "holds" ? "Holds up" : opinion.verdict === "broken" ? "Broken" : "Weak"}</b> <span className="muted">· its odds {Math.round(Number(opinion.confidence))}/100 against the card&apos;s {Math.round(k.confidence)} · {opinion.provider === "claude" ? "Claude" : opinion.provider === "openai" ? "OpenAI" : opinion.provider === "gemini" ? "Gemini" : "Grok"} {opinion.model ?? ""}</span><div>{opinion.strongest_objection}</div>{Array.isArray(opinion.objections) && opinion.objections.length > 0 && <div className="small">Also: {opinion.objections.join("; ")}</div>}{opinion.missing_check && <div className="small"><b>Not checked:</b> {opinion.missing_check}</div>}<div className="small muted">Another AI argued against the card from the facts its writer had. It changes no card or score.</div></dd></>}
         {thesisCheck && <><dt>Did it happen?</dt><dd><b>{thesisCheck.verdict === "right" ? "Thesis right" : thesisCheck.verdict === "partly" ? "Partly right" : thesisCheck.verdict === "wrong" ? "Thesis wrong" : "Unclear"}</b> <span className="muted">· catalyst: {thesisCheck.catalyst_happened} · invalidation met: {thesisCheck.invalidation_met} (90 days after entry, judged from the news without the price)</span><div>{thesisCheck.paragraph}</div></dd></>}
         {c.gateNotes.length > 0 && <><dt>Gate notes</dt><dd className="small secondary">{c.gateNotes.join(" · ")}</dd></>}
