@@ -714,6 +714,8 @@ CREATE TABLE IF NOT EXISTS st_snapshots (
 -- and a note when the prices disagree for another reason (the track is then left out of the points until checked).
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS split_factor numeric NOT NULL DEFAULT 1;
 ALTER TABLE tracks ADD COLUMN IF NOT EXISTS price_check text;
+-- Splits in the sector fund since the entry (the recorded sector entry is kept; this sits beside it), from 10 Dec 2026.
+ALTER TABLE tracks ADD COLUMN IF NOT EXISTS sector_split_factor numeric NOT NULL DEFAULT 1;
 -- Company websites watched for quiet edits (open-card stocks): each page's latest text.
 CREATE TABLE IF NOT EXISTS site_watch (
   symbol text NOT NULL,
@@ -1297,8 +1299,14 @@ CREATE TABLE IF NOT EXISTS call_excursions (
 -- One row per inbox idea with everything that became of it: its card (any card later logged from it, queued ones too),
 -- the gate status, the paper track's prices and exit, and the last research outcome. Signed and excess returns follow
 -- the Scoreboard's rules and are worked out in the CSV export (/api/export/inbox) and on /inbox/results.
+-- The idea's own columns are named one by one, in the table's order: with "i.*" a column added to inbox_ideas later would
+-- land in the middle of the view, which Postgres refuses to replace. Add a new column at the END of this view's list.
 CREATE OR REPLACE VIEW inbox_idea_results AS
-SELECT i.*,
+SELECT
+  i.id, i.recorded_at, i.recorded, i.file_path, i.file_sha, i.repo, i.file_kind, i.file_name, i.file_ext, i.file_bytes, i.bot, i.bot_declared,
+  i.generated_at, i.read_at, i.via, i.doc_kind, i.idea_no, i.merged_into, i.import_term, i.term, i.kind, i.tickers, i.direction, i.catalyst_date,
+  i.horizon_days, i.company, i.confirmed, i.invalidation, i.observation, i.sources, i.source_url, i.author, i.author_key, i.source_type,
+  i.source_types, i.source_domains, i.published_at,
   s.card_id, s.matched AS card_linked,
   c.created_at AS card_created_at, c.status AS card_status, c.kind AS card_kind, c.direction AS card_direction, c.primary_ticker AS card_ticker,
   c.sector AS card_sector, c.version_id AS card_version, c.rank_score AS card_rank, (c.card->>'confidence')::double precision AS card_confidence, c.title AS card_title,

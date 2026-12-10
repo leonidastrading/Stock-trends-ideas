@@ -7,9 +7,9 @@
  */
 import { SECTOR_KEYS, SECTORS } from "@/config/scout";
 import { UNIVERSE } from "@/config/universe";
-import type { MarketData } from "../alpaca";
+import type { DailyBar, MarketData } from "../alpaca";
 import { addDays, etToIso, toEt } from "../time";
-import { DEADLINE_FROM_ENTRY_SINCE } from "./version";
+import { DEADLINE_FROM_ENTRY_SINCE, FULL_MARKET_FROM } from "./version";
 import { agree, entryVerdict, jumped, sanityBars, splitFactorSince, splitWords } from "./price-sanity";
 import * as store from "./store";
 import type { DailyBarRow, Track } from "./store";
@@ -209,6 +209,51 @@ export function findExit(t: Track, bars: DailyBarRow[] | undefined, invalidatedO
   return null;
 }
 
+/** Daily bars for tracking: the whole market's from FULL_MARKET_FROM, the one exchange they were recorded from before it. */
+export async function trackerBars(data: Pick<MarketData, "getDailyBars">, symbols: readonly string[], from: string, to: string): Promise<DailyBar[]> {
+  const out: DailyBar[] = [];
+  if (from < FULL_MARKET_FROM) out.push(...(await data.getDailyBars(symbols, from, to < FULL_MARKET_FROM ? to : addDays(FULL_MARKET_FROM, -1))));
+  if (to >= FULL_MARKET_FROM) out.push(...(await data.getDailyBars(symbols, from > FULL_MARKET_FROM ? from : FULL_MARKET_FROM, to, { feed: "sip" })));
+  return out;
+}
+
+/**
+ * Pure: a split seen in freshly fetched bars. They are adjusted for splits as of today; the stored ones as of the day
+ * they were fetched. When the days both have differ by one ratio (more than 10%, on two days or more), a split has
+ * happened since: the ratio is the new price over the old (0.5 after a 2-for-1). Days already stored on the new
+ * prices (ratio 1) do not hide it. Null when there is none.
+ */
+export function splitSeen(stored: Array<Pick<DailyBarRow, "date" | "c">> | undefined, fetched: Array<Pick<DailyBarRow, "date" | "c">>): number | null {
+  const was = new Map((stored ?? []).map((b) => [b.date, b.c]));
+  const ratios = fetched.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((b) => (was.get(b.date) ?? 0) > 0 && b.c > 0).map((b) => b.c / was.get(b.date)!);
+  const r = ratios[0];
+  if (r === undefined || Math.abs(r - 1) <= 0.1) return null;
+  const same = (x: number, y: number) => Math.abs(x / y - 1) <= 0.02;
+  if (ratios.filter((x) => same(x, r)).length < 2 || ratios.some((x) => !same(x, r) && !same(x, 1))) return null;
+  return Math.round(r * 1e6) / 1e6;
+}
+
+/**
+ * Fetch and store daily bars from `from` to today. A split in any of the symbols (a sector fund, a baseline stock, a
+ * held-back card's stock) puts its older stored days on today's prices first, and open calls measured against a
+ * split sector fund carry the factor beside their recorded sector entry. Today's bar is kept once the session is over.
+ */
+export async function ingestBars(data: Pick<MarketData, "getDailyBars">, symbols: readonly string[], from: string, now: Date): Promise<{ written: number; notes: string[] }> {
+  const et = toEt(now);
+  const bars = await trackerBars(data, symbols, from, et.date);
+  const stored = groupBars(await store.loadBars([...symbols], from, et.date));
+  const notes: string[] = [];
+  for (const [sym, fetched] of groupBars(bars)) {
+    const ratio = splitSeen(stored.get(sym), fetched);
+    if (!ratio) continue;
+    const days = await store.rescaleBars(sym, ratio, from);
+    const cards = await store.scaleSectorEntry(sym, ratio);
+    for (const id of cards) await store.addTrackEvent(id, "split", `${sym}, the sector fund this call is measured against: a ${splitWords(ratio)} split since the entry; the recorded sector entry is kept and read on today's prices`);
+    notes.push(`${sym}: ${splitWords(ratio)} split, ${days} older stored days put on today's prices${cards.length ? `; sector entry of ${cards.length} open calls adjusted` : ""}`);
+  }
+  return { written: await store.upsertBars(bars.filter((b) => b.date < et.date || et.minutes >= 16 * 60 + 15)), notes };
+}
+
 /** Symbols the tracker needs bars for: tracked stocks, SPY, sector funds, and the baseline universe of each tracked sector. */
 export function symbolsNeeded(tracks: Track[], sectorsUsed: string[]): string[] {
   const s = new Set<string>(["SPY", ...Object.values(SECTORS)]);
@@ -233,9 +278,12 @@ export async function updateTracks(data: MarketData, now: Date): Promise<TrackRe
   const last = await store.lastBarDate("SPY");
   const earliest = tracks.map((t) => t.cardDate).sort()[0] ?? et.date;
   const from = last ? addDays(last, -4) : addDays(earliest, -7);
+  let benchmarkSplit = false;
   if (from <= et.date) {
-    const bars = await data.getDailyBars(symbols, from, et.date);
-    report.barsWritten = await store.upsertBars(bars.filter((b) => b.date < et.date || toEt(now).minutes >= 16 * 60 + 15));
+    const got = await ingestBars(data, symbols, from, now);
+    report.barsWritten = got.written;
+    report.notes.push(...got.notes);
+    benchmarkSplit = got.notes.length > 0;
   }
 
   // A reused ticker: an open track whose symbol now trades as a preferred, warrant or note (or not at all) is excluded.
@@ -257,7 +305,7 @@ export async function updateTracks(data: MarketData, now: Date): Promise<TrackRe
   if (!open.length) return report;
   // Splits since entry and prices that fail the check, before anything is measured (the hourly job does the same between runs).
   const splitNotes = await priceCheckNotes(data, tracks, et.date);
-  if (splitNotes.length) {
+  if (splitNotes.length || benchmarkSplit) {
     report.notes.push(...splitNotes);
     const fresh = new Map((await store.allTracks()).map((t) => [t.cardId, t]));
     open = open.map((t) => fresh.get(t.cardId) ?? t);

@@ -417,6 +417,16 @@ export interface StoriesReport {
 }
 
 /** Detect today's stories, lay out the trades, research each as an event card. Safe to run hourly: a story's trade is researched once per 3 days. */
+/**
+ * Pure: was this story researched or skipped inside the cooldown? Its term is "story: KEY" alone (the desk skipped it)
+ * or "story: KEY " and more (a stage, a building story). The space keeps UNH from matching UNH2.
+ */
+export function seenRecently(recent: Iterable<string>, key: string): boolean {
+  const k = `story: ${key.toLowerCase()}`;
+  for (const t of recent) if (t === k || t.startsWith(`${k} `)) return true;
+  return false;
+}
+
 export async function runStories(deps: ResearchDeps, max = 4, opts: { /** Only the filings the scout has just read (the five-minute filing check): nothing else is detected or read. */ primaryOnly?: boolean } = {}): Promise<StoriesReport> {
   const et = toEt(deps.now);
   const report: StoriesReport = { date: et.date, headlinesRead: 0, detected: [], triage: [], researched: [], error: null };
@@ -505,7 +515,7 @@ export async function runStories(deps: ResearchDeps, max = 4, opts: { /** Only t
   // Growing coverage only counts when it carries new facts; stale re-reporting is a fade, not a reason to look again.
   const again = (s: Story) => !!s.stage || (!!s.history?.length && !!s.coverage?.building && (s.staleness ?? 0) < STALE_FROM);
   // A filing handed over by the scout is new by definition (each is opened once), whatever was read about the stock before.
-  const fresh = stories.filter((s) => (s.primary ? true : again(s) ? !readToday.has(s.key) : ![...recent].some((t) => t.startsWith(`story: ${s.key.toLowerCase()} `))));
+  const fresh = stories.filter((s) => (s.primary ? true : again(s) ? !readToday.has(s.key) : !seenRecently(recent, s.key)));
   if (!fresh.length) {
     report.error = `all ${stories.length} stories were researched in the last ${STORY_COOLDOWN_DAYS} days`;
     return report;

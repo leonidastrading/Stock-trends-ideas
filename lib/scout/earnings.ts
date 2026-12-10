@@ -25,8 +25,9 @@ import { z } from "zod";
 import { query as q } from "../db";
 import type { DailyBar, MarketData, NewsItem } from "../alpaca";
 import { calendarDay, DEFENSIVE, finnhubRevenue, pressRelease, revenueFallback, sectorOf, type EarningsReport, type Timing } from "../sources/earnings-data";
-import { addDays, toEt } from "../time";
+import { addDays, etToIso, toEt } from "../time";
 import type { CallModel } from "./llm";
+import { inRange } from "./price-sanity";
 import * as store from "./store";
 
 export const EARN = {
@@ -124,8 +125,9 @@ export function exitDate(sessions: string[], entry: string, nextReport: string |
 
 /** Pure: the moment a report's numbers become public (a snapshot must be taken before it). Times are New York. */
 export function releaseCutoff(reportDate: string, timing: Timing): Date {
-  // 9:30 ET before-open (and unstated) reports; 16:00 ET after-close. EST is UTC-5, EDT UTC-4: take the earlier (safe) one.
-  return new Date(`${reportDate}T${timing === "after_close" ? "20" : "13"}:30:00Z`);
+  // After the close: 16:00 New York time, summer and winter (20:30 UTC all year was 4:30 PM in summer, after the release).
+  // Before the open (and unstated): 13:30 UTC, which is 9:30 in summer and the earlier, safe 8:30 in winter.
+  return timing === "after_close" ? new Date(etToIso(reportDate, "16:00")) : new Date(`${reportDate}T13:30:00Z`);
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -544,7 +546,9 @@ export async function updateEarningsTracks(data: MarketData, now: Date): Promise
     const entryDate = day(r.entry_date)!, exit = day(r.exit_date), reaction = day(r.reaction_date)!;
     const eBar = bs.find((b) => b.date === entryDate);
     if (!eBar) continue;
-    const entryPrice = numOrNull(r.entry_price) ?? eBar.o;
+    // The bars are on today's prices. A recorded entry outside its day's range means a split since: measure from that day's open as it reads today.
+    const recorded = numOrNull(r.entry_price);
+    const entryPrice = recorded !== null && inRange(recorded, eBar) ? recorded : eBar.o;
     if (r.entry_price === null) entered++;
     const held = bs.filter((b) => b.date >= entryDate && (!exit || b.date <= exit));
     const worst = Math.min(0, ...held.map((b) => (b.l / entryPrice - 1) * 100));
@@ -552,14 +556,15 @@ export async function updateEarningsTracks(data: MarketData, now: Date): Promise
     const xBar = exit && exit <= today ? (bs.find((b) => b.date === exit) ?? bs.filter((b) => b.date <= today).at(-1)) : undefined;
     if (xBar) {
       const sEntry = spy.find((b) => b.date === entryDate), sExit = spy.find((b) => b.date === xBar.date), sReact = spy.find((b) => b.date === reaction);
-      const closePrice = numOrNull(r.close_price);
+      // The reaction day's close was recorded too: read it on today's prices by the same factor.
+      const closePrice = numOrNull(r.close_price) === null ? null : numOrNull(r.close_price)! * (recorded ? entryPrice / recorded : 1);
       await q(`UPDATE earnings_tracks SET entry_price = $2, exit_price = $3, closed = true, ret_pct = $4, spy_pct = $5, worst_pct = $6, ret_close_pct = $7, spy_close_pct = $8, exit_basis = $9, exit_date = $10 WHERE scan_id = $1`,
-        [r.scan_id, entryPrice, xBar.c, r2((xBar.c / entryPrice - 1) * 100), sEntry && sExit ? r2((sExit.c / sEntry.o - 1) * 100) : null, r2(worst),
+        [r.scan_id, recorded ?? entryPrice, xBar.c, r2((xBar.c / entryPrice - 1) * 100), sEntry && sExit ? r2((sExit.c / sEntry.o - 1) * 100) : null, r2(worst),
           closePrice ? r2((xBar.c / closePrice - 1) * 100) : null, sReact && sExit ? r2((sExit.c / sReact.c - 1) * 100) : null,
           r.next_known ? "confirmed next-report date" : "estimated date or 60 sessions", xBar.date]);
       closed++;
     } else {
-      await q(`UPDATE earnings_tracks SET entry_price = $2, worst_pct = $3 WHERE scan_id = $1`, [r.scan_id, entryPrice, r2(worst)]);
+      await q(`UPDATE earnings_tracks SET entry_price = $2, worst_pct = $3 WHERE scan_id = $1`, [r.scan_id, recorded ?? entryPrice, r2(worst)]);
     }
   }
   return { entered, closed, open: rows.length - closed };

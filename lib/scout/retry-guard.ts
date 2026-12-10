@@ -18,6 +18,14 @@ export async function resting(job: string): Promise<Set<string>> {
   return new Set(rows.map((r) => String(r.key)));
 }
 
+const JOB_LABEL: Record<string, string> = { loss_review: "loss review of card", missed_review: "missed-move review of card", thesis_check: "thesis check of card", lessons: "lessons", catchup: "catch-up queue item" };
+
+/** What is resting now, in words, for the page that shows the reviews. */
+export async function restingNow(): Promise<string[]> {
+  const rows = await q(`SELECT job, key, fails, last_error FROM model_retries WHERE fails >= $1 AND last_at > now() - make_interval(hours => $2) AND job <> 'catchup' ORDER BY last_at DESC`, [RETRY.triesBeforeRest, RETRY.restHours]).catch(() => []);
+  return rows.map((r) => `${JOB_LABEL[String(r.job)] ?? r.job}${r.job === "lessons" ? "" : ` #${r.key}`}: failed ${r.fails} times (${String(r.last_error ?? "").slice(0, 120)})`);
+}
+
 /** Record a failure; returns how many in a row the item has now (0 when this kind is not counted). */
 export async function noteFailure(job: string, key: string, message: string): Promise<number> {
   if (!countsAsFailure(message)) return 0;

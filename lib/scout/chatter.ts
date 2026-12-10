@@ -235,8 +235,8 @@ export async function ensureChatterBars(data: MarketData, now: Date, from: strin
   const have = await store.loadBars([CHATTER_UNIVERSE[0].symbol], from, et.date);
   const start = have.length && have[0].date <= addDays(from, 7) ? addDays(have[have.length - 1].date, -4) : from;
   if (start > et.date) return 0;
-  const bars = await data.getDailyBars(symbols, start, et.date);
-  return store.upsertBars(bars.filter((b) => b.date < et.date || et.minutes >= 16 * 60 + 15));
+  // The same feed and split handling as the tracker: these bars share its table.
+  return (await (await import("./tracking")).ingestBars(data, symbols, start, now)).written;
 }
 
 /** After the close: earnings-release dates for the 198 stocks from SEC filings (needs SEC_USER_AGENT). */

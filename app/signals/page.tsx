@@ -26,6 +26,7 @@ export default async function SignalsPage() {
   const earnTable = earningsDrawdownTable(earnRows.map((r) => ({ ...r, worstPct: r.worstPct === null ? null : Number(r.worstPct), heldPct: r.heldPct === null ? null : Number(r.heldPct) })));
   const lossRows = await query(`SELECT card_id, at, symbol, direction, worst_pct, worst_date::text AS worst_date, held_pct, cause, knowable, paragraph, lesson FROM loss_reviews ORDER BY at DESC LIMIT 200`).catch(() => []);
   const lessonSet = await latestLessons().catch(() => null);
+  const restingItems = await import("@/lib/scout/retry-guard").then((m) => m.restingNow()).catch(() => [] as string[]);
   const causes = causeCounts(lossRows.map((r) => ({ cause: String(r.cause), knowable: String(r.knowable) })));
   const bands = oddsBands(odds.map((r) => ({ p10: r.p_10 === null ? null : Number(r.p_10), heldPct: r.held_pct === null ? null : Number(r.held_pct) })));
   return (
@@ -38,6 +39,7 @@ export default async function SignalsPage() {
 
       <section className="card" id="loss-reviews">
         <h2 style={{ marginTop: 0 }}>What went wrong: loss reviews</h2>
+        {restingItems.length > 0 && <p className="small neg"><b>Resting after repeated failures</b> (each is tried again once a day, so the same failure is not paid for on every run): {restingItems.join("; ")}</p>}
         <p className="small secondary">When a stock has gone {Math.abs(LOSS_TRIGGER_PCT)}% or more against a card since its entry, the scout researches why and writes it down once: the cause, whether it could have been known when the card was written, a paragraph and a lesson. From 3 Dec 2026 the scout reads them: the patterns that repeat become its lessons (below), which the research step sees before it writes a card. A review never changes a card or a score. Each review is stored with exactly what the model was shown, as a training file: <a href="/api/export/loss-reviews">JSON Lines</a> · <a href="/api/export/signals?table=lossreviews">CSV</a>.</p>
         {causes.length ? <div className="table-wrap"><table className="small">
           <thead><tr><th>Cause</th><th className="num">Reviews</th><th className="num">Knowable when written</th><th className="num">Partly</th></tr></thead>

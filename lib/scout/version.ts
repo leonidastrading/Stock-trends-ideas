@@ -27,6 +27,19 @@ import { FACT_CHECK_PROMPT, FACT_CHECK_SCHEMA, RETHINK_TEXT, RETHINK_WHEN } from
 export const EXIT_RULE = "time_limit_from_entry";
 /** Cards written from this ET date count their time limit from the entry. */
 export const DEADLINE_FROM_ENTRY_SINCE = "2026-12-01";
+
+/**
+ * Prices the tracker measures with, from the freeze of 10 Dec 2026 (the earlier sessions stay as they were recorded):
+ * - From FULL_MARKET_FROM the daily bars are the whole market's, for the stock, SPY and the sector fund alike. Before
+ *   it they came from one exchange (IEX, a few percent of trading), whose "open" for a thin stock can be a trade
+ *   hours after 9:30 while SPY's is the real open.
+ * - A split in a sector fund or a baseline stock is seen when freshly fetched bars disagree with the stored ones by one
+ *   ratio: the stored history is put on today's prices and open calls carry the factor beside their sector entry.
+ * - An after-close earnings report is public from 16:00 New York time, summer and winter (it was 20:30 UTC all year:
+ *   4:30 PM in summer, after the release).
+ */
+export const FULL_MARKET_FROM = "2026-12-11";
+export const PRICE_RULES = { trackerFeed: "sip", fullMarketFrom: FULL_MARKET_FROM, sameFeedFor: ["stock", "SPY", "sector fund"], benchmarkSplits: "stored bars and the sector entry are read on today's prices", earningsAfterCloseCutoffEt: "16:00" };
 /**
  * The book's one trading rule that is part of the frozen rules: a short whose borrow reading at entry is "not
  * shortable" is not opened in the book from this ET entry date (the call is still scored on the Scoreboard). The
@@ -57,7 +70,7 @@ const FACT_CHECK = { since: "2026-12-09", prompt: FACT_CHECK_PROMPT, schema: FAC
 const SECOND_OPINION_GATE = { since: "2026-12-07", asks: "every card, before it is logged", blocks: SECOND_OPINION_VETO ? "broken: posted, not promoted; the note says fully or partly" : "nothing since 2026-12-09: a record only, written after the card",  prompt: SECOND_OPINION_PROMPT, schema: SECOND_OPINION_SCHEMA, providers: ["OPENAI_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY"] };
 
 export function versionSpec(model: string, effort: string) {
-  return { model, effort, systemPrompt: SYSTEM_PROMPT, replySchema: CARD_JSON_SCHEMA, triagePrompt: TRIAGE_SYSTEM_PROMPT, triageSchema: TRIAGE_JSON_SCHEMA, storyPrompt: STORY_SYSTEM_PROMPT, storySchema: STORY_JSON_SCHEMA, inboxPrompt: INBOX_SYSTEM_PROMPT, inboxSchema: INBOX_JSON_SCHEMA, rules: SCOUT, sources: SOURCE_IDS, sourceRevisions: SOURCE_REVISIONS, sectors: SECTORS, universe: UNIVERSE, peers: PEERS_REVISION, known: KNOWN_REVISION, priceCheck: PRICE_CHECK_REVISION, probeTerm: 2, earningsCall: CALL_REVISION, shareCount: SHARE_COUNT_REVISION, routing: { light: LIGHT_MODEL, purposes: LIGHT_PURPOSES }, exitRule: EXIT_RULE, entryRule: { id: ENTRY_RULE, rule: ENTRY_RULE_TEXT, price: "last trade", maxTradeAgeMin: 20 }, deadlineFromEntrySince: DEADLINE_FROM_ENTRY_SINCE, book: { notShortableSince: NOT_SHORTABLE_SINCE }, lessons: LESSONS_SPEC, secondOpinionGate: SECOND_OPINION_GATE, factCheck: FACT_CHECK };
+  return { model, effort, systemPrompt: SYSTEM_PROMPT, replySchema: CARD_JSON_SCHEMA, triagePrompt: TRIAGE_SYSTEM_PROMPT, triageSchema: TRIAGE_JSON_SCHEMA, storyPrompt: STORY_SYSTEM_PROMPT, storySchema: STORY_JSON_SCHEMA, inboxPrompt: INBOX_SYSTEM_PROMPT, inboxSchema: INBOX_JSON_SCHEMA, rules: SCOUT, sources: SOURCE_IDS, sourceRevisions: SOURCE_REVISIONS, sectors: SECTORS, universe: UNIVERSE, peers: PEERS_REVISION, known: KNOWN_REVISION, priceCheck: PRICE_CHECK_REVISION, probeTerm: 2, earningsCall: CALL_REVISION, shareCount: SHARE_COUNT_REVISION, routing: { light: LIGHT_MODEL, purposes: LIGHT_PURPOSES }, exitRule: EXIT_RULE, entryRule: { id: ENTRY_RULE, rule: ENTRY_RULE_TEXT, price: "last trade", maxTradeAgeMin: 20 }, deadlineFromEntrySince: DEADLINE_FROM_ENTRY_SINCE, book: { notShortableSince: NOT_SHORTABLE_SINCE }, lessons: LESSONS_SPEC, secondOpinionGate: SECOND_OPINION_GATE, factCheck: FACT_CHECK, prices: PRICE_RULES };
 }
 
 export function versionHash(spec: unknown): string {

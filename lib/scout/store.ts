@@ -455,7 +455,8 @@ const toTrack = (r: Row): Track => ({
   cardId: Number(r.card_id), symbol: r.symbol, sectorEtf: r.sector_etf, direction: r.direction, cardDate: dstr(r.card_date)!, entryDate: dstr(r.entry_date),
   // On today's split-adjusted prices, so returns, drawdowns and live marks compare like with like after a split.
   entryPrice: num(r.entry_price) === null ? null : Math.round(num(r.entry_price)! * Number(r.split_factor ?? 1) * 1e6) / 1e6, entryPriceRaw: num(r.entry_price), splitFactor: Number(r.split_factor ?? 1), priceCheck: r.price_check ?? null,
-  spyEntry: num(r.spy_entry), sectorEntry: num(r.sector_entry),
+  // The sector entry too: a split in the sector fund since the entry sits beside the recorded number.
+  spyEntry: num(r.spy_entry), sectorEntry: num(r.sector_entry) === null ? null : Math.round(num(r.sector_entry)! * Number(r.sector_split_factor ?? 1) * 1e6) / 1e6,
   deadlineDate: dstr(r.deadline_date)!, exitDate: dstr(r.exit_date), exitPrice: num(r.exit_price), spyExit: num(r.spy_exit), sectorExit: num(r.sector_exit), exitReason: r.exit_reason, maxDrawdownPct: num(r.max_drawdown_pct), tappedAt: iso(r.tapped_at), swingResponse: r.swing_response,
   excluded: r.excluded ?? null,
   invalidatedAt: iso(r.invalidated_at) ?? null, invalidatedNote: r.invalidated_detail ?? null,
@@ -511,6 +512,16 @@ export async function setExit(cardId: number, x: { exitDate: string; exitPrice: 
 /** A split since the entry: multiply the track's factor (the raw entry is kept) and clear any price check. */
 export async function applySplit(cardId: number, ratio: number): Promise<void> {
   await q(`UPDATE tracks SET split_factor = split_factor * $2, price_check = NULL WHERE card_id = $1`, [cardId, ratio]);
+}
+
+/** A split in a stored symbol: its stored days before `before` go on today's prices (price times the ratio, volume divided by it). */
+export async function rescaleBars(symbol: string, ratio: number, before: string): Promise<number> {
+  return (await q(`UPDATE daily_bars SET o = o * $2, h = h * $2, l = l * $2, c = c * $2, v = round(v / $2)::bigint WHERE symbol = $1 AND date < $3 RETURNING 1`, [symbol, ratio, before])).length;
+}
+
+/** A split in a sector fund: the open calls measured against it carry the factor beside their recorded sector entry. Returns their cards. */
+export async function scaleSectorEntry(sectorEtf: string, ratio: number): Promise<number[]> {
+  return (await q(`UPDATE tracks SET sector_split_factor = sector_split_factor * $2 WHERE sector_etf = $1 AND entry_date IS NOT NULL AND exit_date IS NULL AND sector_entry IS NOT NULL RETURNING card_id`, [sectorEtf, ratio])).map((r) => Number(r.card_id));
 }
 
 /** The splits since the entry, as measured from the bars (the raw entry is kept). */

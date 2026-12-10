@@ -128,8 +128,7 @@ export async function runExcursions(now = new Date(), deadline = Infinity): Prom
     }
     for (const [start, syms] of [...groups.entries()].sort()) {
       if (Date.now() > deadline - 30_000) break;
-      const bars = await data.getDailyBars(syms, start, today).catch(() => []);
-      fetched += await store.upsertBars(bars.filter((b) => b.date < today || toEt(now).minutes >= 16 * 60 + 15));
+      fetched += await import("./tracking").then(({ ingestBars }) => ingestBars(data, syms, start, now)).then((r) => r.written, () => 0);
     }
   }
   const earliest = calls.map((c) => toEt(new Date(c.createdAt)).date).sort()[0];

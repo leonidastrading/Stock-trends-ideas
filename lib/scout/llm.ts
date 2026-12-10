@@ -83,6 +83,12 @@ const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown>
   investigate_report: { system: INVESTIGATE_REPORT_PROMPT, schema: INVESTIGATE_REPORT_SCHEMA as unknown as Record<string, unknown> },
 };
 
+/**
+ * The reply limit (thinking and answer together) where 16,000 is not enough. The lessons set reads every review, so it
+ * grows: its replies had reached 14,600. 21,000 is the most the SDK sends without streaming.
+ */
+const MAX_TOKENS: Partial<Record<Purpose, number>> = { lessons: 21000 };
+
 /** Models that accept the server-side refusal fallback. */
 export const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
@@ -97,7 +103,7 @@ export const callResearchModel: CallModel = async ({ model: chosen, effort, user
   const { system, schema } = PROMPTS[purpose];
   const base = {
     model,
-    max_tokens: 16000,
+    max_tokens: MAX_TOKENS[purpose] ?? 16000,
     system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
     // Images (base64) go before the text, as the API recommends.
     // A PDF (a scanned one, with no text layer) goes as a document block.

@@ -8,7 +8,7 @@
  */
 import { addDays, toEt } from "../time";
 import type { DailyBarRow } from "./store";
-import { entryBar, excessReturn, signedReturn } from "./tracking";
+import { entryBar, excessReturn, ingestBars, signedReturn } from "./tracking";
 
 export const MARK_DAYS = [10, 30, 60, 90] as const;
 
@@ -135,8 +135,7 @@ export async function runIdeaMarks(now = new Date(), deadline = Date.now() + 240
     for (const [start, syms] of [...groups.entries()].sort()) {
       for (let i = 0; i < syms.length; i += 50) {
         if (Date.now() > deadline - 60_000) break;
-        const bars = await data.getDailyBars(syms.slice(i, i + 50), start, today).catch(() => []);
-        fetched += await store.upsertBars(bars.filter((b) => b.date < today || toEt(now).minutes >= 16 * 60 + 15));
+        fetched += await ingestBars(data, syms.slice(i, i + 50), start, now).then((r) => r.written, () => 0);
       }
     }
   }

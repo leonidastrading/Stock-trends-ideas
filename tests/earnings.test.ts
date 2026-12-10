@@ -53,7 +53,7 @@ describe("earnings setups", () => {
     expect(exitDate(sessions, "2026-10-22", "2026-11-10")).toBe("2026-11-09");
     expect(exitDate(sessions, "2026-10-22", null)).toBe(sessions[sessions.indexOf("2026-10-22") + 59]);
     expect(releaseCutoff("2026-10-21", "before_open").toISOString()).toBe("2026-10-21T13:30:00.000Z");
-    expect(releaseCutoff("2026-10-21", "after_close").toISOString()).toBe("2026-10-21T20:30:00.000Z");
+    expect(releaseCutoff("2026-10-21", "after_close").toISOString()).toBe("2026-10-21T20:00:00.000Z");
   });
 
   it("reads guidance direction from the wording, without a model", () => {

@@ -178,8 +178,8 @@ export async function ensureBreadthBars(data: MarketData, now: Date): Promise<nu
   const have = await store.loadBars([BREADTH_SYMBOLS[0]], from, today);
   const start = have.length && have[0].date <= addDays(from, 10) ? addDays(have[have.length - 1].date, -4) : from;
   if (start > today) return 0;
-  const bars = await data.getDailyBars([...BREADTH_SYMBOLS, "SPY"], start, today);
-  return store.upsertBars(bars.filter((b) => b.date < today || toEt(now).minutes >= 16 * 60 + 15));
+  // The same feed and split handling as the tracker: these bars share its table (SPY among them).
+  return (await (await import("../scout/tracking")).ingestBars(data, [...BREADTH_SYMBOLS, "SPY"], start, now)).written;
 }
 
 // ------------------------------------------------------------- polymarket
