@@ -28,6 +28,14 @@ export const FACT_CHECK_KINDS = {
 } as const;
 export type FactKind = keyof typeof FACT_CHECK_KINDS;
 
+/**
+ * The scout rewrites its card only for a serious point: something the facts show to be wrong (a number, a date, a
+ * source, arithmetic, a contradiction, a rumor stated as fact). "unsupported" (the facts say nothing about it) is
+ * recorded and shown but does not cause a rewrite (Vadim, 10 Dec 2026: "only when serious").
+ */
+export const RETHINK_WHEN = "a point of any kind except unsupported";
+export const isSerious = (kind: string): boolean => kind !== "unsupported";
+
 export const FACT_CHECK_PROMPT = `You check a stock research card that another AI wrote, for factual errors only. You are given the card and every fact its writer was shown when it wrote it, nothing later.
 
 List each statement in the card that is factually wrong or not supported by what the writer was shown:
@@ -88,7 +96,7 @@ export function buildRethinkPrompt(prompt: string, draftReply: string, errors: F
 /** Pure: the gate note for a checked card. */
 export function factCheckNote(provider: string, model: string, errors: FactError[], rewritten: boolean | null): string {
   if (!errors.length) return `fact check (${provider} ${model}): no factual errors found`;
-  return `fact check (${provider} ${model}): ${errors.length} ${errors.length === 1 ? "point" : "points"} (${[...new Set(errors.map((e) => e.kind.replace(/_/g, " ")))].join(", ")}); ${rewritten ? "the scout checked each one and rewrote the card" : "the rewrite failed, so the draft card stands"}`.slice(0, 500);
+  return `fact check (${provider} ${model}): ${errors.length} ${errors.length === 1 ? "point" : "points"} (${[...new Set(errors.map((e) => e.kind.replace(/_/g, " ")))].join(", ")}); ${rewritten ? "the scout checked each one and rewrote the card" : errors.some((e) => isSerious(e.kind)) ? "the rewrite failed, so the draft card stands" : "none serious (the facts say nothing on them), so the card was not rewritten"}`.slice(0, 500);
 }
 
 export interface FactCheckResult { provider: Provider; model: string; errors: FactError[]; input: string; reply: string; costUsd: number | null }

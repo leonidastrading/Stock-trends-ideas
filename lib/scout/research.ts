@@ -300,7 +300,8 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     else {
       const draft = card;
       let rewritten = false, again: Awaited<ReturnType<typeof fc.rethink>> = null;
-      if (got.result.errors.length) {
+      // Only a serious point (fact-check.ts isSerious) is worth a rewrite; then the scout is given every point.
+      if (got.result.errors.some((e) => fc.isSerious(e.kind))) {
         again = await fc.rethink(deps.callModel, settings.model, settings.effort, prompt, replyText, got.result.errors, et.date);
         if (again) {
           try {

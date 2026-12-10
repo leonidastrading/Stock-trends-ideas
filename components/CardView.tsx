@@ -261,7 +261,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
               <ol className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
                 {errs.map((e, i) => <li key={i}><b>&ldquo;{e.quote}&rdquo;</b>: {e.problem} <span className="muted">The facts said: {e.facts_say}</span></li>)}
               </ol>
-              <div className="small">{factCheck.rewritten ? <>The scout checked each point and rewrote the card{draft ? <> (draft: {String(draft.direction ?? "").toUpperCase()}, confidence {draft.confidence ?? "n/a"}{draft.title && draft.title !== c.card.title ? <>, &ldquo;{draft.title}&rdquo;</> : null})</> : null}. Points it kept are answered under Unknowns (&ldquo;Fact check: …&rdquo;).</> : "The rewrite failed, so this is the draft card."}</div>
+              <div className="small">{factCheck.rewritten ? <>The scout checked each point and rewrote the card{draft ? <> (draft: {String(draft.direction ?? "").toUpperCase()}, confidence {draft.confidence ?? "n/a"}{draft.title && draft.title !== c.card.title ? <>, &ldquo;{draft.title}&rdquo;</> : null})</> : null}. Points it kept are answered under Unknowns (&ldquo;Fact check: …&rdquo;).</> : errs.some((e) => e.kind !== "unsupported") ? "The rewrite failed, so this is the draft card." : "None of these is a factual error (the facts say nothing on them), so the card was not rewritten."}</div>
             </dd></>
           );
         })()}
