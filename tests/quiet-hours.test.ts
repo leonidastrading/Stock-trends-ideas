@@ -5,11 +5,11 @@ import { quietGate, quietReply } from "@/lib/quiet-hours";
 const et = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00-05:00`);
 
 describe("quiet hours", () => {
-  it("asleep 8 PM–6 AM ET every day", () => {
-    expect(quietGate(et("2026-11-20", "19:59"), "minute").run).toBe(true); // Friday evening
-    expect(quietGate(et("2026-11-20", "20:00"), "minute").run).toBe(false);
-    expect(quietGate(et("2026-11-23", "05:59"), "minutes").run).toBe(false); // Monday early
-    expect(quietGate(et("2026-11-23", "06:00"), "minutes").run).toBe(true);
+  it("asleep 9 PM–5 AM ET every day", () => {
+    expect(quietGate(et("2026-11-20", "20:59"), "minute").run).toBe(true); // Friday evening
+    expect(quietGate(et("2026-11-20", "21:00"), "minute").run).toBe(false);
+    expect(quietGate(et("2026-11-23", "04:59"), "minutes").run).toBe(false); // Monday early
+    expect(quietGate(et("2026-11-23", "05:00"), "minutes").run).toBe(true);
   });
 
   it("weekends: once an hour (the first 2 minutes for every-minute jobs, the first 5 for the others)", () => {

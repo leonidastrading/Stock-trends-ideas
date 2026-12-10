@@ -17,11 +17,11 @@ export async function GET(request: Request) {
     console.warn(`cron auth refused ${new URL(request.url).pathname}: ${why.detail}`);
     return NextResponse.json({ error: "unauthorized", reason: why.reason }, { status: 401 });
   }
-  // Cards a coding session asked to read are written to the log once (config/card-peek.ts), quiet hours too; nothing when none are asked for.
-  after(() => import("@/lib/scout/card-peek").then(({ runCardPeek }) => runCardPeek(new URL(request.url).origin)).catch((e) => console.warn(`card peek failed: ${e instanceof Error ? e.message : e}`)));
-  // Quiet hours: nothing from 8 PM to 6 AM ET, hourly on weekends, so the database can sleep (lib/quiet-hours.ts).
+  // Quiet hours: nothing from 9 PM to 5 AM ET, hourly on weekends, so the database can sleep (lib/quiet-hours.ts).
   const resting = quietReply(request, "minute");
   if (resting) return NextResponse.json(resting);
+  // Cards a coding session asked to read are written to the log once (config/card-peek.ts) (not in quiet hours: its check reads the database); nothing when none are asked for.
+  after(() => import("@/lib/scout/card-peek").then(({ runCardPeek }) => runCardPeek(new URL(request.url).origin)).catch((e) => console.warn(`card peek failed: ${e instanceof Error ? e.message : e}`)));
   // The work runs after the reply: cron-job.org gives up after 30 seconds, and the inbox re-send alone may take 20.
   after(() => (async () => {
     // Inbox ideas that were read but never researched go to research (at most every 5 minutes; the stories job's own inbox check only runs when it has time left).
