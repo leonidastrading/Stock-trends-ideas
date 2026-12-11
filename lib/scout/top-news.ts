@@ -23,7 +23,7 @@ export const TOP_NEWS = { candidates: 70, fromFeed: 50, general: 90, picks: 10, 
 /** Law firms' class-action ads ("investors have opportunity to lead… lawsuit"): never top news. */
 export const CLASS_ACTION_AD = /\b(securities fraud lawsuit|class action (lawsuit )?(has been )?filed (on behalf|against)|announces .{0,30}class action|encourages .{0,30}investors|investors? (have|has|who) .{0,40}(opportunity|lead|contact)|shareholder alert|investor alert|investor notice|discuss your rights|law group|contact the .{0,40}(law|attorney|firm)|sued for securities law violations|rosen law|pomerantz|levi & korsinsky|bragar|bronstein|faruqi|glancy|kessler topaz|schall law|sbs law|robbins geller|reminds investors|deadline alert)\b/i;
 
-const reply = z.object({ picks: z.array(z.object({ id: z.string(), event: z.string().catch(""), why: z.string().catch(""), stocks: z.array(z.string()).catch([]).optional() })).catch([]) });
+const reply = z.object({ picks: z.array(z.object({ id: z.string(), headline: z.string().catch("").optional(), event: z.string().catch(""), why: z.string().catch(""), stocks: z.array(z.string()).catch([]).optional() })).catch([]) });
 
 /** `related`: the stocks the AI says the story bears on. Only for listing the scout's existing cards; never for research or the repeat check. */
 export interface TopPick { id: string; at: string; headline: string; url: string; source: string; symbols: string[]; why: string; kind: FeedItem["kind"]; related?: string[] }
@@ -166,9 +166,23 @@ async function namesFor(symbols: string[]): Promise<Record<string, string>> {
   return Object.fromEntries(list.filter((l) => inPlay.has(l.s)).map((l) => [l.s, l.n]));
 }
 
-/** Pure: the model's picks mapped onto the candidates: unknown ids, repeats, repeated events and same-story headlines dropped. */
-export function applyPicks(cands: FeedItem[], picks: Array<{ id: string; why: string; event?: string; stocks?: string[] }>, n = TOP_NEWS.picks, names: Record<string, string> = {}): TopPick[] {
+/**
+ * Pure: the candidate a pick means. The model gives the item's number and repeats its headline; when the two disagree
+ * (it copied a neighbour's number), the headline decides, since the why was written about it. No match: no pick.
+ */
+export function meant(cands: FeedItem[], p: { id: string; headline?: string }): FeedItem | undefined {
+  const n = /^\d+$/.test(p.id.trim()) ? cands[Number(p.id) - 1] : undefined;
+  const byId = n ?? cands.find((c) => c.id === p.id);
+  const said = bare(p.headline ?? "").slice(0, 40);
+  if (!said) return byId;
+  const fits = (c: FeedItem) => { const h = bare(c.headline).slice(0, 40); return h.startsWith(said) || said.startsWith(h); };
+  return byId && fits(byId) ? byId : cands.find(fits);
+}
+
+/** Pure: the model's picks mapped onto the candidates: unknown items, repeats, repeated events and same-story headlines dropped. */
+export function applyPicks(cands: FeedItem[], given: Array<{ id: string; why: string; headline?: string; event?: string; stocks?: string[] }>, n = TOP_NEWS.picks, names: Record<string, string> = {}): TopPick[] {
   const by = new Map(cands.map((c) => [c.id, c])); const seen = new Set<string>(), events = new Set<string>();
+  const picks = given.map((p) => ({ ...p, id: meant(cands, p)?.id ?? "" }));
   const label = (e: string | undefined) => (e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).sort().join(" ");
   const kept = picks.filter((p) => {
     if (!by.has(p.id) || seen.has(p.id)) return false;
@@ -184,9 +198,9 @@ export function applyPicks(cands: FeedItem[], picks: Array<{ id: string; why: st
   return oneStoryEach(kept, names).slice(0, n);
 }
 
-/** Pure: the list the model reads. */
+/** Pure: the list the model reads, numbered from 1 (short numbers are copied right; long ids were not). */
 export function promptList(cands: FeedItem[]): string {
-  return cands.map((c) => `[${c.id}] ${toEt(new Date(c.at)).date} ${String(Math.floor(toEt(new Date(c.at)).minutes / 60)).padStart(2, "0")}:${String(toEt(new Date(c.at)).minutes % 60).padStart(2, "0")} ET · ${c.source}${c.symbols.length ? ` · ${c.symbols.slice(0, 4).join(", ")}` : ""}\n${c.headline}${c.summary ? `\n${c.summary.replace(/\s+/g, " ").slice(0, 220)}` : ""}`).join("\n\n");
+  return cands.map((c, n) => `[${n + 1}] ${toEt(new Date(c.at)).date} ${String(Math.floor(toEt(new Date(c.at)).minutes / 60)).padStart(2, "0")}:${String(toEt(new Date(c.at)).minutes % 60).padStart(2, "0")} ET · ${c.source}${c.symbols.length ? ` · ${c.symbols.slice(0, 4).join(", ")}` : ""}\n${c.headline}${c.summary ? `\n${c.summary.replace(/\s+/g, " ").slice(0, 220)}` : ""}`).join("\n\n");
 }
 
 /** One pass: the model's ten, saved for the News tab. */

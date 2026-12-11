@@ -34,8 +34,16 @@ describe("top news", () => {
     expect(withStocks.map((p) => p.related)).toEqual([["MSTR", "COIN", "BRK.B"], undefined]);
   });
 
+  it("a pick whose number and headline disagree goes to the headline; one matching nothing is dropped", () => {
+    const cands = [item("a", 1, 4, [], "Pistons star expected to miss two more weeks"), item("b", 2, 3, [], "Senate shifts to a narrow spending bill as shutdown nears")];
+    // The model copied the neighbour's number: the note is about the Senate story, so it lands there, not on the Pistons.
+    expect(applyPicks(cands, [{ id: "1", headline: "Senate shifts to a narrow spending bill as shutdown nears", why: "Shutdown risk" }]).map((p) => [p.id, p.why])).toEqual([["b", "Shutdown risk"]]);
+    expect(applyPicks(cands, [{ id: "2", headline: "Senate shifts to a narrow spending bill as shutdown nears", why: "ok" }]).map((p) => p.id)).toEqual(["b"]);
+    expect(applyPicks(cands, [{ id: "1", headline: "A headline that is not in the list at all", why: "x" }])).toEqual([]);
+  });
+
   it("lists candidates for the model with id, ET time, source and tickers", () => {
-    expect(promptList([item("a", 1, 4, ["AAPL"], "Apple buys X")])).toBe("[a] 2026-11-23 09:00 ET · Benzinga · AAPL\nApple buys X");
+    expect(promptList([item("a", 1, 4, ["AAPL"], "Apple buys X")])).toBe("[1] 2026-11-23 09:00 ET · Benzinga · AAPL\nApple buys X");
   });
 });
 
