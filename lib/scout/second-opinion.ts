@@ -124,8 +124,12 @@ export async function probeGemini(env: NodeJS.ProcessEnv, f: typeof fetch = fetc
   return out;
 }
 
-/** Rough list prices for the estimate in the AI spend log, $ per million tokens. */
-const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 2, output: 12 }, xai: { input: 3, output: 15 } };
+/**
+ * List prices for the estimate in the AI spend log, $ per million tokens. Gemini's is the price of the model the scout
+ * is served (gemini-4-carbon: $4 in, $20 out since 1 Dec 2026, when its launch discount ended). At the old $2 and $12
+ * the log showed $4.24 for 10 Dec against about $7 on Google's bill, so the daily cap let more through than it said.
+ */
+const PRICE: Record<string, { input: number; output: number }> = { openai: { input: 2.5, output: 15 }, gemini: { input: 4, output: 20 }, xai: { input: 3, output: 15 } };
 
 let chosen: { provider: string; model: string } | null = null;
 /**
