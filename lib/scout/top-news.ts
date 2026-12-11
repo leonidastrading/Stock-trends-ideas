@@ -263,7 +263,7 @@ export function autoResearch(picks: TopPick[], cards: Parameters<typeof consider
 /** The latest pick when fresh enough, else the rules' ten from the live feed (given, or built only when it is needed). */
 export async function topNews(items: FeedItem[] | (() => Promise<FeedItem[]>), now = new Date()): Promise<TopNews> {
   const hit = await store.cacheGet<TopNews>("topnews").catch(() => null);
-  if (hit?.data?.picks?.length && now.getTime() - Date.parse(hit.data.at) < TOP_NEWS.maxAgeH * 3600_000) return { ...hit.data, picks: oneStoryEach(hit.data.picks, await namesFor(hit.data.picks.flatMap((p) => p.symbols))) };
+  if (hit?.data?.picks?.length && now.getTime() - Date.parse(hit.data.at) < TOP_NEWS.maxAgeH * 3600_000) return { ...hit.data, picks: oneStoryEach(hit.data.picks) }; // one story each by company name was already applied when the pick was saved: no stock-list read here
   const list = typeof items === "function" ? await items() : items;
   return { at: now.toISOString(), by: "rules", picks: ruleTop(list, now, TOP_NEWS.picks, await namesFor(list.flatMap((i) => i.symbols))) };
 }
