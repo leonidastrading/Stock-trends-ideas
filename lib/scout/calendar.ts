@@ -14,7 +14,7 @@ export function upcomingCatalysts(cards: StoredCard[], tracks: Track[], today: s
 }
 
 /** For each open card, the other open cards on the same ticker with the opposite direction. */
-export function opposingCalls(cards: StoredCard[], tracks: Track[]): Map<number, number[]> {
+export function opposingCalls(cards: Array<Pick<StoredCard, "id" | "primaryTicker" | "direction">>, tracks: Track[]): Map<number, number[]> {
   const open = new Set(tracks.filter((t) => !t.exitDate).map((t) => t.cardId));
   const live = cards.filter((c) => open.has(c.id));
   const out = new Map<number, number[]>();

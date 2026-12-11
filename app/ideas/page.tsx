@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import CardActions from "@/components/CardActions";
 import CardView from "@/components/CardView";
 import { CollapseAll } from "@/components/CardCollapse";
@@ -69,29 +70,31 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const joined = (k: string) => (sel[k].size ? [...sel[k]].join(",") : undefined);
   const params: Record<string, string | undefined> = { days: days === 7 ? undefined : String(days), sort: sort === "best" ? undefined : sort, rev: rev ? "1" : undefined, ...Object.fromEntries(Object.keys(sel).map((k) => [k, joined(k)])), penny: sp.penny, page: sp.page };
 
-  const [cards, candidates, tracks, fb, recent] = await Promise.all([store.cardsSince(days), store.candidatesSince(days), store.allTracks(), store.latestFeedback(), store.cardsSince(120)]);
-  const [reviews, profiles, files] = await Promise.all([store.allReviews(), profilesForCards(cards), store.allCardFiles().catch(() => [] as store.CardFile[])]);
+  // The list is filtered and sorted on light rows (no card text); the full card is read only for the ten on the page.
+  const [cards, terms, tracks, fb, recent] = await Promise.all([store.cardListSince(days), store.cardTermsSince(days), store.allTracks(), store.latestFeedback(), store.cardBriefsSince(120)]);
   // No shorts under $5: such cards stay in the log but are hidden unless asked for (older cards checked at today's price).
   const showPenny = sp.penny === "1";
   const shortSyms = [...new Set(cards.filter((c) => c.direction === "short").map((c) => c.primaryTicker))];
-  const shortPx = shortSyms.length ? await (marketDataFromEnv()?.getSnapshots?.(shortSyms) ?? Promise.resolve({} as Record<string, { price: number }>)).catch(() => ({} as Record<string, { price: number }>)) : {};
+  const noPx = {} as Record<string, { price: number }>;
+  const [reviews, profiles, files, shortPx] = await Promise.all([store.allReviews(), profilesForCards(cards), store.allCardFiles().catch(() => [] as store.CardFile[]),
+    shortSyms.length ? (marketDataFromEnv()?.getSnapshots?.(shortSyms) ?? Promise.resolve(noPx)).catch(() => noPx) : noPx]);
   const penny = new Set(cards.filter((c) => isPennyShort(c, shortPx[c.primaryTicker]?.price)).map((c) => c.id));
   // Size and short-interest filters: the card's market cap and % of float short (frozen when written, else today's).
   const opp = opposingCalls(recent, tracks);
   const t = new Map(tracks.map((x) => [x.cardId, x]));
-  const termOf = new Map(candidates.filter((c) => c.cardId !== null).map((c) => [c.cardId!, playerTerm(c)]));
-  const playerFor = (c: store.StoredCard) => playerOf(c.origin, termOf.get(c.id));
+  const termOf = new Map(terms.map((c) => [c.cardId, playerTerm(c)]));
+  const playerFor = (c: store.CardLite) => playerOf(c.origin, termOf.get(c.id));
   // For hiding, the insiders, filings & Congress desk splits into its three kinds, so insider buys can go on their own.
   // Your bot's cards by where the idea came from: the platform in the inbox file's name (2026-12-08-youtube-...).
   const fileOf = new Map(files.map((f) => [f.cardId, f]));
   const PLATFORM: Record<string, string> = { youtube: "YouTube", reddit: "Reddit", discord: "Discord", x: "X", twitter: "X", website: "Website", web: "Website", stocktwits: "Stocktwits", telegram: "Telegram", podcast: "Podcast", substack: "Newsletter", newsletter: "Newsletter" };
-  const platformOf = (c: store.StoredCard): string => {
+  const platformOf = (c: store.CardLite): string => {
     if (playerFor(c) !== "inbox_bot") return "";
     const name = (fileOf.get(c.id)?.filePath ?? "").split("/").pop() ?? "";
     const word = /^\d{4}-\d{2}-\d{2}(?:-\d{4})?-([a-z]+)-/.exec(name.toLowerCase())?.[1];
     return (word && PLATFORM[word]) || docKind(name) || "Other";
   };
-  const hideKeyOf = (c: store.StoredCard) => { const pl = playerFor(c); return pl === "scout_filings" ? filingsPart(termOf.get(c.id)) : pl; };
+  const hideKeyOf = (c: store.CardLite) => { const pl = playerFor(c); return pl === "scout_filings" ? filingsPart(termOf.get(c.id)) : pl; };
   // A later card that repeats an earlier call by the same source is folded under the first one (and scored once).
   const repeats = repeatCards(cards, termOf);
   const angles = new Map<number, number[]>();
@@ -100,13 +103,13 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const sw = swingConfigured();
 
   // The filter groups: what each card's value is in that group, and the choices offered.
-  const GROUPS: Array<{ param: string; title: string; options: Array<{ value: string; label: string }>; keyOf: (c: store.StoredCard) => string; scores?: boolean; exclude?: boolean }> = [
+  const GROUPS: Array<{ param: string; title: string; options: Array<{ value: string; label: string }>; keyOf: (c: store.CardLite) => string; scores?: boolean; exclude?: boolean }> = [
     { param: "dir", title: "Side", options: [{ value: "long", label: "▲ Long" }, { value: "short", label: "▼ Short" }], keyOf: (c) => c.direction },
     { param: "status", title: "Status", options: [{ value: "promoted", label: "Promoted" }, { value: "late", label: "Late" }, { value: "not_promoted", label: "Not promoted" }], keyOf: (c) => c.status },
     { param: "conf", title: "Confidence", options: CONF_BANDS.map((b) => ({ value: b.key, label: b.label.replace(/^Confidence /, "") })), keyOf: (c) => band(CONF_BANDS, c.card.confidence) },
     { param: "cap", title: "Size", options: [...SIZE_KEYS.map((s) => ({ value: s.key, label: s.label })), { value: "unknown", label: "unknown" }], keyOf: (c) => sizeKey(profiles.get(c.id)?.marketCap) ?? "unknown" },
     { param: "short", title: "Short interest", options: SHORT_BANDS.map((b) => ({ value: b.key, label: b.label.replace(/^Short /, "") })), keyOf: (c) => band(SHORT_BANDS.filter((b) => b.key !== "unknown"), shortPct(profiles.get(c.id))) },
-    ...SCORE_FILTERS.map((f) => ({ param: f.param, title: `${f.label[0].toUpperCase()}${f.label.slice(1)}`, options: SCORE_BANDS(f.param).map((b) => ({ value: b.key, label: b.label })), keyOf: (c: store.StoredCard) => band(SCORE_BANDS(f.param), f.get(c)), scores: true })),
+    ...SCORE_FILTERS.map((f) => ({ param: f.param, title: `${f.label[0].toUpperCase()}${f.label.slice(1)}`, options: SCORE_BANDS(f.param).map((b) => ({ value: b.key, label: b.label })), keyOf: (c: store.CardLite) => band(SCORE_BANDS(f.param), f.get(c)), scores: true })),
     { param: "source", title: "Source", options: PLAYERS.filter((pl) => cards.some((c) => playerFor(c) === pl)).map((pl) => ({ value: pl, label: PLAYER_LABEL[pl].replace(/^Scout · /, "") })), keyOf: (c) => playerFor(c) },
     // Ticked sources are left out (the one group that excludes rather than includes).
     { param: "hide", title: "Hide source", exclude: true, keyOf: hideKeyOf,
@@ -117,7 +120,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       options: [...new Set(cards.map(platformOf).filter((x) => x))].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))).map((k) => ({ value: k, label: k })) },
   ];
   /** Does a card pass every group (but one, for that group's own counts)? A hide group passes cards it does not name. */
-  const passes = (c: store.StoredCard, except?: string) => GROUPS.every((g) => g.param === except || !sel[g.param].size || (g.exclude ? !sel[g.param].has(g.keyOf(c)) : sel[g.param].has(g.keyOf(c))));
+  const passes = (c: store.CardLite, except?: string) => GROUPS.every((g) => g.param === except || !sel[g.param].size || (g.exclude ? !sel[g.param].has(g.keyOf(c)) : sel[g.param].has(g.keyOf(c))));
 
   // One list of every card in the window: filtered by source and status, sorted, 10 a page.
   const wantedId = Number(sp.card);
@@ -129,7 +132,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const si = (c: { id: number }) => shortPct(profiles.get(c.id)) ?? null;
   // Every card on each stock in the period (repeats and filtered-out cards too): the "Cards on the stock" order and its headings.
   const perStock = cardsPerStock(cards);
-  const stockOrder = byStockCount<store.StoredCard>(perStock, flip);
+  const stockOrder = byStockCount<store.CardLite>(perStock, flip);
   const sorted = base.filter((c) => passes(c) || c.id === wantedId).sort((a, b) =>
     sort === "stock" ? stockOrder(a, b)
     : sort === "newest" ? flip * b.createdAt.localeCompare(a.createdAt)
@@ -149,6 +152,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const wanted = Number(sp.card);
   const at = wanted ? rows.findIndex((c) => c.id === wanted) : -1;
   const page = paginate(rows, at >= 0 ? Math.floor(at / PAGE) + 1 : Number(sp.page ?? 1), PAGE);
+  const full = new Map((await store.cardsWithIds(page.items.map((c) => c.id))).map((c) => [c.id, c]));
 
   // Each choice's count: the cards it would add, given the other groups as they are now.
   const filterGroups: FilterGroup[] = GROUPS.map((g) => ({
@@ -204,7 +208,9 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
         </section>
       )}
       <div className="toolbar" style={{ justifyContent: "space-between" }}><CollapseAll /><Pager params={params} name="page" page={page.page} pages={page.pages} total={page.total} label="cards" hash="#cards" /></div>
-      {page.items.map((c, i) => {
+      {page.items.map((lite, i) => {
+        const c = full.get(lite.id);
+        if (!c) return null;
         const tr = t.get(c.id) ?? null;
         const ps = sort === "stock" && page.items[i - 1]?.primaryTicker !== c.primaryTicker ? perStock.get(c.primaryTicker) : undefined;
         return (
@@ -222,7 +228,10 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
                 {repeats.has(c.id) ? <>{angles.get(c.id)?.length ? " · " : ""}<span className="warn">Repeat of <a href={hrefWith(params, { card: String(repeats.get(c.id)), page: undefined }, `#card-${repeats.get(c.id)}`)}>card #{repeats.get(c.id)}</a>: not scored</span></> : null}
               </div>
             ) : null}
+            {/* Each card arrives when its own prices and notes are read, so the list and the pager never wait for the slowest one. */}
+            <Suspense fallback={<section className="card"><h3 style={{ margin: 0 }}>{c.primaryTicker} <span className="small muted" style={{ fontWeight: 400 }}>· {c.title}</span></h3><div className="skeleton" style={{ height: 180, marginTop: 10 }} /></section>}>
             <CardView c={c} track={tr} feedback={fb.get(`card:${c.id}`) ?? null} opposing={opp.get(c.id)} review={reviews.get(c.id) ?? null} actions={<CardActions cardId={c.id} canSend={c.status !== "not_promoted"} sent={!!tr?.tappedAt} open={!!tr && !tr.exitDate && !tr.invalidatedAt} swingConfigured={sw} excluded={!!tr?.excluded} />} />
+            </Suspense>
           </div>
         );
       })}

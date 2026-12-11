@@ -53,6 +53,29 @@ const VERDICT: Record<string, [string, string]> = { played_out: ["✓ played out
 
 export default async function CardView({ c, track, actions, feedback, opposing, review, startOpen }: { c: StoredCard; track?: Track | null; actions?: React.ReactNode; feedback?: FeedbackRow | null; opposing?: number[]; review?: StoredReview | null; /** The card's own page: it opens whole, whatever was folded on the lists. */ startOpen?: boolean }) {
   const k = c.card;
+  // The card's own reads (reviews, fact check, filings, earnings dates) depend only on the card, so they all start now and
+  // run side by side; each is awaited further down where it is used. One after another they were most of the wait.
+  const srcP = store.cardSource(c.id).catch(() => null);
+  const filingP = hasDatabase() ? import("@/lib/scout/filing-watch").then(({ latestFilingWatch }) => latestFilingWatch([c.primaryTicker])).then((m) => m.get(c.primaryTicker) ?? null).catch(() => null) : null;
+  // What went wrong, when the stock went 10% or more against the card (lib/scout/loss-review.ts).
+  const lossReviewP = hasDatabase() ? import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, worst_pct, worst_date::text AS worst_date, at FROM loss_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
+  // What the card left on the table, when the stock went on to give far more than the closed trade made (lib/scout/missed-review.ts).
+  const missedReviewP = hasDatabase() ? import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, exit_pct, best_pct, best_date::text AS best_date, at FROM missed_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
+  // The fact check before the card was logged, and whether the scout rewrote it (lib/scout/fact-check.ts).
+  const factCheckP = hasDatabase() ? import("@/lib/db").then(({ query }) => query(`SELECT provider, model, errors, draft, rewritten, at FROM fact_checks WHERE card_id = $1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
+  // Another AI's case against the card, and (90 days after entry) whether its facts happened: records, never changes.
+  const opinionP = hasDatabase() ? import("@/lib/db").then(({ query }) => Promise.all([
+    query(`SELECT provider, model, verdict, confidence, strongest_objection, objections, missing_check, at FROM second_opinions WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
+    query(`SELECT verdict, catalyst_happened, invalidation_met, paragraph, at FROM thesis_checks WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
+  ])).catch(() => [null, null]) : [null, null];
+  // Days from the entry (or the card, before it enters) to the next earnings report after it: stated on every card.
+  const earnP = hasDatabase() ? import("@/lib/scout/earnings-gap").then(async ({ reportDatesFor, earningsGap, gapLine, earningsPlay }) => {
+    const g = earningsGap((await reportDatesFor([c.primaryTicker])).get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, track?.deadlineDate ?? null);
+    const play = earningsPlay(k.catalyst, g.report);
+    // A report after the time limit cannot be the trade's catalyst, whatever the catalyst text says (#955).
+    const after = play && g.beforeLimit === false;
+    return { g, play, line: `${gapLine(g, false)}${play === null ? "" : after ? " · not an earnings play (the report falls after the time limit)" : play ? " · an earnings play (the report is the catalyst)" : " · not an earnings play"}` };
+  }).catch(() => null) : null;
   let info = hasDatabase() ? (await store.symbolInfo([c.primaryTicker]).catch(() => new Map())).get(c.primaryTicker) ?? null : null;
   // Not looked up yet (an older card): look it up now, for at most a few seconds; anything slower finishes after the response.
   if (hasDatabase() && !info) {
@@ -63,7 +86,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   }
   const q = await quote(c.primaryTicker);
   // Where the idea came from, in a word or two (YouTube, Discord, News scan, Rumors…).
-  const src = await import("@/lib/scout/store").then((s) => s.cardSource(c.id)).catch(() => null);
+  const src = await srcP;
   let from = (await import("@/lib/scout/origin-tag")).originLink(c.origin, src?.term, src?.observation, src ? { label: src.sourceLabel, url: src.sourceUrl } : null);
   // Cards sent before the buttons recorded their page: a Dots idea on the same stock and side just before the card.
   if (c.origin === "human" && !src?.sourceLabel && /^(Your note|Your image)$/.test(from.tag)) {
@@ -95,7 +118,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const starred = hasDatabase() ? (await favoriteIds()).has(c.id) : false;
   const thesis = thesisFor(c, k.thesis ? undefined : hasDatabase() ? (await allTheses()).get(c.id) : undefined);
   const otherCards = (sym: string) => briefs.filter((b) => b.id !== c.id && (b.primaryTicker === sym || b.tickers.includes(sym)));
-  const filing = hasDatabase() ? await import("@/lib/scout/filing-watch").then(({ latestFilingWatch }) => latestFilingWatch([c.primaryTicker])).then((m) => m.get(c.primaryTicker) ?? null).catch(() => null) : null;
+  const filing = await filingP;
   // The paper result so far: the stock against SPY since the entry (open tracks use the live price).
   const spyNow = track?.entryPrice && !track.exitDate ? await quote("SPY").catch(() => null) : null;
   const result = track ? paperResult(track, q?.price ?? null, spyNow?.price ?? null) : null;
@@ -107,25 +130,9 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   const today = toEt(new Date()).date;
   const nextE = info?.nextEarnings && daysBetween(today, info.nextEarnings) >= -3 ? info.nextEarnings : null;
   const beforeExit = nextE && track && !track.exitDate && nextE <= track.deadlineDate;
-  // What went wrong, when the stock went 10% or more against the card (lib/scout/loss-review.ts).
-  const lossReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, worst_pct, worst_date::text AS worst_date, at FROM loss_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
-  // What the card left on the table, when the stock went on to give far more than the closed trade made (lib/scout/missed-review.ts).
-  const missedReview = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT cause, knowable, paragraph, missed, lesson, exit_pct, best_pct, best_date::text AS best_date, at FROM missed_reviews WHERE card_id = $1 ORDER BY prompt_version DESC LIMIT 1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
-  // The fact check before the card was logged, and whether the scout rewrote it (lib/scout/fact-check.ts).
-  const factCheck = hasDatabase() ? await import("@/lib/db").then(({ query }) => query(`SELECT provider, model, errors, draft, rewritten, at FROM fact_checks WHERE card_id = $1`, [c.id])).then((r) => r[0] ?? null).catch(() => null) : null;
-  // Another AI's case against the card, and (90 days after entry) whether its facts happened: records, never changes.
-  const [opinion, thesisCheck] = hasDatabase() ? await import("@/lib/db").then(({ query }) => Promise.all([
-    query(`SELECT provider, model, verdict, confidence, strongest_objection, objections, missing_check, at FROM second_opinions WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
-    query(`SELECT verdict, catalyst_happened, invalidation_met, paragraph, at FROM thesis_checks WHERE card_id = $1`, [c.id]).then((r) => r[0] ?? null),
-  ])).catch(() => [null, null]) : [null, null];
-  // Days from the entry (or the card, before it enters) to the next earnings report after it: stated on every card.
-  const earn = hasDatabase() ? await import("@/lib/scout/earnings-gap").then(async ({ reportDatesFor, earningsGap, gapLine, earningsPlay }) => {
-    const g = earningsGap((await reportDatesFor([c.primaryTicker])).get(c.primaryTicker) ?? [], toEt(new Date(c.createdAt)).date, track?.deadlineDate ?? null);
-    const play = earningsPlay(k.catalyst, g.report);
-    // A report after the time limit cannot be the trade's catalyst, whatever the catalyst text says (#955).
-    const after = play && g.beforeLimit === false;
-    return { g, play, line: `${gapLine(g, false)}${play === null ? "" : after ? " · not an earnings play (the report falls after the time limit)" : play ? " · an earnings play (the report is the catalyst)" : " · not an earnings play"}` };
-  }).catch(() => null) : null;
+  const lossReview = await lossReviewP, missedReview = await missedReviewP, factCheck = await factCheckP;
+  const [opinion, thesisCheck] = await opinionP;
+  const earn = await earnP;
   return (
     <CardCollapse id={c.id} startOpen={startOpen}>
       <div>

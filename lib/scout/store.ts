@@ -224,6 +224,22 @@ async function cardsByIds(ids: number[]): Promise<StoredCard[]> {
   return ids.flatMap((id) => { const c = cardMemo.get(id); return c ? [structuredClone(c)] : []; });
 }
 
+/** The full cards with these ids, in the order given (the ten on a page, not the whole list). */
+export const cardsWithIds = (ids: number[]): Promise<StoredCard[]> => cardsByIds(ids);
+
+/** A card without its text: all a list needs to filter and sort. The full card is read only for the cards shown. */
+export type CardLite = Omit<StoredCard, "card"> & { card: Pick<Card, "confidence" | "scores"> };
+export async function cardListSince(days: number): Promise<CardLite[]> {
+  const cols = CARD_COLS.replace(", card,", `, jsonb_build_object('confidence', card->'confidence', 'scores', card->'scores') AS card,`);
+  return (await q(`SELECT ${cols} FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map((r) => toCard(r) as CardLite);
+}
+
+/** The research term each card of the last `days` days came from (newest first), with only the mark playerTerm reads from the observation. */
+export async function cardTermsSince(days: number): Promise<Array<{ cardId: number; term: string; observation: string | null }>> {
+  return (await q(`SELECT card_id, term, CASE WHEN observation LIKE '%(From Top news;%' THEN '(From Top news;' END AS observation FROM candidates
+    WHERE card_id IS NOT NULL AND created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map((r) => ({ cardId: Number(r.card_id), term: String(r.term), observation: (r.observation as string) ?? null }));
+}
+
 export async function cardsSince(days: number): Promise<StoredCard[]> {
   return cardsByIds((await q(`SELECT id FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map((r) => Number(r.id)));
 }

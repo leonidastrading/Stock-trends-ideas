@@ -13,12 +13,14 @@ export const SHORT_BANDS = [
   { key: "20", label: "20%+", lo: 20, hi: Infinity }, { key: "unknown", label: "short interest unknown", lo: NaN, hi: NaN },
 ] as const;
 /** The card's own scores as filters (in % as shown on the card): five bands each, three for rank. */
+/** What the score filters read: the four scores and the rank (a full card or the list's light one). */
+type Scored = { card: Pick<StoredCard["card"], "scores">; rankScore: number };
 export const SCORE_FILTERS = [
-  { param: "nov", label: "novelty", get: (c: Pick<StoredCard, "card" | "rankScore">) => c.card.scores.novelty * 10 },
-  { param: "mat", label: "materiality", get: (c: Pick<StoredCard, "card" | "rankScore">) => c.card.scores.materiality * 10 },
-  { param: "evi", label: "evidence", get: (c: Pick<StoredCard, "card" | "rankScore">) => c.card.scores.breadth_of_evidence * 10 },
-  { param: "early", label: "early", get: (c: Pick<StoredCard, "card" | "rankScore">) => c.card.scores.lateness * 10 },
-  { param: "rank", label: "rank", get: (c: Pick<StoredCard, "card" | "rankScore">) => c.rankScore },
+  { param: "nov", label: "novelty", get: (c: Scored) => c.card.scores.novelty * 10 },
+  { param: "mat", label: "materiality", get: (c: Scored) => c.card.scores.materiality * 10 },
+  { param: "evi", label: "evidence", get: (c: Scored) => c.card.scores.breadth_of_evidence * 10 },
+  { param: "early", label: "early", get: (c: Scored) => c.card.scores.lateness * 10 },
+  { param: "rank", label: "rank", get: (c: Scored) => c.rankScore },
 ] as const;
 export type ScoreParam = (typeof SCORE_FILTERS)[number]["param"];
 export const SCORE_BANDS = (param: ScoreParam) => (param === "rank"
