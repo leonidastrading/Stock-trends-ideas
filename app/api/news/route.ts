@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     // ?top=1: the running ticker's list (every page polls it): the News tab's top news, and nothing else.
     if (u.searchParams.get("top") === "1") {
       const { topNews } = await import("@/lib/scout/top-news");
-      const top = await topNews(await newsFeed());
+      const top = await topNews(() => newsFeed());
       return NextResponse.json({ ok: true, at: new Date().toISOString(), items: top.picks }, { headers: { "cache-control": "no-store" } });
     }
     // ?breaking=1: breaking stories of the last 3 hours (the ticker used this before it showed the top news).

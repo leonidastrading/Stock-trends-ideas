@@ -30,4 +30,22 @@ describe("the Ideas list's light rows", () => {
 
     expect((await store.cardsWithIds([card.id]))[0].card.thesis).toBe(card.card.thesis);
   });
+
+  it("the News page's light reads: each card's stocks, and the research tries without their text", async () => {
+    const [c] = await store.cardTickersSince(7);
+    expect(c).toMatchObject({ direction: "long", primaryTicker: "HUBB", gateNotes: ["a note"] });
+    expect(c.tickers).toEqual(sampleCard().tickers.map((t) => t.symbol));
+    const tries = await store.candidateBriefsSince(7);
+    expect(tries.map((t) => [t.term, t.outcome, t.cardId === null])).toEqual(expect.arrayContaining([["site: A headline", "card", false], ["other", "rejected", true]]));
+    expect(Object.keys(tries[0]).sort()).toEqual(["cardId", "createdAt", "outcome", "reason", "term", "tickersHint"]);
+  });
+
+  it("top news with a fresh AI pick never builds the feed", async () => {
+    const { topNews } = await import("@/lib/scout/top-news");
+    const now = new Date();
+    await store.cachePut("topnews", { at: now.toISOString(), by: "ai", picks: [{ id: "a", at: now.toISOString(), headline: "Fed holds rates", url: "", source: "Reuters", symbols: [], why: "x", kind: "news" }] });
+    const top = await topNews(() => { throw new Error("the feed was built"); }, now);
+    expect(top.by).toBe("ai");
+    expect(top.picks.map((p) => p.headline)).toEqual(["Fed holds rates"]);
+  });
 });

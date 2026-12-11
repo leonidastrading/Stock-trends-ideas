@@ -240,6 +240,20 @@ export async function cardTermsSince(days: number): Promise<Array<{ cardId: numb
     WHERE card_id IS NOT NULL AND created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map((r) => ({ cardId: Number(r.card_id), term: String(r.term), observation: (r.observation as string) ?? null }));
 }
 
+/** Each card's stocks, light (no card text): what the News feed needs to tag a headline with the scout's card on it. */
+export interface CardTickers { id: number; direction: "long" | "short"; primaryTicker: string; gateNotes: string[]; tickers: string[] }
+export async function cardTickersSince(days: number): Promise<CardTickers[]> {
+  return (await q(`SELECT id, direction, primary_ticker, gate_notes, ARRAY(SELECT jsonb_array_elements(card->'tickers')->>'symbol') AS tickers FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days]))
+    .map((r) => ({ id: Number(r.id), direction: r.direction as "long" | "short", primaryTicker: String(r.primary_ticker ?? ""), gateNotes: (r.gate_notes as string[]) ?? [], tickers: (r.tickers as string[]) ?? [] }));
+}
+
+/** The research tries of the last `days` days without their text (no observation, no signals): what a list needs to say "the scout read this". */
+export type CandidateBrief = Pick<Candidate, "createdAt" | "tickersHint" | "outcome" | "reason" | "cardId" | "term">;
+export async function candidateBriefsSince(days: number): Promise<CandidateBrief[]> {
+  return (await q(`SELECT created_at, tickers_hint, outcome, reason, card_id, term FROM candidates WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days]))
+    .map((r) => ({ createdAt: iso(r.created_at)!, tickersHint: (r.tickers_hint as string[]) ?? [], outcome: r.outcome as Candidate["outcome"], reason: (r.reason as string) ?? null, cardId: r.card_id === null || r.card_id === undefined ? null : Number(r.card_id), term: String(r.term) }));
+}
+
 export async function cardsSince(days: number): Promise<StoredCard[]> {
   return cardsByIds((await q(`SELECT id FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') ORDER BY created_at DESC`, [days])).map((r) => Number(r.id)));
 }

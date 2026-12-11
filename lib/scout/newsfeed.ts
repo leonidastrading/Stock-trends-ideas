@@ -49,6 +49,9 @@ export function rankFeed(items: Array<Omit<FeedItem, "score" | "buzz" | "event" 
 
 const cache = { at: 0, items: [] as FeedItem[] };
 
+/** The feed this server last built, when it is younger than `maxAgeMs`: a page can show it at once and rebuild after replying. */
+export const feedInMemory = (maxAgeMs: number): FeedItem[] | null => (cache.items.length && Date.now() - cache.at < maxAgeMs ? cache.items : null);
+
 /** The last 24 hours, newest data at most 30 seconds old. */
 export async function newsFeed(now = new Date()): Promise<FeedItem[]> {
   if (Date.now() - cache.at < 15_000 && cache.items.length) return cache.items;
@@ -59,7 +62,7 @@ export async function newsFeed(now = new Date()): Promise<FeedItem[]> {
     // Press-release wires, the SEC's live 8-Ks and Finnhub: fast even when Alpaca's stream lags.
     import("../sources/wires").then(({ fastNews }) => fastNews(process.env, undefined, now)).catch(() => [] as NewsItem[]),
     store.truthPostsSince(since.toISOString(), true).catch(() => []),
-    store.cardsSince(30).catch(() => []),
+    store.cardTickersSince(30).catch(() => []),
     import("./rumor-check").then(({ alreadyNewsSince }) => alreadyNewsSince(new Date(now.getTime() - 3 * 86400_000))).catch(() => []),
     import("./price-watch").then(({ priceWatch }) => priceWatch(data, now)).catch(() => []),
   ]);
@@ -74,7 +77,7 @@ export async function newsFeed(now = new Date()): Promise<FeedItem[]> {
   const originals = new Set(news.filter((n) => !n.repostedAt).map((n) => bare(n.headline)));
   const bySym = new Map<string, number[]>();
   // One card per stock: its latest (a stock with many cards would otherwise list them all on every headline).
-  for (const c of cards.filter((x) => !isPennyShort(x))) for (const t of c.card.tickers) if (c.id > (bySym.get(t.symbol)?.[0] ?? 0)) bySym.set(t.symbol, [c.id]);
+  for (const c of cards.filter((x) => !isPennyShort(x))) for (const t of c.tickers) if (c.id > (bySym.get(t)?.[0] ?? 0)) bySym.set(t, [c.id]);
   const items = [
     // A re-post ("Reported Sunday, …") is dropped when the original is in the feed; otherwise shown at the news's own date.
     ...news.filter((n) => !n.repostedAt || !originals.has(bare(n.headline))).map((n) => ({ id: `n${n.id}`, at: n.ts, headline: n.headline, summary: n.summary, source: n.source || "news", url: n.url, symbols: n.symbols.slice(0, 8), kind: "news" as const, ...(n.repostedAt ? { repostedAt: n.repostedAt } : {}) })),
@@ -89,7 +92,7 @@ export async function newsFeed(now = new Date()): Promise<FeedItem[]> {
     cardRefs: i.cardIds.flatMap((id) => {
       const c = byId.get(id);
       if (!c) return [];
-      return [{ id, ticker: c.primaryTicker, direction: c.direction, via: i.symbols.includes(c.primaryTicker) ? null : i.symbols.find((s) => c.card.tickers.some((t) => t.symbol === s)) ?? null }];
+      return [{ id, ticker: c.primaryTicker, direction: c.direction, via: i.symbols.includes(c.primaryTicker) ? null : i.symbols.find((s) => c.tickers.includes(s)) ?? null }];
     }),
   }));
   cache.at = Date.now();

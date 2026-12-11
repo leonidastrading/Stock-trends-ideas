@@ -260,11 +260,12 @@ export function autoResearch(picks: TopPick[], cards: Parameters<typeof consider
   return out;
 }
 
-/** The latest pick when fresh enough, else the rules' ten from the live feed. */
-export async function topNews(items: FeedItem[], now = new Date()): Promise<TopNews> {
+/** The latest pick when fresh enough, else the rules' ten from the live feed (given, or built only when it is needed). */
+export async function topNews(items: FeedItem[] | (() => Promise<FeedItem[]>), now = new Date()): Promise<TopNews> {
   const hit = await store.cacheGet<TopNews>("topnews").catch(() => null);
   if (hit?.data?.picks?.length && now.getTime() - Date.parse(hit.data.at) < TOP_NEWS.maxAgeH * 3600_000) return { ...hit.data, picks: oneStoryEach(hit.data.picks, await namesFor(hit.data.picks.flatMap((p) => p.symbols))) };
-  return { at: now.toISOString(), by: "rules", picks: ruleTop(items, now, TOP_NEWS.picks, await namesFor(items.flatMap((i) => i.symbols))) };
+  const list = typeof items === "function" ? await items() : items;
+  return { at: now.toISOString(), by: "rules", picks: ruleTop(list, now, TOP_NEWS.picks, await namesFor(list.flatMap((i) => i.symbols))) };
 }
 
 /** How far before a headline a card or research on the same stock still counts as the scout having considered it. */

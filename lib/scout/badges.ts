@@ -39,7 +39,7 @@ export async function badgeCounts(since: Partial<Record<BadgeTab, string>>, now 
   add("news", async (s) => {
     // Only the top 10 at the top of the News tab (Vadim, 9 Dec: "the notifications should only be for the top 10 news").
     const [{ newsFeed }, { topNews }] = await Promise.all([import("./newsfeed"), import("./top-news")]);
-    return (await topNews(await newsFeed(now), now)).picks.filter((p) => Date.parse(p.at) > Date.parse(s)).length;
+    return (await topNews(() => newsFeed(now), now)).picks.filter((p) => Date.parse(p.at) > Date.parse(s)).length;
   });
   await Promise.all(jobs);
   return out;
