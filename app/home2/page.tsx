@@ -62,8 +62,8 @@ async function Breadth() {
 }
 
 async function News() {
-  const items = await newsFeed().catch(() => []);
-  const top = await topNews(items).catch((): TopNews => ({ at: new Date().toISOString(), by: "rules", picks: [] }));
+  // The AI's pick is one cached read; the live feed (about ten outside sources) is built only when there is no fresh pick.
+  const top = await topNews(() => newsFeed().catch(() => [])).catch((): TopNews => ({ at: new Date().toISOString(), by: "rules", picks: [] }));
   if (!top.picks.length) return <Empty>No top stories yet. The full feed is on <a href="/news">News</a>.</Empty>;
   return (
     <section className="card top-news">
