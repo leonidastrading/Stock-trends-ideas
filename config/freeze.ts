@@ -30,14 +30,17 @@
  * this"; "lets do this Fact check thinking to low ... and also maybe skip all ETF, they dont move enough"): the fact
  * check asks the other AI for low thinking; no card on a fund; the second opinion is switched off; a card gets one loss
  * review, on a cheaper model; the reviews and lessons are asked for in half-price batches.
+ * Re-frozen from 11 Dec 2026 (4:40 PM New York), at Vadim's instruction ("shouldnt even write cards for unlisted
+ * companies, if I go live with it can cause issues"): no card on a company whose stock does not trade in the US
+ * (lib/scout/unlisted.ts); card #1014 was a short on Nscale, which has no stock yet.
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
-  from: "2026-12-10",
-  /** The moment this freeze starts: the one from that afternoon (10 Dec 17:55 UTC, the price rules) has ended. */
-  at: "2026-12-11T02:40:00Z",
-  codeHash: "389c1a4340430d6e7eb9a9bc274980fcbb577b8a6d9c71ea5f3617dd4d1d898e",
-  note: "Frozen again the evening of 10 Dec 2026, at Vadim's instruction, to bring the AI bill down from about $21 a day (\"I cant spend 20 dollars a day on this\"; \"lets do this Fact check thinking to low ... and also maybe skip all ETF, they dont move enough\"). Five changes, one freeze. 1. The fact check before a card is logged asks the other company's AI for low thinking: at its default it spent about 13,000 thinking tokens on each check for a reply of about 300. If the model refuses the setting, the check is made at its default. 2. No card when the stock the card is on is a fund (an ETF, an ETN, a leveraged or inverse product, a metal or crypto trust, a closed-end fund), by its listed name, whoever brings the idea; a fund may still be a related ticker. Cards already written on funds stay and are scored as before. 3. The second opinion is switched off; it had been a record only since 9 Dec, so no card changes, and the opinions already written stay. 4. A card gets one loss review (a new version of the review's instructions no longer reviews old cards again), and the loss reviews run on a model at half the scout's price; the missed-move reviews and the lessons stay on the scout's model. 5. The loss reviews, missed-move reviews and lessons are asked for in half-price batches and written when the answers are back, usually within the hour: the same model, instructions and effort, later. Not rules, and made the same evening: the card-writing prompt's cache lasts an hour, not five minutes, and the AI spend counts Gemini at its real price.",
+  from: "2026-12-11",
+  /** The moment this freeze starts: the one from the evening of 10 Dec (11 Dec 02:40 UTC, the cost cuts) has ended. */
+  at: "2026-12-11T21:40:00Z",
+  codeHash: "c75723278281ea3e7b7a940503f4581a6b2c80dd45c7bc2fecb9a3208c24aadc",
+  note: "Frozen again on 11 Dec 2026 (4:40 PM New York), at Vadim's instruction (\"shouldnt even write cards for unlisted companies, if I go live with it can cause issues\"). One change: no card on a company whose stock does not trade in the US (a private company, an IPO that has not happened yet, a foreign listing), whoever brings the idea. It is checked on the stocks the idea names before anything is spent, and again on the tickers the card ends up with. Until now such a card was logged as not promoted and followed by the listing watch; card #1014 was a short on Nscale, which has no stock yet. Cards already written stay as they are, and the few still waiting for a listing are still watched.",
 } as const;

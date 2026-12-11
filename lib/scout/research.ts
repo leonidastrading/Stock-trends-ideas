@@ -186,6 +186,11 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   const fund = await fundReason(input.tickersHint[0]);
   if (fund) return { outcome: "rejected", reason: fund, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: fund }) };
 
+  // No card on a company whose stock does not trade in the US (lib/scout/unlisted.ts): checked before anything is spent on it.
+  const { unlistedReason } = await import("./unlisted");
+  const unlisted = await unlistedReason(deps.data, input.tickersHint);
+  if (unlisted) return { outcome: "rejected", reason: unlisted, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: unlisted }) };
+
   // No card on a stock with no real trades (halted, dead listing): checked before anything is spent on it.
   const idle = await notTrading(deps.data, input.tickersHint[0], et.date);
   if (idle) return { outcome: "rejected", reason: idle, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: idle }) };
@@ -347,9 +352,13 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   }
   if (identity.notes.length) gated = { ...gated, notes: [...identity.notes, ...gated.notes] };
   if (factNotes.length) gated = { ...gated, notes: [...gated.notes, ...factNotes] };
-  if (identity.noValidTicker) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, "not promoted: none of the card's tickers is the company's own stock (see the ticker check), so it is not tracked or scored"] };
+  // The model chose a stock that does not trade (not listed, or the symbol is now something else): no card (unlisted.ts).
+  if (identity.noValidTicker) {
+    const reason = `not listed: none of the card's tickers is the company's own US-listed stock (${identity.notes.join("; ").slice(0, 300)}), so the call could never be entered: no card`;
+    return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
+  }
   // No US price history for a listed symbol (NTZ, card #746): the call could never be tracked or scored, so no card is
-  // written (4 Dec 2026, Vadim's choice). A stock that is not listed yet keeps its card: the listing watch follows it once it trades.
+  // written (4 Dec 2026, Vadim's choice).
   if (untrackable(measured.hasPrices, gated.notes)) {
     const reason = `no US price data for ${gated.card.tickers[0].symbol} (foreign or thinly traded), so it could not be tracked: no card`;
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
