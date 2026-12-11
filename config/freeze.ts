@@ -26,14 +26,18 @@
  * price-rule changes into the same freeze"): the tracker's daily bars are the whole market's from 11 Dec 2026 for the
  * stock, SPY and the sector fund alike; a split in a sector fund or a baseline stock is carried into the stored bars and
  * the sector entry; an after-close earnings release counts from 4:00 PM New York time (version.ts PRICE_RULES).
+ * Re-frozen the evening of 10 Dec 2026 (9:40 PM New York), at Vadim's instruction ("I cant spend 20 dollars a day on
+ * this"; "lets do this Fact check thinking to low ... and also maybe skip all ETF, they dont move enough"): the fact
+ * check asks the other AI for low thinking; no card on a fund; the second opinion is switched off; a card gets one loss
+ * review, on a cheaper model; the reviews and lessons are asked for in half-price batches.
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
   from: "2026-12-10",
-  /** The moment this freeze starts: the one from that morning (10 Dec 15:05 UTC, the rewrite only for a serious point) has ended. */
-  at: "2026-12-10T17:55:00Z",
-  codeHash: "5173f8302ed06fdb8d581e27d774c6a438d18796bb7507f6aa30bd22852ef8f1",
-  note: "Frozen again 10 Dec 2026, at Vadim's instruction (\"Full-market feed with a new freeze: do it, and bundle the other price-rule changes into the same freeze\"). Three price rules, one freeze. 1. The tracker's daily bars (entries at the next open, exits, results against SPY and the sector fund) come from the whole market's feed for sessions from 11 Dec 2026, the same feed for the stock, SPY and the sector fund; sessions before that day stay on the one-exchange feed, and recorded entries are left as they are, so older rounds stay comparable to themselves. 2. A split in a sector fund or a baseline stock is carried through: the older stored days are put on today's prices and an open call's recorded sector entry is read on them (the recorded figure is kept). 3. An earnings release after the close counts from 4:00 PM New York time, summer and winter. The freeze before this one ran from 10 Dec 15:05 UTC: the scout rewrites its card after the fact check only for a serious point.",
+  /** The moment this freeze starts: the one from that afternoon (10 Dec 17:55 UTC, the price rules) has ended. */
+  at: "2026-12-11T02:40:00Z",
+  codeHash: "389c1a4340430d6e7eb9a9bc274980fcbb577b8a6d9c71ea5f3617dd4d1d898e",
+  note: "Frozen again the evening of 10 Dec 2026, at Vadim's instruction, to bring the AI bill down from about $21 a day (\"I cant spend 20 dollars a day on this\"; \"lets do this Fact check thinking to low ... and also maybe skip all ETF, they dont move enough\"). Five changes, one freeze. 1. The fact check before a card is logged asks the other company's AI for low thinking: at its default it spent about 13,000 thinking tokens on each check for a reply of about 300. If the model refuses the setting, the check is made at its default. 2. No card when the stock the card is on is a fund (an ETF, an ETN, a leveraged or inverse product, a metal or crypto trust, a closed-end fund), by its listed name, whoever brings the idea; a fund may still be a related ticker. Cards already written on funds stay and are scored as before. 3. The second opinion is switched off; it had been a record only since 9 Dec, so no card changes, and the opinions already written stay. 4. A card gets one loss review (a new version of the review's instructions no longer reviews old cards again), and the loss reviews run on a model at half the scout's price; the missed-move reviews and the lessons stay on the scout's model. 5. The loss reviews, missed-move reviews and lessons are asked for in half-price batches and written when the answers are back, usually within the hour: the same model, instructions and effort, later. Not rules, and made the same evening: the card-writing prompt's cache lasts an hour, not five minutes, and the AI spend counts Gemini at its real price.",
 } as const;

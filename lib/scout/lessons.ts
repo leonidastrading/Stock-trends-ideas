@@ -192,7 +192,10 @@ export async function lessonsBlock(symbol: string | null | undefined): Promise<s
     ownMissed.map((r) => ({ cardId: Number(r.card_id), direction: String(r.direction), entryDate: r.entry_date ? String(r.entry_date).slice(0, 10) : null, exitPct: Number(r.exit_pct), bestPct: Number(r.best_pct), bestDate: r.best_date ? String(r.best_date).slice(0, 10) : null, cause: String(r.cause), paragraph: String(r.paragraph), lesson: String(r.lesson ?? "") })));
 }
 
-export interface LessonsDeps { callModel: CallModel; now: Date }
+export interface LessonsDeps { callModel: CallModel; now: Date; /** When given, the set is asked for in a half-price batch and written when the answer is back. */ batch?: import("./batch").BatchApi }
+
+/** What a set needs besides the model's reply: kept with a batch request so the set can be written when the answer is back. */
+interface SetAsk { reviewsN: number; knowableN: number; winnersN: number; missedN: number; causes: unknown; knownIds: number[]; winnerIds: number[]; knownMissedIds: number[] }
 
 /** Write a new lessons set when reviews have been added since the last one (at most one every LESSONS_EVERY_HOURS). */
 export async function runLessons(deps: LessonsDeps): Promise<string> {
@@ -204,6 +207,33 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   if (!reviews.length) return "lessons: no loss reviews yet";
   const missedRows = await q(`SELECT DISTINCT ON (card_id) card_id, exit_pct, best_pct, cause, knowable, missed, lesson FROM missed_reviews ORDER BY card_id, prompt_version DESC`).catch(() => []);
   const last = await latestLessons();
+  const save = async (a: SetAsk, input: string, lessons: Lesson[], replyText: string, model: string, cost: number | null) => {
+    const row = await q(`INSERT INTO scout_lessons (revision, reviews_n, knowable_n, winners_n, missed_n, causes, lessons, input_text, reply_text, model, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+      [LESSONS_REVISION, a.reviewsN, a.knowableN, a.winnersN, a.missedN, JSON.stringify(a.causes), JSON.stringify(lessons), input, replyText, model, cost]);
+    // Each lesson on its own log line, so a set can be read back from the deployment's log.
+    lessons.forEach((l, i) => console.log(`lessons set #${row[0]?.id} lesson ${i + 1} [${l.cause}; ${l.loserIds.length} losing, ${l.missedIds?.length ?? 0} missed, ${l.winnerIds.length} winning] ${l.rule} APPLIES TO: ${l.appliesWhen}`.slice(0, 1800)));
+    return `lessons: set #${row[0]?.id} written, ${lessons.length} lessons from ${a.knowableN} knowable of ${a.reviewsN} loss reviews and ${a.knownMissedIds.length} of ${a.missedN} missed-move reviews, tested against ${a.winnersN} winners${cost === null ? "" : ` ($${cost.toFixed(2)})`}`;
+  };
+  // A set asked for in a batch: written when its answer is back; while it is out, no second one is asked for.
+  const batch = deps.batch ? await import("./batch") : null;
+  if (batch && deps.batch) {
+    const { noteFailure, noteSuccess } = await import("./retry-guard");
+    const got = await batch.begin<SetAsk>("lessons", deps.batch, today);
+    for (const f of got.failed) await noteFailure("lessons", "set", f.error);
+    for (const r of got.ready) {
+      try {
+        const lessons = checkLessons(r.reply.text, r.payload.knownIds, r.payload.winnerIds, r.payload.knownMissedIds);
+        const said = await save(r.payload, r.userText, lessons, r.reply.text, r.reply.modelServed || settings.model, r.reply.costUsd);
+        await batch.done(r.id); await noteSuccess("lessons", "set");
+        return said;
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        await batch.done(r.id, why); await noteFailure("lessons", "set", why);
+        throw e;
+      }
+    }
+    if (got.out.size) { await batch.sendHeld("lessons", deps.batch); return "lessons: the next set has been asked for at half price; it is written when the answer is back (within the hour, usually)"; }
+  }
   // A set written under earlier instructions is replaced at once; otherwise a new one waits for new reviews.
   const current = !!last && last.revision === LESSONS_REVISION;
   if (last && current && last.reviewsN === reviews.length && last.missedN === missedRows.length) return `lessons: nothing new (set #${last.id} covers all ${reviews.length} reviews)`;
@@ -211,7 +241,7 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return "lessons: the scout's daily AI cap is reached; the next set waits";
   // The lessons share the reviews' slice of the day's AI cap, so research always keeps the rest.
   const { reviewBudget, reviewSpend } = await import("./loss-review");
-  if ((await reviewSpend(today)) >= reviewBudget(settings.dailyCapUsd)) return "lessons: today's budget for the reviews and lessons is used; the next set waits";
+  if ((await reviewSpend(today)) + (batch ? await batch.pendingCost(["loss_review", "missed_review", "lessons"]) : 0) >= reviewBudget(settings.dailyCapUsd)) return "lessons: today's budget for the reviews and lessons is used; the next set waits";
 
   const cards = new Map((await store.allCards()).map((c) => [c.id, c]));
   const losers: LoserRow[] = reviews.map((r) => {
@@ -230,15 +260,21 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
   const known = losers.filter(isKnowable), knownMissed = missed.filter(isKnowable);
 
   const input = buildLessonsInput(losers, winners, today, missed);
+  const ask: SetAsk = { reviewsN: losers.length, knowableN: known.length, winnersN: winners.length, missedN: missed.length, causes: causeTally(losers), knownIds: known.map((l) => l.cardId), winnerIds: winners.map((w) => w.cardId), knownMissedIds: knownMissed.map((m) => m.cardId) };
   let lessons: Lesson[] = [], replyText = "", model = settings.model, cost: number | null = null;
   if (known.length + knownMissed.length >= LESSON_MIN_CARDS) {
     // A set that failed several times in a row rests a day instead of being asked for again on every run.
     const { resting, noteFailure, noteSuccess } = await import("./retry-guard");
     if ((await resting("lessons")).has("set")) return "lessons: the last tries failed; the next one is a day after the last";
+    if (batch && deps.batch) {
+      await batch.hold("lessons", "set", { model: settings.model, effort: "high", user: input }, ask);
+      await batch.sendHeld("lessons", deps.batch);
+      return `lessons: a new set has been asked for at half price, from ${known.length} knowable of ${losers.length} loss reviews; it is written when the answer is back (within the hour, usually)`;
+    }
     try {
       const reply = await deps.callModel({ model: settings.model, effort: "high", user: input, purpose: "lessons" });
       await store.logLlmCall({ etDate: today, model: settings.model, purpose: "lessons", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-      lessons = checkLessons(reply.text, known.map((l) => l.cardId), winners.map((w) => w.cardId), knownMissed.map((m) => m.cardId));
+      lessons = checkLessons(reply.text, ask.knownIds, ask.winnerIds, ask.knownMissedIds);
       replyText = reply.text; model = reply.modelServed ?? settings.model; cost = reply.costUsd;
       await noteSuccess("lessons", "set");
     } catch (e) {
@@ -246,9 +282,5 @@ export async function runLessons(deps: LessonsDeps): Promise<string> {
       throw e;
     }
   }
-  const row = await q(`INSERT INTO scout_lessons (revision, reviews_n, knowable_n, winners_n, missed_n, causes, lessons, input_text, reply_text, model, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [LESSONS_REVISION, losers.length, known.length, winners.length, missed.length, JSON.stringify(causeTally(losers)), JSON.stringify(lessons), input, replyText, model, cost]);
-  // Each lesson on its own log line, so a set can be read back from the deployment's log.
-  lessons.forEach((l, i) => console.log(`lessons set #${row[0]?.id} lesson ${i + 1} [${l.cause}; ${l.loserIds.length} losing, ${l.missedIds?.length ?? 0} missed, ${l.winnerIds.length} winning] ${l.rule} APPLIES TO: ${l.appliesWhen}`.slice(0, 1800)));
-  return `lessons: set #${row[0]?.id} written, ${lessons.length} lessons from ${known.length} knowable of ${losers.length} loss reviews and ${knownMissed.length} of ${missed.length} missed-move reviews, tested against ${winners.length} winners${cost === null ? "" : ` ($${cost.toFixed(2)})`}`;
+  return save(ask, input, lessons, replyText, model, cost);
 }

@@ -13,7 +13,7 @@
  * (what was known, what went wrong) can later be used as examples or training data. Append-only.
  */
 import { z } from "zod";
-import { SECTORS, type Sector } from "@/config/scout";
+import { modelFor, SECTORS, type Sector } from "@/config/scout";
 import type { MarketData } from "../alpaca";
 import { query as q } from "../db";
 import { addDays, toEt } from "../time";
@@ -185,7 +185,10 @@ export function buildLossPrompt(x: LossInputs, today: string): string {
   return L.filter((s, i, a) => s !== "" || a[i - 1] !== "").join("\n");
 }
 
-export interface LossReviewDeps { data: MarketData | null; callModel: CallModel; now: Date; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }
+export interface LossReviewDeps { data: MarketData | null; callModel: CallModel; now: Date; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; /** When given, reviews are asked for in half-price batches and written when the answers are back. */ batch?: import("./batch").BatchApi }
+
+/** What a review needs besides the model's reply: kept with a batch request so the review can be written when the answer is back. */
+interface LossAsk { cardId: number; symbol: string; direction: string; entryDate: string; worstPct: number; worstDate: string; heldPct: number | null }
 
 /** Review the cards whose stock has been 10% or more against them and that have no review yet, a few a run. */
 export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now() + 200_000): Promise<string> {
@@ -198,21 +201,51 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
     FROM call_excursions x JOIN tracks t ON t.card_id = x.card_id
     WHERE x.max_loss_pct <= $1 AND t.entry_date IS NOT NULL AND t.price_check IS NULL
       AND NOT EXISTS (SELECT 1 FROM track_events e WHERE e.card_id = x.card_id AND e.kind = 'excluded')
-      AND NOT EXISTS (SELECT 1 FROM loss_reviews r WHERE r.card_id = x.card_id AND r.prompt_version = $2)
-    ORDER BY x.max_loss_date DESC NULLS LAST, x.card_id DESC LIMIT $3`, [LOSS_TRIGGER_PCT, LOSS_REVIEW_VERSION, LOSS_REVIEWS_PER_RUN * 3]);
+      AND NOT EXISTS (SELECT 1 FROM loss_reviews r WHERE r.card_id = x.card_id)
+    ORDER BY x.max_loss_date DESC NULLS LAST, x.card_id DESC LIMIT $2`, [LOSS_TRIGGER_PCT, LOSS_REVIEWS_PER_RUN * 3]);
   const waiting = Number((await q(`SELECT count(*)::int AS n FROM call_excursions x JOIN tracks t ON t.card_id = x.card_id WHERE x.max_loss_pct <= $1 AND t.entry_date IS NOT NULL AND t.price_check IS NULL
-    AND NOT EXISTS (SELECT 1 FROM loss_reviews r WHERE r.card_id = x.card_id AND r.prompt_version = $2)`, [LOSS_TRIGGER_PCT, LOSS_REVIEW_VERSION]))[0]?.n ?? 0);
-  if (!due.length) return "loss reviews: none waiting";
+    AND NOT EXISTS (SELECT 1 FROM loss_reviews r WHERE r.card_id = x.card_id)`, [LOSS_TRIGGER_PCT]))[0]?.n ?? 0);
   const budget = reviewBudget(settings.dailyCapUsd);
-  let written = 0, failed = 0, lastError = "", cost = 0;
+  let written = 0, failed = 0, lastError = "", cost = 0, asked = 0;
   // An item that failed several times in a row rests a day instead of being sent again on every run.
   const { resting, noteFailure } = await import("./retry-guard");
+  const env = deps.env ?? process.env;
+
+  /** Write the review from the model's reply; a fresh fall (the worst day in the last three days) is pushed, the backlog is not. */
+  const write = async (a: LossAsk, prompt: string, reply: { text: string; modelServed?: string; costUsd: number | null }) => {
+    const v = parseLossReview(reply.text);
+    await q(`INSERT INTO loss_reviews (card_id, prompt_version, symbol, direction, entry_date, worst_pct, worst_date, held_pct, cause, knowable, paragraph, missed, lesson, evidence, input_text, model, cost_usd)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (card_id, prompt_version) DO NOTHING`,
+    [a.cardId, LOSS_REVIEW_VERSION, a.symbol, a.direction, a.entryDate, a.worstPct, a.worstDate, a.heldPct, v.cause, v.knowable_when_written, v.paragraph, v.what_the_card_missed, v.lesson, JSON.stringify(v.evidence), prompt, reply.modelServed || modelFor("loss_review", settings.model), reply.costUsd]);
+    written++; cost += reply.costUsd ?? 0;
+    if (a.worstDate >= addDays(today, -3)) {
+      const { pushConfigured, sendPush } = await import("../notify");
+      if (pushConfigured(env)) await sendPush({ category: "lossreview", title: `What went wrong: ${a.symbol} ${a.worstPct}% against card #${a.cardId}`, message: `${CAUSES[v.cause]}. ${v.paragraph}`.slice(0, 900), tags: ["mag"], priority: 3, ...(env.DASHBOARD_URL ? { click: `${env.DASHBOARD_URL.replace(/\/$/, "")}/cards/${a.cardId}` } : {}) }, env).catch(() => undefined);
+    }
+  };
+
+  // Batch answers that are back are written first; a card whose request is still out is not asked about again.
+  const batch = deps.batch ? await import("./batch") : null;
+  let out = new Set<string>();
+  if (batch && deps.batch) {
+    const got = await batch.begin<LossAsk>("loss_review", deps.batch, today);
+    out = got.out;
+    for (const f of got.failed) { failed++; lastError = f.error.slice(0, 160); await noteFailure("loss_review", f.key, f.error); }
+    for (const r of got.ready) {
+      try { await write(r.payload, r.userText, r.reply); await batch.done(r.id); }
+      catch (e) { failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e); await batch.done(r.id, lastError); await noteFailure("loss_review", r.key, lastError); }
+    }
+  }
+  const pending = async () => (batch ? batch.pendingCost(["loss_review", "missed_review", "lessons"]) : 0);
+  const sent = async () => (batch && deps.batch ? batch.sendHeld("loss_review", deps.batch) : 0);
+  const tail = () => `${asked ? `, ${asked} asked for at half price (the answers come back within the hour, usually)` : ""}${out.size ? `, ${out.size} asked for earlier and still out` : ""}`;
+  if (!due.length) { await sent(); return written || out.size ? `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}${tail()}` : "loss reviews: none waiting"; }
   const rest = await resting("loss_review");
   for (const r of due) {
-    if (rest.has(String(r.card_id))) continue;
-    if (written >= LOSS_REVIEWS_PER_RUN || Date.now() > deadline) break;
-    if ((await reviewSpend(today)) >= budget) return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}; today's budget for them ($${budget.toFixed(2)}, a fifth of the day's AI cap) is used, ${waiting - written} wait`;
-    if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `loss reviews: ${written} written; the scout's daily AI cap is reached, ${waiting - written} wait`;
+    if (rest.has(String(r.card_id)) || out.has(String(r.card_id))) continue;
+    if ((!batch && written >= LOSS_REVIEWS_PER_RUN) || Date.now() > deadline) break;
+    if ((await reviewSpend(today)) + (await pending()) >= budget) { await sent(); return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}${tail()}; today's budget for them ($${budget.toFixed(2)}, a fifth of the day's AI cap) is used, ${Math.max(0, waiting - written - asked - out.size)} wait`; }
+    if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) { await sent(); return `loss reviews: ${written} written${tail()}; the scout's daily AI cap is reached, ${Math.max(0, waiting - written - asked - out.size)} wait`; }
     try {
       const [c, t] = await Promise.all([store.getCard(Number(r.card_id)), store.getTrack(Number(r.card_id))]);
       if (!c || !t?.entryDate || !t.entryPrice) continue;
@@ -226,7 +259,6 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
       const news = await deps.data.getNews([t.symbol], new Date(`${addDays(t.entryDate, -1)}T00:00:00Z`), new Date(Math.min(deps.now.getTime(), Date.parse(`${addDays(worstDate, 2)}T23:59:59Z`))), 80).catch(() => []);
       const company = c.card.tickers.find((x) => x.symbol === c.primaryTicker)?.company ?? c.primaryTicker;
       const { hasWebSearch, webSearch } = await import("../sources/websearch");
-      const env = deps.env ?? process.env;
       const month = new Date(`${(path.worstDay?.date ?? worstDate)}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
       const web = hasWebSearch(env) ? await webSearch(`${company} ${t.symbol} stock ${t.direction === "long" ? "falls" : "jumps"} ${month}`, env, deps.fetchImpl, 5).catch(() => []) : [];
       const inputs: LossInputs = {
@@ -237,24 +269,20 @@ export async function runLossReviews(deps: LossReviewDeps, deadline = Date.now()
         web: web.map((w) => ({ title: w.title, snippet: w.snippet, age: w.age, url: w.url })),
       };
       const prompt = buildLossPrompt(inputs, today);
+      const ask: LossAsk = { cardId: c.id, symbol: t.symbol, direction: t.direction, entryDate: t.entryDate, worstPct: inputs.worstPct, worstDate, heldPct: inputs.heldPct };
+      // The model is the cheaper review model (config/scout.ts REVIEW_MODEL), whichever way the request goes.
+      if (batch) { await batch.hold("loss_review", String(c.id), { model: settings.model, effort: "medium", user: prompt }, ask); asked++; continue; }
       const reply = await deps.callModel({ model: settings.model, effort: "medium", user: prompt, purpose: "loss_review" });
       await store.logLlmCall({ etDate: today, model: settings.model, purpose: "loss_review", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-      const v = parseLossReview(reply.text);
-      await q(`INSERT INTO loss_reviews (card_id, prompt_version, symbol, direction, entry_date, worst_pct, worst_date, held_pct, cause, knowable, paragraph, missed, lesson, evidence, input_text, model, cost_usd)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (card_id, prompt_version) DO NOTHING`,
-      [c.id, LOSS_REVIEW_VERSION, t.symbol, t.direction, t.entryDate, inputs.worstPct, worstDate, inputs.heldPct, v.cause, v.knowable_when_written, v.paragraph, v.what_the_card_missed, v.lesson, JSON.stringify(v.evidence), prompt, reply.modelServed ?? settings.model, reply.costUsd]);
-      written++; cost += reply.costUsd ?? 0;
-      // A fresh fall (the worst day in the last three days) is pushed; the backlog is not.
-      if (worstDate >= addDays(today, -3)) {
-        const { pushConfigured, sendPush } = await import("../notify");
-        if (pushConfigured(env)) await sendPush({ category: "lossreview", title: `What went wrong: ${t.symbol} ${inputs.worstPct}% against card #${c.id}`, message: `${CAUSES[v.cause]}. ${v.paragraph}`.slice(0, 900), tags: ["mag"], priority: 3, ...(env.DASHBOARD_URL ? { click: `${env.DASHBOARD_URL.replace(/\/$/, "")}/cards/${c.id}` } : {}) }, env).catch(() => undefined);
-      }
+      await write(ask, prompt, reply);
     } catch (e) {
       failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
       await noteFailure("loss_review", String(r.card_id), e instanceof Error ? e.message : String(e));
     }
   }
-  return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}, ${Math.max(0, waiting - written)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
+  // What was put aside in this run goes out as one batch; a send that fails leaves the requests for the next run.
+  await sent().catch((e) => { failed++; lastError = `batch not sent: ${e instanceof Error ? e.message.slice(0, 140) : String(e)}`; });
+  return `loss reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}${tail()}, ${Math.max(0, waiting - written - asked - out.size)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
 }
 
 /** Pure: how many reviews name each cause, most common first, with how many were knowable when the card was written. */

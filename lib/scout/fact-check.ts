@@ -99,6 +99,12 @@ export function factCheckNote(provider: string, model: string, errors: FactError
   return `fact check (${provider} ${model}): ${errors.length} ${errors.length === 1 ? "point" : "points"} (${[...new Set(errors.map((e) => e.kind.replace(/_/g, " ")))].join(", ")}); ${rewritten ? "the scout checked each one and rewrote the card" : errors.some((e) => isSerious(e.kind)) ? "the rewrite failed, so the draft card stands" : "none serious (the facts say nothing on them), so the card was not rewritten"}`.slice(0, 500);
 }
 
+/**
+ * How hard the other AI thinks on a fact check: low, from 11 Dec 2026 (Vadim, to cut the AI bill). At its default,
+ * Gemini spent about 13,000 thinking tokens on each check for a reply of about 300: four fifths of the check's cost.
+ */
+export const FACT_CHECK_THINKING = "low" as const;
+
 export interface FactCheckResult { provider: Provider; model: string; errors: FactError[]; input: string; reply: string; costUsd: number | null }
 
 /** Ask the other company's AI to check the draft. Null when there is no other company's key, no time or no budget. */
@@ -113,7 +119,7 @@ export async function checkFacts(card: Card, prompt: string, deps: { now: Date; 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"late">((resolve) => { timer = setTimeout(() => resolve("late"), timeoutMs); });
   try {
-    const work = chatJson(p, deps.env, input, deps.fetchImpl ?? fetch, { system: FACT_CHECK_PROMPT, schema: FACT_CHECK_SCHEMA as unknown as Record<string, unknown>, name: "fact_check" });
+    const work = chatJson(p, deps.env, input, deps.fetchImpl ?? fetch, { system: FACT_CHECK_PROMPT, schema: FACT_CHECK_SCHEMA as unknown as Record<string, unknown>, name: "fact_check", thinking: FACT_CHECK_THINKING });
     work.catch(() => undefined);
     const r = await Promise.race([work, late]);
     if (r === "late") { await store.logLlmCall({ etDate: today, model: p.id, purpose: "fact_check", usage: null, costUsd: null, ok: false }); return { skipped: `fact check skipped: no answer within ${Math.round(timeoutMs / 1000)} seconds` }; }

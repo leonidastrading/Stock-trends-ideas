@@ -159,16 +159,24 @@ async function modelFor(p: Provider, env: NodeJS.ProcessEnv, f: typeof fetch, fr
 
 /** One call to an OpenAI-style chat endpoint (OpenAI, Gemini's and xAI's compatible ones), JSON reply. */
 /** What to ask the other company's AI: its instructions and the JSON shape of its reply (the second opinion by default). */
-export interface Ask { system: string; schema: Record<string, unknown>; name: string }
+export interface Ask { system: string; schema: Record<string, unknown>; name: string; /** How hard the other AI thinks before it answers (its own default when left out). */ thinking?: "low" | "medium" | "high" }
 const OPINION_ASK: Ask = { system: SECOND_OPINION_PROMPT, schema: SECOND_OPINION_SCHEMA as unknown as Record<string, unknown>, name: "second_opinion" };
 
 export async function chatJson(p: Provider, env: NodeJS.ProcessEnv, user: string, f: typeof fetch, ask: Ask = OPINION_ASK): Promise<{ text: string; model: string; usage: { input_tokens: number; output_tokens: number }; costUsd: number | null }> {
-  const send = async (model: string) => f(`${p.base}/chat/completions`, {
+  const post = (model: string, thinking: Ask["thinking"]) => f(`${p.base}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${env[p.keyVar!]!.trim()}` },
-    body: JSON.stringify({ model, messages: [{ role: "system", content: ask.system }, { role: "user", content: user }], response_format: { type: "json_schema", json_schema: { name: ask.name, strict: true, schema: ask.schema } } }),
+    body: JSON.stringify({ model, messages: [{ role: "system", content: ask.system }, { role: "user", content: user }], response_format: { type: "json_schema", json_schema: { name: ask.name, strict: true, schema: ask.schema } }, ...(thinking ? { reasoning_effort: thinking } : {}) }),
     signal: AbortSignal.timeout(180_000),
   });
+  // A model that refuses the thinking setting itself (a 400 that names it) is asked again at its own default, so the
+  // check still happens; the log line says so, because that reply costs what the default thinking costs.
+  const send = async (model: string) => {
+    const res = await post(model, ask.thinking);
+    if (!ask.thinking || res.status !== 400 || !/reasoning|thinking/i.test(await res.clone().text().catch(() => ""))) return res;
+    console.warn(`${p.label} ${model}: refused reasoning_effort "${ask.thinking}"; asked again at its default thinking`);
+    return post(model, undefined);
+  };
   let model = await modelFor(p, env, f);
   let res = await send(model);
   // A listed model the provider refuses (retired, closed to new users, or out of quota on this key's plan, as on 7 Dec
@@ -304,8 +312,15 @@ export async function opinionBeforeCard(c: OpinionCard, deps: OpinionDeps, model
   }
 }
 
+/**
+ * The second opinion is switched off from 11 Dec 2026 (Vadim, to cut the AI bill: about $2.60 a day at Gemini's price).
+ * It had been a record only since 9 Dec, so no card changes; the opinions already written stay. Set to true to resume.
+ */
+export const SECOND_OPINION_ON: boolean = false;
+
 /** Give the cards written since SECOND_OPINION_SINCE that have none their second opinion, newest first. */
-export async function runSecondOpinions(deps: OpinionDeps, deadline = Date.now() + 240_000): Promise<string> {
+export async function runSecondOpinions(deps: OpinionDeps, deadline = Date.now() + 240_000, on = SECOND_OPINION_ON): Promise<string> {
+  if (!on) return "second opinions: switched off on 11 Dec 2026 (they were a record only; the ones already written stay)";
   const store = await import("./store");
   const settings = await store.loadSettings();
   if (!settings.enabled) return "second opinions: the scout is switched off";

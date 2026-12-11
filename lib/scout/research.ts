@@ -181,6 +181,11 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
 
+  // No card on a fund (lib/scout/funds.ts): checked before anything is spent on it.
+  const { fundReason } = await import("./funds");
+  const fund = await fundReason(input.tickersHint[0]);
+  if (fund) return { outcome: "rejected", reason: fund, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: fund }) };
+
   // No card on a stock with no real trades (halted, dead listing): checked before anything is spent on it.
   const idle = await notTrading(deps.data, input.tickersHint[0], et.date);
   if (idle) return { outcome: "rejected", reason: idle, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: idle }) };
@@ -349,6 +354,10 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     const reason = `no US price data for ${gated.card.tickers[0].symbol} (foreign or thinly traded), so it could not be tracked: no card`;
     return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
   }
+
+  // The model may have chosen a different stock than the hint, and that one may be a fund.
+  const fundLate = await fundReason(gated.card.tickers[0].symbol, gated.card.tickers[0].company);
+  if (fundLate) return { outcome: "rejected", reason: fundLate, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: fundLate }) };
 
   // The model may have chosen a different stock than the hint: that one must have traded too.
   const idleLate = gated.card.tickers[0].symbol !== input.tickersHint[0] ? await notTrading(deps.data, gated.card.tickers[0].symbol, et.date) : null;

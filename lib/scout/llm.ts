@@ -95,16 +95,24 @@ export const FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", 
 /** Pure: text with any half of a two-part character (an emoji cut by a length limit) replaced, because the API refuses a request that holds one. */
 export const wellFormed = (s: string) => s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD");
 
-export const callResearchModel: CallModel = async ({ model: chosen, effort, user: given, purpose = "research", images }) => {
+/**
+ * The system prompt's cache lasts an hour for the card-writing calls, from 11 Dec 2026. Research calls come minutes
+ * apart, not seconds: over 8 to 10 Dec the five-minute cache was written again on 90 of 189 calls (a write costs 1.25
+ * times the plain price, a read a twentieth). An hour's cache costs twice the plain price to write and would have been
+ * written about 12 times. The rewrite after a fact check reads the same entry.
+ */
+const HOUR_CACHE: readonly Purpose[] = ["research", "rethink"];
+
+/** Pure: the request for one call, the same whether it is sent now or in a half-price batch. */
+export function requestFor({ model: chosen, effort, user: given, purpose = "research", images }: Parameters<CallModel>[0]) {
   const user = wellFormed(given);
-  // Bulk purposes run on the cheaper model; the cost below is priced on the model actually called.
+  // Bulk purposes run on the cheaper model; the cost is priced on the model actually called.
   const model = modelFor(purpose, chosen);
-  const client = new Anthropic(); // ANTHROPIC_API_KEY from the environment
   const { system, schema } = PROMPTS[purpose];
-  const base = {
+  return {
     model,
     max_tokens: MAX_TOKENS[purpose] ?? 16000,
-    system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
+    system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const, ...(HOUR_CACHE.includes(purpose) ? { ttl: "1h" as const } : {}) } }],
     // Images (base64) go before the text, as the API recommends.
     // A PDF (a scanned one, with no text layer) goes as a document block.
     messages: [{ role: "user" as const, content: images?.length ? [...images.map((im) => im.mediaType === "application/pdf" ? ({ type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: im.data } }) : ({ type: "image" as const, source: { type: "base64" as const, media_type: im.mediaType as "image/jpeg", data: im.data } })), { type: "text" as const, text: user }] : user }],
@@ -112,6 +120,37 @@ export const callResearchModel: CallModel = async ({ model: chosen, effort, user
     // Adaptive thinking is these models' default; "summarized" only returns a summary of it, kept for the Research tab.
     thinking: { type: "adaptive" as const, display: "summarized" as const },
   };
+}
+
+/**
+ * The reply read out of the API's message: its text, what it used and what it cost. `priceFactor` is 0.5 for a reply
+ * that came back from a batch. Throws on a refused or cut-off reply, after recording what it cost.
+ */
+export async function readReply(resp: Anthropic.Beta.BetaMessage, model: string, purpose: Purpose, priceFactor = 1): Promise<ModelReply> {
+  const usage = {
+    input_tokens: resp.usage.input_tokens,
+    output_tokens: resp.usage.output_tokens,
+    cache_read_input_tokens: resp.usage.cache_read_input_tokens,
+    cache_creation_input_tokens: resp.usage.cache_creation_input_tokens,
+  };
+  const full = callCost(model, usage);
+  const costUsd = full === null ? null : Math.round(full * priceFactor * 1e4) / 1e4;
+  const failed = resp.stop_reason === "refusal" ? "model refused the request" : resp.stop_reason === "max_tokens" ? "reply truncated (max_tokens)" : null;
+  if (failed) {
+    // A refused or cut-off reply is still charged. The caller only records spend for a reply it gets, so it is recorded here:
+    // the daily cap and each job's own budget then count it.
+    await import("./store").then(async (s) => s.logLlmCall({ etDate: (await import("../time")).toEt(new Date()).date, model, purpose, usage, costUsd, ok: false })).catch(() => undefined);
+    throw new Error(failed);
+  }
+  const text = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
+  const thinking = resp.content.filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === "thinking").map((b) => b.thinking).join("\n\n");
+  await import("./thoughts").then(({ keepThought }) => keepThought(purpose, resp.model, thinking, text)).catch(() => undefined);
+  return { text, stopReason: resp.stop_reason, modelServed: resp.model, usage, costUsd };
+}
+
+export const callResearchModel: CallModel = async (args) => {
+  const base = requestFor(args), model = base.model;
+  const client = new Anthropic(); // ANTHROPIC_API_KEY from the environment
   let resp: Anthropic.Beta.BetaMessage;
   try {
     resp = await client.beta.messages.create({ ...base, ...(FALLBACK_MODELS.has(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}) });
@@ -121,21 +160,5 @@ export const callResearchModel: CallModel = async ({ model: chosen, effort, user
     if (!(err instanceof Anthropic.BadRequestError) || !/fallback|beta/i.test(msg)) throw err;
     resp = await client.beta.messages.create(base);
   }
-  const usage = {
-    input_tokens: resp.usage.input_tokens,
-    output_tokens: resp.usage.output_tokens,
-    cache_read_input_tokens: resp.usage.cache_read_input_tokens,
-    cache_creation_input_tokens: resp.usage.cache_creation_input_tokens,
-  };
-  const failed = resp.stop_reason === "refusal" ? "model refused the request" : resp.stop_reason === "max_tokens" ? "reply truncated (max_tokens)" : null;
-  if (failed) {
-    // A refused or cut-off reply is still charged. The caller only records spend for a reply it gets, so it is recorded here:
-    // the daily cap and each job's own budget then count it.
-    await import("./store").then(async (s) => s.logLlmCall({ etDate: (await import("../time")).toEt(new Date()).date, model, purpose, usage, costUsd: callCost(model, usage), ok: false })).catch(() => undefined);
-    throw new Error(failed);
-  }
-  const text = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("");
-  const thinking = resp.content.filter((b): b is Anthropic.Beta.BetaThinkingBlock => b.type === "thinking").map((b) => b.thinking).join("\n\n");
-  await import("./thoughts").then(({ keepThought }) => keepThought(purpose, resp.model, thinking, text)).catch(() => undefined);
-  return { text, stopReason: resp.stop_reason, modelServed: resp.model, usage, costUsd: callCost(model, usage) };
+  return readReply(resp, model, args.purpose ?? "research");
 };

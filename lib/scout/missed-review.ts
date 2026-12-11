@@ -138,7 +138,10 @@ export function buildMissedPrompt(x: MissedInputs, today: string): string {
 /** Pure: the closed trade's own result, signed (positive = with the card). */
 export const closedPct = (direction: "long" | "short", entry: number, exit: number) => Math.round((direction === "long" ? 1 : -1) * (exit / entry - 1) * 1000) / 10;
 
-export interface MissedReviewDeps { data: MarketData | null; callModel: CallModel; now: Date; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }
+export interface MissedReviewDeps { data: MarketData | null; callModel: CallModel; now: Date; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch; /** When given, reviews are asked for in half-price batches and written when the answers are back. */ batch?: import("./batch").BatchApi }
+
+/** What a review needs besides the model's reply: kept with a batch request so the review can be written when the answer is back. */
+interface MissedAsk { cardId: number; symbol: string; direction: string; entryDate: string; exitDate: string; exitReason: string | null; exitPct: number; bestPct: number; bestDate: string }
 
 const DUE = `FROM call_excursions x JOIN tracks t ON t.card_id = x.card_id
   WHERE t.exit_date IS NOT NULL AND t.entry_price > 0 AND t.exit_price > 0 AND t.price_check IS NULL
@@ -154,18 +157,42 @@ export async function runMissedReviews(deps: MissedReviewDeps, deadline = Date.n
   if (!settings.enabled) return "missed-move reviews: the scout is switched off";
   const today = toEt(deps.now).date;
   const due = await q(`SELECT x.card_id, x.max_gain_pct, x.max_gain_date::text AS best_date ${DUE} ORDER BY x.max_gain_date DESC NULLS LAST, x.card_id DESC LIMIT $3`, [MISSED_TRIGGER_PTS, MISSED_REVIEW_VERSION, MISSED_REVIEWS_PER_RUN * 3]);
-  if (!due.length) return "missed-move reviews: none waiting";
-  const waiting = Number((await q(`SELECT count(*)::int AS n ${DUE}`, [MISSED_TRIGGER_PTS, MISSED_REVIEW_VERSION]))[0]?.n ?? 0);
+  const waiting = due.length ? Number((await q(`SELECT count(*)::int AS n ${DUE}`, [MISSED_TRIGGER_PTS, MISSED_REVIEW_VERSION]))[0]?.n ?? 0) : 0;
   const budget = reviewBudget(settings.dailyCapUsd);
-  let written = 0, failed = 0, lastError = "", cost = 0;
+  let written = 0, failed = 0, lastError = "", cost = 0, asked = 0;
   // An item that failed several times in a row rests a day instead of being sent again on every run.
   const { resting, noteFailure } = await import("./retry-guard");
+
+  const write = async (a: MissedAsk, prompt: string, reply: { text: string; modelServed?: string; costUsd: number | null }) => {
+    const v = parseMissedReview(reply.text);
+    await q(`INSERT INTO missed_reviews (card_id, prompt_version, symbol, direction, entry_date, exit_date, exit_reason, exit_pct, best_pct, best_date, cause, knowable, paragraph, missed, lesson, evidence, input_text, model, cost_usd)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) ON CONFLICT (card_id, prompt_version) DO NOTHING`,
+    [a.cardId, MISSED_REVIEW_VERSION, a.symbol, a.direction, a.entryDate, a.exitDate, a.exitReason, a.exitPct, a.bestPct, a.bestDate, v.cause, v.knowable_when_written, v.paragraph, v.what_the_card_missed, v.lesson, JSON.stringify(v.evidence), prompt, reply.modelServed || settings.model, reply.costUsd]);
+    written++; cost += reply.costUsd ?? 0;
+  };
+
+  // Batch answers that are back are written first; a card whose request is still out is not asked about again.
+  const batch = deps.batch ? await import("./batch") : null;
+  let out = new Set<string>();
+  if (batch && deps.batch) {
+    const got = await batch.begin<MissedAsk>("missed_review", deps.batch, today);
+    out = got.out;
+    for (const f of got.failed) { failed++; lastError = f.error.slice(0, 160); await noteFailure("missed_review", f.key, f.error); }
+    for (const r of got.ready) {
+      try { await write(r.payload, r.userText, r.reply); await batch.done(r.id); }
+      catch (e) { failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e); await batch.done(r.id, lastError); await noteFailure("missed_review", r.key, lastError); }
+    }
+  }
+  const pending = async () => (batch ? batch.pendingCost(["loss_review", "missed_review", "lessons"]) : 0);
+  const sent = async () => (batch && deps.batch ? batch.sendHeld("missed_review", deps.batch) : 0);
+  const tail = () => `${asked ? `, ${asked} asked for at half price (the answers come back within the hour, usually)` : ""}${out.size ? `, ${out.size} asked for earlier and still out` : ""}`;
+  if (!due.length) { await sent(); return written || out.size ? `missed-move reviews: ${written} written${tail()}` : "missed-move reviews: none waiting"; }
   const rest = await resting("missed_review");
   for (const r of due) {
-    if (rest.has(String(r.card_id))) continue;
-    if (written >= MISSED_REVIEWS_PER_RUN || Date.now() > deadline) break;
-    if ((await reviewSpend(today)) >= budget) return `missed-move reviews: ${written} written; today's budget for the reviews ($${budget.toFixed(2)}) is used, ${waiting - written} wait`;
-    if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) return `missed-move reviews: ${written} written; the scout's daily AI cap is reached, ${waiting - written} wait`;
+    if (rest.has(String(r.card_id)) || out.has(String(r.card_id))) continue;
+    if ((!batch && written >= MISSED_REVIEWS_PER_RUN) || Date.now() > deadline) break;
+    if ((await reviewSpend(today)) + (await pending()) >= budget) { await sent(); return `missed-move reviews: ${written} written${tail()}; today's budget for the reviews ($${budget.toFixed(2)}) is used, ${Math.max(0, waiting - written - asked - out.size)} wait`; }
+    if ((await store.spendOn(today)).cost >= settings.dailyCapUsd) { await sent(); return `missed-move reviews: ${written} written${tail()}; the scout's daily AI cap is reached, ${Math.max(0, waiting - written - asked - out.size)} wait`; }
     try {
       const [c, t] = await Promise.all([store.getCard(Number(r.card_id)), store.getTrack(Number(r.card_id))]);
       if (!c || !t?.entryDate || !t.entryPrice || !t.exitDate || !t.exitPrice) continue;
@@ -194,17 +221,17 @@ export async function runMissedReviews(deps: MissedReviewDeps, deadline = Date.n
         web: web.map((w) => ({ title: w.title, snippet: w.snippet, age: w.age, url: w.url })),
       };
       const prompt = buildMissedPrompt(inputs, today);
+      const ask: MissedAsk = { cardId: c.id, symbol: t.symbol, direction: t.direction, entryDate: t.entryDate, exitDate: t.exitDate, exitReason: t.exitReason ?? null, exitPct, bestPct: inputs.best.pct, bestDate };
+      if (batch) { await batch.hold("missed_review", String(c.id), { model: settings.model, effort: "medium", user: prompt }, ask); asked++; continue; }
       const reply = await deps.callModel({ model: settings.model, effort: "medium", user: prompt, purpose: "missed_review" });
       await store.logLlmCall({ etDate: today, model: settings.model, purpose: "missed_review", usage: reply.usage, costUsd: reply.costUsd, ok: true });
-      const v = parseMissedReview(reply.text);
-      await q(`INSERT INTO missed_reviews (card_id, prompt_version, symbol, direction, entry_date, exit_date, exit_reason, exit_pct, best_pct, best_date, cause, knowable, paragraph, missed, lesson, evidence, input_text, model, cost_usd)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) ON CONFLICT (card_id, prompt_version) DO NOTHING`,
-      [c.id, MISSED_REVIEW_VERSION, t.symbol, t.direction, t.entryDate, t.exitDate, t.exitReason, exitPct, inputs.best.pct, bestDate, v.cause, v.knowable_when_written, v.paragraph, v.what_the_card_missed, v.lesson, JSON.stringify(v.evidence), prompt, reply.modelServed ?? settings.model, reply.costUsd]);
-      written++; cost += reply.costUsd ?? 0;
+      await write(ask, prompt, reply);
     } catch (e) {
       failed++; lastError = e instanceof Error ? e.message.slice(0, 160) : String(e);
       await noteFailure("missed_review", String(r.card_id), e instanceof Error ? e.message : String(e));
     }
   }
-  return `missed-move reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}, ${Math.max(0, waiting - written)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
+  // What was put aside in this run goes out as one batch; a send that fails leaves the requests for the next run.
+  await sent().catch((e) => { failed++; lastError = `batch not sent: ${e instanceof Error ? e.message.slice(0, 140) : String(e)}`; });
+  return `missed-move reviews: ${written} written${written ? ` ($${cost.toFixed(2)})` : ""}${tail()}, ${Math.max(0, waiting - written - asked - out.size)} waiting${failed ? `, ${failed} failed (${lastError})` : ""}`;
 }

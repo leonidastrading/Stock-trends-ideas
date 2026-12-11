@@ -1064,6 +1064,30 @@ CREATE TABLE IF NOT EXISTS llm_calls (
 );
 CREATE INDEX IF NOT EXISTS llm_calls_date_idx ON llm_calls (et_date);
 
+-- Model requests put aside for a half-price batch (lib/scout/batch.ts): queued, sent, ready (the answer is back),
+-- used (the job finished the work) or failed. One request at a time per purpose and key.
+CREATE TABLE IF NOT EXISTS llm_batch_items (
+  id bigserial PRIMARY KEY,
+  purpose text NOT NULL,
+  key text NOT NULL,
+  model text NOT NULL,
+  effort text NOT NULL,
+  user_text text NOT NULL,
+  payload jsonb,
+  batch_id text,
+  state text NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'sent', 'ready', 'used', 'failed')),
+  reply_text text,
+  model_served text,
+  stop_reason text,
+  usage jsonb,
+  cost_usd double precision,
+  error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  sent_at timestamptz,
+  ended_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS llm_batch_items_open_idx ON llm_batch_items (purpose, key) WHERE state IN ('queued', 'sent', 'ready');
+
 CREATE TABLE IF NOT EXISTS runs (
   id serial PRIMARY KEY,
   action text NOT NULL,
