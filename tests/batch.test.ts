@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { query, setQuerierForTests } from "@/lib/db";
 import { begin, done, hold, pendingCost, sendHeld, type BatchApi } from "@/lib/scout/batch";
-import { isFund } from "@/lib/scout/funds";
+import { fundReason, isCommodityFund, isFund } from "@/lib/scout/funds";
 import { modelFor, REVIEW_MODEL } from "@/config/scout";
 
 const message = (text: string, stop = "end_turn") => ({ id: "msg", model: REVIEW_MODEL, stop_reason: stop, content: [{ type: "text", text }], usage: { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }) as never;
@@ -81,5 +81,15 @@ describe("no cards on funds", () => {
   });
   it("leaves companies alone, the ones with Trust, Gold or an issuer's name in theirs too", () => {
     for (const n of ["NVIDIA Corporation Common Stock", "Starwood Property Trust, Inc.", "Blackstone Digital Infrastructure Trust Inc.", "Northern Trust Corporation", "Invesco Ltd.", "WisdomTree, Inc.", "Royal Gold, Inc.", "Gold Fields Limited", "MV Oil Trust", "Permian Basin Royalty Trust", "Strategy Inc", "Fundamental Global Inc.", "SPX Technologies, Inc.", "Coinbase Global, Inc.", null, ""]) expect(isFund(n), String(n)).toBe(false);
+  });
+  it("a fund that holds a commodity itself gets cards; the companies around it, leveraged versions and crypto do not", async () => {
+    for (const n of ["United States Oil Fund, LP", "United States Brent Oil Fund, LP", "United States Natural Gas Fund, LP", "SPDR Gold Shares", "SPDR Gold MiniShares Trust", "iShares Gold Trust", "iShares Silver Trust", "abrdn Platinum ETF Trust", "abrdn Physical Gold Shares ETF", "Sprott Physical Gold Trust", "Teucrium Wheat Fund", "Invesco DB Agriculture Fund", "United States Copper Index Fund", "iShares S&P GSCI Commodity-Indexed Trust"]) expect(isCommodityFund(n), n).toBe(true);
+    for (const n of ["VanEck Gold Miners ETF", "Global X Silver Miners ETF", "SPDR S&P Oil & Gas Exploration & Production ETF", "VanEck Oil Services ETF", "ProShares Ultra Bloomberg Crude Oil", "ProShares UltraShort Bloomberg Crude Oil", "MicroSectors Gold 3X Leveraged ETN", "Direxion Daily Gold Miners Index Bull 2X Shares", "YieldMax Gold Miners Option Income Strategy ETF", "iShares Bitcoin Trust ETF", "Grayscale Bitcoin Mini Trust", "SPDR S&P 500 ETF Trust", "Energy Select Sector SPDR Fund", "iShares MSCI South Korea ETF", "Royal Gold, Inc.", "MV Oil Trust", null]) expect(isCommodityFund(n), String(n)).toBe(false);
+    // The rule itself (no stock list in tests, so the name the card gives is what is read).
+    expect(await fundReason("USO", "United States Oil Fund, LP")).toBeNull();
+    expect(await fundReason("GLD", "SPDR Gold Shares")).toBeNull();
+    expect(await fundReason("GDX", "VanEck Gold Miners ETF")).toMatch(/^a fund, not a company: GDX is VanEck Gold Miners ETF; no cards on index, sector/);
+    expect(await fundReason("IBIT", "iShares Bitcoin Trust ETF")).toMatch(/^a fund, not a company/);
+    expect(await fundReason("NVDA", "NVIDIA Corporation")).toBeNull();
   });
 });

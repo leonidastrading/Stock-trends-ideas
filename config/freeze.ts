@@ -33,14 +33,17 @@
  * Re-frozen from 11 Dec 2026 (4:40 PM New York), at Vadim's instruction ("shouldnt even write cards for unlisted
  * companies, if I go live with it can cause issues"): no card on a company whose stock does not trade in the US
  * (lib/scout/unlisted.ts); card #1014 was a short on Nscale, which has no stock yet.
+ * Re-frozen from 12 Dec 2026 (1:50 PM New York), at Vadim's instruction ("not sure if we should exclude etf, I think uso
+ * and gld are kinda important"; "build"): a fund that holds a commodity itself gets cards again (lib/scout/funds.ts,
+ * isCommodityFund); index, sector, country, bond, leveraged and crypto funds still get none.
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
-  from: "2026-12-11",
-  /** The moment this freeze starts: the one from the evening of 10 Dec (11 Dec 02:40 UTC, the cost cuts) has ended. */
-  at: "2026-12-11T21:40:00Z",
-  codeHash: "c75723278281ea3e7b7a940503f4581a6b2c80dd45c7bc2fecb9a3208c24aadc",
-  note: "Frozen again on 11 Dec 2026 (4:40 PM New York), at Vadim's instruction (\"shouldnt even write cards for unlisted companies, if I go live with it can cause issues\"). One change: no card on a company whose stock does not trade in the US (a private company, an IPO that has not happened yet, a foreign listing), whoever brings the idea. It is checked on the stocks the idea names before anything is spent, and again on the tickers the card ends up with. Until now such a card was logged as not promoted and followed by the listing watch; card #1014 was a short on Nscale, which has no stock yet. Cards already written stay as they are, and the few still waiting for a listing are still watched.",
+  from: "2026-12-12",
+  /** The moment this freeze starts: the one from 11 Dec (21:40 UTC, no cards on unlisted companies) has ended. */
+  at: "2026-12-12T18:50:00Z",
+  codeHash: "0972aa338eb157cf3551a96b164ceb6afd96ed20bd69065315e139b9f735060b",
+  note: "Frozen again on 12 Dec 2026 (1:50 PM New York), at Vadim's instruction (\"not sure if we should exclude etf, I think uso and gld are kinda important\"; \"build\"). One change: a fund that holds a commodity itself (oil such as USO and BNO, natural gas, gold such as GLD, silver, other metals, grains) gets cards again. Index, sector, country and bond funds, leveraged and inverse products, funds of miners or producers, and bitcoin and other crypto funds still get none. The fund is told apart by its listed name. Cards already written stay as they are.",
 } as const;
