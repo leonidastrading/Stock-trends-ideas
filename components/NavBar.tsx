@@ -8,7 +8,7 @@ import { openTab, PREV_KEY, SEEN_KEY } from "@/lib/last-visit";
 interface NavLink { href: string; label: string; badge?: string; also?: string[] }
 /** The menu, grouped by what the pages are for. */
 const GROUPS: Array<{ title: string; links: NavLink[] }> = [
-  { title: "Ideas", links: [{ href: "/", label: "Home" }, { href: "/home2", label: "Home 2" }, { href: "/ideas", label: "Ideas", badge: "ideas" }, { href: "/favorites", label: "★ Favorites" }, { href: "/map", label: "Map" }] },
+  { title: "Ideas", links: [{ href: "/", label: "Home" }, { href: "/ideas", label: "Ideas", badge: "ideas" }, { href: "/favorites", label: "★ Favorites" }, { href: "/map", label: "Map" }] },
   { title: "Ask the scout", links: [{ href: "/research", label: "Research", badge: "research" }, { href: "/notice", label: "I noticed something" }, { href: "/investigate", label: "Investigate", badge: "investigate" }, { href: "/chat", label: "Chat" }, { href: "/inbox", label: "Inbox", badge: "inbox" }] },
   { title: "News", links: [{ href: "/news", label: "News", badge: "news" }, { href: "/prs", label: "Press releases" }, { href: "/calendar", label: "Calendar" }, { href: "/rumors", label: "Rumors", badge: "rumors" }, { href: "/stocktwits", label: "Stocktwits", badge: "stocktwits" }] },
   { title: "Desks", links: [{ href: "/drift", label: "Drift", badge: "drift", also: ["earnings"] }, { href: "/filings", label: "Filings", badge: "filings" }, { href: "/congress", label: "Congress", badge: "congress" }, { href: "/themes", label: "Themes", badge: "themes" }, { href: "/bubbles", label: "Bubbles", badge: "bubbles" }, { href: "/dots", label: "Dots" }, { href: "/pharma", label: "Pharma" }, { href: "/court", label: "Court" }, { href: "/daytrade", label: "Daytrade" }] },
@@ -87,7 +87,7 @@ export default function NavBar() {
   return (
     <nav className={`side${open ? " open" : ""}`} aria-label="Menu">
       <div className="side-bar">
-        <Link href="/" className="brand" aria-label="Scout home"><img src="/icon.svg" alt="" width={22} height={22} className="brand-logo" /> Scout</Link>
+        <Link href="/" className="brand" aria-label="Trend Scout home"><span className="brand-mark" aria-hidden="true"><i /><b /><i /></span> Trend Scout</Link>
         <span className="side-here">{LINKS.find((l) => l.href === active)?.label ?? ""}</span>
         {stale && <button type="button" className="chip nav-update" onClick={() => window.location.reload()} title="The site was updated since this page was opened">Updated · reload</button>}
         <button type="button" className="chip side-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Close" : "Menu"}{!open && anyNew && <span className="side-dot" title="Something new since you last looked" />}</button>

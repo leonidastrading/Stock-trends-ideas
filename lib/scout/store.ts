@@ -247,6 +247,19 @@ export async function cardTickersSince(days: number): Promise<CardTickers[]> {
     .map((r) => ({ id: Number(r.id), direction: r.direction as "long" | "short", primaryTicker: String(r.primary_ticker ?? ""), gateNotes: (r.gate_notes as string[]) ?? [], tickers: (r.tickers as string[]) ?? [] }));
 }
 
+/**
+ * Dated catalysts on open paper tracks from `today` through the next `days` days, read straight from the columns
+ * (no full cards): what Home's "Coming up" list shows. The same cards as calendar.ts upcomingCatalysts over cardsSince(120).
+ */
+export async function upcomingOnOpenTracks(today: string, days = 21): Promise<Array<{ date: string; cardId: number; ticker: string; direction: "long" | "short"; what: string; title: string }>> {
+  return (await q(
+    `SELECT c.id, c.catalyst_date, c.primary_ticker, c.direction, c.card->'catalyst'->>'what' AS what, c.title FROM cards c
+     WHERE c.created_at >= now() - interval '120 days' AND c.catalyst_date BETWEEN $1::date AND $1::date + $2::int
+       AND EXISTS (SELECT 1 FROM tracks t WHERE t.card_id = c.id AND t.exit_date IS NULL)
+     ORDER BY c.catalyst_date, c.primary_ticker`, [today, days]))
+    .map((r) => ({ date: dstr(r.catalyst_date)!, cardId: Number(r.id), ticker: String(r.primary_ticker ?? ""), direction: r.direction as "long" | "short", what: String(r.what ?? ""), title: String(r.title ?? "") }));
+}
+
 /** The research tries of the last `days` days without their text (no observation, no signals): what a list needs to say "the scout read this". */
 export type CandidateBrief = Pick<Candidate, "createdAt" | "tickersHint" | "outcome" | "reason" | "cardId" | "term">;
 export async function candidateBriefsSince(days: number): Promise<CandidateBrief[]> {

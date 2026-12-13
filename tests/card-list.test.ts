@@ -48,4 +48,19 @@ describe("the Ideas list's light rows", () => {
     expect(top.by).toBe("ai");
     expect(top.picks.map((p) => p.headline)).toEqual(["Fed holds rates"]);
   });
+
+  it("Home's dated catalysts: open tracks only, from today through 21 days, in date order", async () => {
+    const v = await store.ensureVersion("h", "m", "high", {});
+    const add = async (catalystDate: string | null, open: boolean) => {
+      const c = await store.insertCard({ versionId: v.id, origin: "human", card: sampleCard(), model: "m", modelServed: null, prompt: "p", replyText: "r", usage: null, costUsd: null, status: "promoted", gateNotes: [], catalystDate, rankScore: 1 });
+      await store.insertTrack({ cardId: c.id, symbol: "HUBB", sectorEtf: "XLI", direction: "long", cardDate: "2026-12-01", deadlineDate: "2027-01-30" });
+      if (!open) await pg.query(`UPDATE tracks SET exit_date = '2026-12-10' WHERE card_id = $1`, [c.id]);
+      return c.id;
+    };
+    const later = await add("2026-12-20", true), first = await add("2026-12-13", true);
+    await add("2026-12-15", false); await add("2027-01-04", true); await add("2026-12-12", true); await add(null, true);
+    const got = await store.upcomingOnOpenTracks("2026-12-13");
+    expect(got.map((u) => [u.cardId, u.date])).toEqual([[first, "2026-12-13"], [later, "2026-12-20"]]);
+    expect(got[0]).toMatchObject({ ticker: "HUBB", direction: "long", what: sampleCard().catalyst.what, title: sampleCard().title });
+  });
 });

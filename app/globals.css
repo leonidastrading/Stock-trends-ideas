@@ -698,3 +698,91 @@ details.more-cards[open] > summary { display: none; }
 .mv-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 .mv-btn:disabled { opacity: .3; cursor: default; }
 .mv-dragging { opacity: .5; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Theme (13 Dec 2026): near-black navy, white display type, a green-to-cyan accent, spaced monospace labels.
+ * The site is always dark (layout.tsx sets data-theme="dark"); these rules come last so they win on every page.
+ * ------------------------------------------------------------------------------------------------------------- */
+:root[data-theme="dark"] {
+  --surface-0: #05080F; --surface-1: #0A0F19; --surface-2: #111A28; --border: #1A2333; --grid: #141C2A;
+  --text-primary: #F2F4F7; --text-secondary: #C6CDD8; --text-muted: #9AA4B5;
+  --accent: #3BB4E6; --pos: #7DC744; --warn: #F0A070; --neg: #F2706B;
+  --brand-a: #7DC744; --brand-b: #3BB4E6; --grad: linear-gradient(90deg, var(--brand-a), var(--brand-b));
+  --font-sans: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-display: "Space Grotesk", Inter, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --series-1: #3BB4E6; --series-2: #F0A070;
+  --cal-frame: #0C1624; --cal-ink: #F2F4F7; --cal-ink-2: #9AA4B5; --cal-panel: #0A0F19; --cal-rule: #1A2333; --cal-tile: #111A28; --cal-tile-ink: #C6CDD8;
+  color-scheme: dark;
+}
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; background: radial-gradient(1100px 650px at 100% 0%, rgba(59, 180, 230, .08), transparent 70%) fixed, var(--surface-0); }
+a { color: var(--accent); }
+a:hover { color: #8EE0FF; }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: 34px; line-height: 1.1; letter-spacing: -0.025em; margin: 6px 0 18px; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+h3 { font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+.eyebrow { margin: 10px 0 0; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .22em; color: var(--text-muted); }
+.grad-text { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* Surfaces */
+.card, .statbar { background: var(--surface-1); border-color: var(--border); border-radius: 16px; }
+.card { padding: 18px; }
+pre { background: var(--surface-0); border: 1px solid var(--border); border-radius: 10px; }
+
+/* Labels: small spaced capitals in monospace */
+th, .panel-head, .side-title, .mv-title, .pr-label { font-family: var(--font-mono); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); }
+th { border-bottom-color: var(--border); }
+td { border-bottom-color: var(--grid); }
+details summary { color: var(--text-secondary); }
+details summary h2 { display: inline; }
+
+/* Tags, calls, chips, controls */
+.tag { border-radius: 999px; padding: 1px 8px; }
+.call { border-radius: 999px; font-family: var(--font-mono); letter-spacing: .03em; }
+.call.big { padding: 4px 12px; }
+.call.small { padding: 1px 9px; }
+.call.bull { box-shadow: 0 0 14px color-mix(in srgb, var(--pos) 22%, transparent); }
+.call.bear { box-shadow: 0 0 14px color-mix(in srgb, var(--neg) 22%, transparent); }
+.chip { border-radius: 999px; }
+input, select, textarea, button { background: var(--surface-1); border-color: var(--border); border-radius: 10px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--brand-b); outline-offset: 2px; }
+button.primary, .feedback button.voted { background: var(--grad); border-color: transparent; color: #05080F; font-weight: 600; }
+.meter { background: var(--surface-2); }
+.page-loading-bar { background: var(--grad); }
+.skeleton { background: linear-gradient(90deg, rgba(59,180,230,.05) 25%, rgba(59,180,230,.12) 50%, rgba(59,180,230,.05) 75%); background-size: 200% 100%; }
+
+/* Menu */
+nav.side { background: #070B14; border-color: var(--border); }
+nav .brand { font-family: var(--font-display); font-size: 17px; letter-spacing: -0.01em; gap: 9px; }
+.brand-mark { display: inline-flex; align-items: center; gap: 3px; }
+.brand-mark i { width: 8px; height: 8px; border-radius: 50%; background: var(--brand-a); box-shadow: 0 0 10px var(--brand-a); }
+.brand-mark i:last-child { background: var(--brand-b); box-shadow: 0 0 10px var(--brand-b); }
+.brand-mark b { width: 12px; height: 2px; background: var(--grad); }
+.side-title { opacity: 1; padding-top: 8px; }
+.side .nav-link { color: var(--text-secondary); text-decoration: none; border-radius: 9px; }
+.side .nav-link:hover { color: var(--text-primary); background: rgba(59, 180, 230, .06); }
+.nav-link.active { color: var(--text-primary); background: rgba(59, 180, 230, .12); box-shadow: inset 2px 0 0 var(--brand-a); }
+.nav-badge { background: var(--grad); color: #05080F; }
+.side-dot { background: var(--brand-a); box-shadow: 0 0 8px var(--brand-a); }
+
+/* Movable blocks (Home) */
+.mv-bar { background: #0C1320; border-color: var(--border); border-radius: 16px 16px 0 0; padding: 6px 8px 6px 14px; }
+.mv-block > .card, .mv-block > section { border-radius: 0 0 16px 16px; }
+.mv-btn { border-radius: 8px; border-color: var(--border); }
+
+/* Top stories and the dated catalysts list on Home */
+.top-news-head { font-family: var(--font-display); font-weight: 600; }
+.top-news-list li::marker { font-family: var(--font-mono); color: var(--brand-b); }
+.coming td { padding: 10px 8px; font-size: 13.5px; line-height: 1.5; }
+.coming .coming-date { white-space: nowrap; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); padding-top: 13px; }
+.coming tr:last-child td { border-bottom: 0; }
+
+/* Cards in the new theme: the thesis in display type, field names as spaced monospace labels. */
+.card-thesis { border-width: 1px; border-left-width: 1px; border-radius: 14px; padding: 14px 16px; font-family: var(--font-display); font-size: 18px; font-weight: 500; line-height: 1.45; }
+.card-thesis-label { font-family: var(--font-mono); font-weight: 500; font-size: 10.5px; letter-spacing: .18em; }
+.thesis dl { gap: 10px 16px; font-size: 14px; }
+.thesis dt { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); padding-top: 3px; }
+.thesis dd { color: var(--text-secondary); line-height: 1.55; }
+.paper-result b { font-family: var(--font-display); font-size: 17px; }
+.tag.card-number { font-family: var(--font-mono); }
+.scores b { font-family: var(--font-mono); }
