@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTakeoverCard } from "@/lib/scout/deal-filter";
+import { dealKey, isTakeoverCard } from "@/lib/scout/deal-filter";
 
 describe("the Ideas page's Takeover filter", () => {
   it("finds cards whose headline is about a takeover, buyout or merger", () => {
@@ -26,5 +26,9 @@ describe("the Ideas page's Takeover filter", () => {
       "YouTube host plans to buy Leidos and hold it; stock is beating a falling market",
       "Starbucks hires banks to sell its Japan business; may free cash",
     ]) expect(isTakeoverCard(t), t).toBe(false);
+  });
+  it("keeps the cards Vadim checked out of it, whatever their headline says", () => {
+    expect(dealKey({ id: 873, title: "Mattel takeover talk may lift rival Hasbro's shares, though evidence is thin" })).toBe("other");
+    expect(dealKey({ id: 1067, title: "AstraZeneca reportedly near $10.5 billion Rhythm buyout; Rhythm shares could rise" })).toBe("takeover");
   });
 });

@@ -10,4 +10,9 @@ export function isTakeoverCard(title: string): boolean {
 }
 
 export const DEAL_OPTIONS = [{ value: "takeover", label: "Takeover or merger" }, { value: "other", label: "Not a deal" }];
-export const dealKey = (title: string) => (isTakeoverCard(title) ? "takeover" : "other");
+/**
+ * Cards Vadim checked whose headline names a deal but whose thesis is not about one (a rival's bid, a merger that
+ * already closed, regulator fees, a bad print, "could be next" talk). Display only, like the filter itself.
+ */
+export const NOT_TAKEOVER = new Set([186, 332, 396, 498, 715, 825, 856, 868, 873]);
+export const dealKey = (c: { id: number; title: string }) => (!NOT_TAKEOVER.has(c.id) && isTakeoverCard(c.title) ? "takeover" : "other");

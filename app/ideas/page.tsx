@@ -121,7 +121,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       options: PLAYERS.flatMap((pl) => (pl === "scout_filings" ? Object.keys(FILINGS_PARTS) : [pl])).filter((k) => cards.some((c) => hideKeyOf(c) === k))
         .map((k) => ({ value: k, label: k in FILINGS_PARTS ? FILINGS_PARTS[k] : PLAYER_LABEL[k as Player].replace(/^Scout · /, "") })) },
     // Your bot's ideas by platform (YouTube, Reddit, Discord, ...); ticking one shows only those inbox cards.
-    { param: "deal", title: "Takeover", options: DEAL_OPTIONS, keyOf: (c) => dealKey(c.title) },
+    { param: "deal", title: "Takeover", options: DEAL_OPTIONS, keyOf: dealKey },
     { param: "platform", title: "Inbox platform", keyOf: platformOf,
       options: [...new Set(cards.map(platformOf).filter((x) => x))].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))).map((k) => ({ value: k, label: k })) },
   ];
