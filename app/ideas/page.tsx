@@ -184,8 +184,8 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <span id="cards" />
       {/* All the filters fold away (remembered); tick any number per group, then Apply. */}
       <IdeasFilters days={String(days)} sort={sort} rev={rev} sorts={SORTS} groups={filterGroups} summary={summary} keep={{ penny: sp.penny ?? "" }} />
-      <PerDayBars days={byDay} title="Ideas per day, last 30 days" />
-      <PerDayBars days={promotedByDay} title="Promoted ideas per day, last 30 days" unit="promoted idea" />
+      <PerDayBars days={byDay} title="Cards per day, last 30 days" unit="card" />
+      <PerDayBars days={promotedByDay} title="Promoted cards per day, last 30 days" unit="promoted card" />
       {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
       {sort === "stock" && (
         <section className="card">
