@@ -24,6 +24,7 @@ describe("the Ideas page's Takeover filter", () => {
       "Cleveland-Cliffs finance chief buys 100,000 shares as stock slides 20%",
       "Half of IonQ's sales growth comes from a bought chip factory, not quantum computing",
       "Medline's private equity owners keep selling stock; shares may lag",
+      "YouTube host plans to buy Leidos and hold it; stock is beating a falling market",
     ]) expect(isTakeoverCard(t), t).toBe(false);
   });
 });
