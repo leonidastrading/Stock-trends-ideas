@@ -28,7 +28,11 @@ describe("the Ideas page's Takeover filter", () => {
     ]) expect(isTakeoverCard(t), t).toBe(false);
   });
   it("keeps the cards Vadim checked out of it, whatever their headline says", () => {
-    expect(dealKey({ id: 873, title: "Mattel takeover talk may lift rival Hasbro's shares, though evidence is thin" })).toBe("other");
-    expect(dealKey({ id: 1067, title: "AstraZeneca reportedly near $10.5 billion Rhythm buyout; Rhythm shares could rise" })).toBe("takeover");
+    expect(dealKey({ id: 873, title: "Mattel takeover talk may lift rival Hasbro's shares, though evidence is thin", direction: "long" })).toBe("other");
+    expect(dealKey({ id: 1067, title: "AstraZeneca reportedly near $10.5 billion Rhythm buyout; Rhythm shares could rise", direction: "long" })).toBe("takeover");
+  });
+  it("takes longs only: no buyer shorts, no betting a rumor pop will fade", () => {
+    expect(dealKey({ id: 343, title: "CrowdStrike agrees to buy Zscaler with its own stock; buyer's shares may lag", direction: "short" })).toBe("other");
+    expect(dealKey({ id: 411, title: "Cognizant rises on reported talks to buy parts of S&P Global; may fade", direction: "short" })).toBe("other");
   });
 });
