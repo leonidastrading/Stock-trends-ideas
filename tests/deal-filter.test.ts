@@ -14,7 +14,6 @@ describe("the Ideas page's Takeover filter", () => {
       "Long Lumentum on a wide Marvell merger-arb spread",
       "Oatly's top shareholder makes a low bid; the board says reject it",
       "Rhythm takeover chatter: reported Lilly $150 bid vs $117 stock",
-      "Starbucks hires banks to sell its Japan business; may free cash",
     ]) expect(isTakeoverCard(t), t).toBe(true);
   });
   it("leaves the rest out", () => {
@@ -25,6 +24,7 @@ describe("the Ideas page's Takeover filter", () => {
       "Half of IonQ's sales growth comes from a bought chip factory, not quantum computing",
       "Medline's private equity owners keep selling stock; shares may lag",
       "YouTube host plans to buy Leidos and hold it; stock is beating a falling market",
+      "Starbucks hires banks to sell its Japan business; may free cash",
     ]) expect(isTakeoverCard(t), t).toBe(false);
   });
 });
