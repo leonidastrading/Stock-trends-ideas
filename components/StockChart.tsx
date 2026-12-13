@@ -20,7 +20,8 @@ const RANGE_REV = 2;
 const PREFS_KEY = "scout-chart-prefs";
 const MA_COLORS: Record<number, string> = { 20: "#e8a33d", 50: "#3987e5", 200: "#b36bd9" };
 
-const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+/** A colour from the chart's own box (globals.css .scout-chart keeps the chart's colours as they were before the 13 Dec theme). */
+const css = (name: string, fallback: string, el?: Element | null) => getComputedStyle(el ?? document.documentElement).getPropertyValue(name).trim() || fallback;
 const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const weekday = (d: string) => ![0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 const plusDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
@@ -99,7 +100,8 @@ export default function StockChart({ symbol, tvSymbol, height = 680, entry, line
     (async () => {
       const lib = await import("lightweight-charts");
       if (dead || !host.current) return;
-      const text = css("--text-secondary", "#555"), grid = css("--grid", "#eee"), pos = css("--pos", "#067647"), neg = css("--neg", "#b42318"), warn = css("--warn", "#b54708"), accent = css("--accent", "#2a78d6"), muted = css("--text-muted", "#888");
+      const at = host.current;
+      const text = css("--text-secondary", "#555", at), grid = css("--grid", "#eee", at), pos = css("--pos", "#067647", at), neg = css("--neg", "#b42318", at), warn = css("--warn", "#b54708", at), accent = css("--accent", "#2a78d6", at), muted = css("--text-muted", "#888", at);
       const bars = prefs.weekly ? toWeekly(res.bars) : res.bars;
       const last = bars[bars.length - 1][0];
       // The bar a date belongs to: its week, the next trading day (a filing made on a weekend), or a future weekday.

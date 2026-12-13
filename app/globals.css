@@ -786,3 +786,12 @@ nav .brand { font-family: var(--font-display); font-size: 17px; letter-spacing: 
 .paper-result b { font-family: var(--font-display); font-size: 17px; }
 .tag.card-number { font-family: var(--font-mono); }
 .scores b { font-family: var(--font-mono); }
+
+/* The scout's price chart keeps its colours from before the theme (Vadim: "keep the chart colors as before"):
+   the old dark greys and its green, red, blue and amber. StockChart.tsx reads these from the chart's own box. */
+.scout-chart {
+  --surface-0: #121211; --surface-1: #1a1a19; --border: #2f2f2d; --grid: #262624;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #94938b;
+  --accent: #3987e5; --pos: #4cc38a; --neg: #f2706b; --warn: #f5a524;
+  background: #141414; border-radius: 10px;
+}
