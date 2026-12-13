@@ -248,6 +248,18 @@ export async function cardTickersSince(days: number): Promise<CardTickers[]> {
 }
 
 /**
+ * The Ideas page's "Thesis words" filter: ids of the last `days` days' cards whose title or thesis has any of the
+ * comma-separated words or phrases, as whole words, any case ("CEO" finds "CEO" and "ceo's", not "Ceos" inside a word).
+ */
+export async function cardIdsWithWords(days: number, words: string): Promise<Set<number>> {
+  // Each part escaped, spaces as any spacing, and a word edge only where the part starts or ends with a letter or digit.
+  const parts = words.split(",").map((w) => w.trim()).filter(Boolean).map((w) => (/^\w/.test(w) ? "\\m" : "") + w.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&").replace(/\s+/g, "\\s+") + (/\w$/.test(w) ? "\\M" : ""));
+  if (!parts.length) return new Set();
+  const rows = await q(`SELECT id FROM cards WHERE created_at >= now() - ($1::int * interval '1 day') AND (title || ' ' || coalesce(card->>'thesis', '')) ~* $2`, [days, parts.join("|")]);
+  return new Set(rows.map((r) => Number(r.id)));
+}
+
+/**
  * Dated catalysts on open paper tracks from `today` through the next `days` days, read straight from the columns
  * (no full cards): what Home's "Coming up" list shows. The same cards as calendar.ts upcomingCatalysts over cardsSince(120).
  */

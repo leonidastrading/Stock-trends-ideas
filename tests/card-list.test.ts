@@ -64,3 +64,19 @@ describe("the Ideas list's light rows", () => {
     expect(got[0]).toMatchObject({ ticker: "HUBB", direction: "long", what: sampleCard().catalyst.what, title: sampleCard().title });
   });
 });
+
+describe("the Ideas page's Thesis words filter", () => {
+  it("finds cards whose title or thesis has any of the words, as whole words, any case", async () => {
+    const v = await store.ensureVersion("h", "m", "high", {});
+    const add = async (title: string, thesis: string) => (await store.insertCard({ versionId: v.id, origin: "human", card: sampleCard({ title, thesis }), model: "m", modelServed: null, prompt: "p", replyText: "r", usage: null, costUsd: null, status: "promoted", gateNotes: [], catalystDate: null, rankScore: 1 })).id;
+    const ceo = await add("Founder steps down", "The new ceo's first call: a $2 billion buyback.");
+    const cfo = await add("CFO buys 10,000 shares", "Insider buying after the drop.");
+    const none = await add("Ceos Corp wins contract", "A large order (no officer change).");
+    const ids = await store.cardIdsWithWords(7, "CEO");
+    expect(ids.has(ceo)).toBe(true);
+    expect(ids.has(none)).toBe(false);
+    expect(await store.cardIdsWithWords(7, "ceo, cfo")).toEqual(new Set([ceo, cfo]));
+    expect(await store.cardIdsWithWords(7, "billion  buyback")).toEqual(new Set([ceo]));
+    expect(await store.cardIdsWithWords(7, "(no")).toEqual(new Set([none]));
+  });
+});

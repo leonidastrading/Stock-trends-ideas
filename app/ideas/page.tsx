@@ -47,7 +47,7 @@ const PAGE = 10;
 /** Where a card came from, in words: the desk or person, and the story / document / signal behind it. */
 /** The "From:" line: where the idea came from (and a link to it), what it was, and whose score it counts for. */
 
-type SP = { days?: string; source?: string; hide?: string; platform?: string; deal?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
+type SP = { days?: string; source?: string; hide?: string; platform?: string; deal?: string; words?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
 
 export default async function IdeasPage({ searchParams }: { searchParams: Promise<SP> }) {
   if (!hasDatabase()) return <SetupNotice />;
@@ -69,11 +69,14 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
     hide: many(sp.hide, (x) => (PLAYERS as readonly string[]).includes(x) || x in FILINGS_PARTS),
     platform: many(sp.platform, (x) => /^[A-Za-z ]{1,20}$/.test(x)),
   };
+  // Thesis words: any of the comma-separated words or phrases in the card's title or thesis.
+  const words = (sp.words ?? "").trim().slice(0, 200);
   const joined = (k: string) => (sel[k].size ? [...sel[k]].join(",") : undefined);
-  const params: Record<string, string | undefined> = { days: days === 7 ? undefined : String(days), sort: sort === "best" ? undefined : sort, rev: rev ? "1" : undefined, ...Object.fromEntries(Object.keys(sel).map((k) => [k, joined(k)])), penny: sp.penny, page: sp.page };
+  const params: Record<string, string | undefined> = { days: days === 7 ? undefined : String(days), sort: sort === "best" ? undefined : sort, rev: rev ? "1" : undefined, ...Object.fromEntries(Object.keys(sel).map((k) => [k, joined(k)])), words: words || undefined, penny: sp.penny, page: sp.page };
 
   // The list is filtered and sorted on light rows (no card text); the full card is read only for the ten on the page.
   const [cards, terms, tracks, fb, recent] = await Promise.all([store.cardListSince(days), store.cardTermsSince(days), store.allTracks(), store.latestFeedback(), store.cardBriefsSince(120)]);
+  const withWords = words ? await store.cardIdsWithWords(days, words) : null;
   // No shorts under $5: such cards stay in the log but are hidden unless asked for (older cards checked at today's price).
   const showPenny = sp.penny === "1";
   const shortSyms = [...new Set(cards.filter((c) => c.direction === "short").map((c) => c.primaryTicker))];
@@ -127,7 +130,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
 
   // One list of every card in the window: filtered by source and status, sorted, 10 a page.
   const wantedId = Number(sp.card);
-  const base = cards.filter((c) => (!repeats.has(c.id) || c.id === wantedId) && (showPenny || !penny.has(c.id) || c.id === wantedId));
+  const base = cards.filter((c) => (!withWords || withWords.has(c.id) || c.id === wantedId) && (!repeats.has(c.id) || c.id === wantedId) && (showPenny || !penny.has(c.id) || c.id === wantedId));
   // A catalyst still to come, else none (those go last in either order).
   const due = (c: { catalystDate: string | null }) => (c.catalystDate && c.catalystDate >= today ? c.catalystDate : null);
   const flip = rev ? -1 : 1;
@@ -164,6 +167,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   }));
   // What is filtered, in words, for the folded filters line.
   const summary = [periodLabel(days), (() => { const x = SORTS.find((o) => o.value === sort)!; return `${x.label}: ${(rev ? x.rev : x.fwd).toLowerCase()}`; })(),
+    words ? `thesis words: ${words}` : "",
     ...GROUPS.filter((g) => sel[g.param].size).map((g) => `${g.exclude ? "hiding" : g.title.toLowerCase()}: ${g.options.filter((o) => sel[g.param].has(o.value)).map((o) => o.label).join(g.exclude ? " and " : " or ")}`),
     `${rows.length} card${rows.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 
@@ -186,7 +190,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       </details>
       <span id="cards" />
       {/* All the filters fold away (remembered); tick any number per group, then Apply. */}
-      <IdeasFilters days={String(days)} sort={sort} rev={rev} sorts={SORTS} groups={filterGroups} summary={summary} keep={{ penny: sp.penny ?? "" }} />
+      <IdeasFilters days={String(days)} sort={sort} rev={rev} sorts={SORTS} groups={filterGroups} words={words} summary={summary} keep={{ penny: sp.penny ?? "" }} />
       <PerDayBars days={byDay} title="Cards per day, last 30 days" unit="card" />
       <PerDayBars days={promotedByDay} title="Promoted cards per day, last 30 days" unit="promoted card" />
       {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
