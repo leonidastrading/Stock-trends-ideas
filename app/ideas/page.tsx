@@ -191,15 +191,10 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <span id="cards" />
       {/* All the filters fold away (remembered); tick any number per group, then Apply. */}
       <IdeasFilters days={String(days)} sort={sort} rev={rev} sorts={SORTS} groups={filterGroups} words={words} summary={summary} keep={{ penny: sp.penny ?? "" }} />
-      {sorted.length > 0 && (
-        <form method="post" action="/api/export" className="small" style={{ margin: "6px 0 10px" }}>
-          <input type="hidden" name="ids" value={sorted.map((c) => c.id).join(",")} />
-          <button type="submit" className="chip">Download these {sorted.length} card{sorted.length === 1 ? "" : "s"} (CSV)</button>
-        </form>
-      )}
+      {sorted.length > 0 && <CsvDownload ids={sorted.map((c) => c.id)} label={`Download these ${sorted.length} card${sorted.length === 1 ? "" : "s"} (CSV)`} />}
       <PerDayBars days={byDay} title="Cards per day, last 30 days" unit="card" />
       <PerDayBars days={promotedByDay} title="Promoted cards per day, last 30 days" unit="promoted card" />
-      {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
+      {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a> <CsvDownload inline ids={cards.filter((c) => penny.has(c.id)).map((c) => c.id)} label="Download them (CSV)" /></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
       {sort === "stock" && (
         <section className="card">
           <h2>Stocks by number of cards, {periodLabel(days).toLowerCase()}</h2>
@@ -252,5 +247,15 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       <Pager params={params} name="page" page={page.page} pages={page.pages} total={page.total} label="cards" hash="#cards" />
 
     </>
+  );
+}
+
+/** A button that downloads the given cards (in this order) as the card export's CSV. */
+function CsvDownload({ ids, label, inline }: { ids: number[]; label: string; inline?: boolean }) {
+  return (
+    <form method="post" action="/api/export" className="small" style={inline ? { display: "inline" } : { margin: "6px 0 10px" }}>
+      <input type="hidden" name="ids" value={ids.join(",")} />
+      <button type="submit" className="chip">{label}</button>
+    </form>
   );
 }
