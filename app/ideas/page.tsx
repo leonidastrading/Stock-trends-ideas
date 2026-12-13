@@ -20,6 +20,7 @@ import { byStockCount, cardsPerStock, perDay } from "@/lib/scout/per-day";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { isPennyShort } from "@/lib/scout/card";
 import { profilesForCards, shortPct, SIZE_KEYS, sizeKey } from "@/lib/scout/card-profiles";
+import { DEAL_OPTIONS, dealKey } from "@/lib/scout/deal-filter";
 import { band, CONF_BANDS, SCORE_BANDS, SCORE_FILTERS, SHORT_BANDS, type ScoreParam } from "@/lib/scout/idea-bands";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +47,7 @@ const PAGE = 10;
 /** Where a card came from, in words: the desk or person, and the story / document / signal behind it. */
 /** The "From:" line: where the idea came from (and a link to it), what it was, and whose score it counts for. */
 
-type SP = { days?: string; source?: string; hide?: string; platform?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
+type SP = { days?: string; source?: string; hide?: string; platform?: string; deal?: string; status?: string; sort?: string; rev?: string; conf?: string; cap?: string; short?: string; dir?: string; penny?: string; page?: string; card?: string } & Partial<Record<ScoreParam, string>>;
 
 export default async function IdeasPage({ searchParams }: { searchParams: Promise<SP> }) {
   if (!hasDatabase()) return <SetupNotice />;
@@ -59,6 +60,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   const sel: Record<string, Set<string>> = {
     dir: many(sp.dir, (x) => x === "long" || x === "short"),
     status: many(sp.status, (x) => x in STATUS_RANK),
+    deal: many(sp.deal, (x) => DEAL_OPTIONS.some((o) => o.value === x)),
     conf: many(sp.conf, (x) => CONF_BANDS.some((b) => b.key === x)),
     cap: many(sp.cap, (x) => SIZE_KEYS.some((s) => s.key === x) || x === "unknown"),
     short: many(sp.short, (x) => SHORT_BANDS.some((b) => b.key === x)),
@@ -116,6 +118,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       options: PLAYERS.flatMap((pl) => (pl === "scout_filings" ? Object.keys(FILINGS_PARTS) : [pl])).filter((k) => cards.some((c) => hideKeyOf(c) === k))
         .map((k) => ({ value: k, label: k in FILINGS_PARTS ? FILINGS_PARTS[k] : PLAYER_LABEL[k as Player].replace(/^Scout · /, "") })) },
     // Your bot's ideas by platform (YouTube, Reddit, Discord, ...); ticking one shows only those inbox cards.
+    { param: "deal", title: "Takeover", options: DEAL_OPTIONS, keyOf: (c) => dealKey(c.title) },
     { param: "platform", title: "Inbox platform", keyOf: platformOf,
       options: [...new Set(cards.map(platformOf).filter((x) => x))].sort((a, b) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))).map((k) => ({ value: k, label: k })) },
   ];
