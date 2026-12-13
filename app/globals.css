@@ -762,8 +762,7 @@ nav .brand { font-family: var(--font-display); font-size: 17px; letter-spacing: 
 .side .nav-link { color: var(--text-secondary); text-decoration: none; border-radius: 9px; }
 .side .nav-link:hover { color: var(--text-primary); background: rgba(59, 180, 230, .06); }
 .nav-link.active { color: var(--text-primary); background: rgba(59, 180, 230, .12); box-shadow: inset 2px 0 0 var(--brand-a); }
-.nav-badge { background: var(--grad); color: #05080F; }
-.side-dot { background: var(--brand-a); box-shadow: 0 0 8px var(--brand-a); }
+/* The menu's "new" counts and dot stay red, as before the theme (Vadim: "bring back the red dots"). */
 
 /* Movable blocks (Home) */
 .mv-bar { background: #0C1320; border-color: var(--border); border-radius: 16px 16px 0 0; padding: 6px 8px 6px 14px; }
