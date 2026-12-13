@@ -565,7 +565,7 @@ async function PaperCurve() {
   const [profiles, excursions] = await Promise.all([profilesForCards(cards).catch(() => new Map()), store.callExcursions().catch(() => new Map<number, store.CallExcursion>())]);
   const trades = data.trades.map((t0) => {
     const x = excursions.get(t0.cardId);
-    const t = { ...t0, maxGainPct: x?.x?.maxGainPct ?? null, maxGainDate: x?.x?.maxGainDate ?? null };
+    const t = { ...t0, maxGainPct: x?.x?.maxGainPct ?? null, maxGainDate: x?.x?.maxGainDate ?? null, maxLossPct: x?.x?.maxLossPct ?? null, maxLossDate: x?.x?.maxLossDate ?? null };
     const c = cardOf.get(t.cardId);
     if (!c) return t;
     const pr = profiles.get(c.id);

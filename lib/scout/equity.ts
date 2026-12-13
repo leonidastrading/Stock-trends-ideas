@@ -21,7 +21,7 @@ export interface TradeRow {
   exitDate: string | null; exitPrice: number | null; exitReason: string | null; dueDate: string | null;
   closed: boolean; ret: number; pnl: number; pnlVsSpy: number | null; note: string | null;
   /** The best the trade reached since entry (intraday high for a long, low for a short), % signed, and its date: from call_excursions. */
-  maxGainPct?: number | null; maxGainDate?: string | null;
+  maxGainPct?: number | null; maxGainDate?: string | null; maxLossPct?: number | null; maxLossDate?: string | null;
   /** The card's own filter values (filled by the page): card status, sector, kind, and the Ideas bands (conf, cap, short, nov, mat, evi, early, rank). */
   keys?: Record<string, string>;
 }
