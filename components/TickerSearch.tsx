@@ -104,7 +104,7 @@ export default function TickerSearch() {
               else if (e.key === "ArrowUp") { e.preventDefault(); setHi((h) => Math.max(h - 1, -1)); }
               else if (e.key === "Escape") setOpen(false);
             }}
-            placeholder="Ticker, company, card number or a list: NVDA, nvidia, #102, AFRM, CAKE, FXI…" aria-label="Ticker, company, card number or a list of tickers" autoComplete="off" role="combobox" aria-expanded={open && sugs.length > 0} style={{ width: 440, maxWidth: "100%" }} />
+            placeholder="Ticker, company, card number or a list: NVDA, nvidia, #102, AFRM, CAKE, FXI…" aria-label="Ticker, company, card number or a list of tickers" autoComplete="off" role="combobox" aria-expanded={open && sugs.length > 0} style={{ width: "100%" }} />
           {open && sugs.length > 0 && (
             <ul className="suggest" role="listbox">
               {sugs.map((s, i) => (

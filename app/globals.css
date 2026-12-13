@@ -794,3 +794,11 @@ nav .brand { font-family: var(--font-display); font-size: 17px; letter-spacing: 
   --accent: #3987e5; --pos: #4cc38a; --neg: #f2706b; --warn: #f5a524;
   background: #141414; border-radius: 10px;
 }
+
+/* Phones: the search box fits its card, and a 30-day bar chart labels every other bar in smaller figures so they do not run together. */
+.ticker-search .suggest-wrap { flex: 1 1 240px; min-width: 0; max-width: 440px; }
+.perday-n { white-space: nowrap; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .perday-n { font-size: 8px !important; }
+  .perday-odd { visibility: hidden; }
+}
