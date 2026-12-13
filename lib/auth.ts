@@ -41,8 +41,8 @@ export function checkBasicAuth(header: string | null, env: Record<string, string
   return authUser(header, env) !== null;
 }
 
-/** What the second login may send besides reading: its own Favorites, and questions to the scout (its own chats). */
-const VIEWER_POSTS = new Set(["/api/favorites", "/api/chat"]);
+/** What the second login may send besides reading: its own Favorites, questions to the scout (its own chats), and the Ideas page's CSV download (a read). */
+const VIEWER_POSTS = new Set(["/api/favorites", "/api/chat", "/api/export"]);
 
 /**
  * What the second login may do: read any page or data (GET), star or unstar a card on its own Favorites, and chat
