@@ -13,6 +13,7 @@ import { toEt } from "@/lib/time";
 import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
 import { droppedRepeatCounts } from "@/lib/scout/scored";
+import { heldBackResult, heldBackStats } from "@/lib/scout/held-back";
 import { repeatCards } from "@/lib/scout/dedupe";
 import { boardLines, byKind, byVerdict, calibration, LATE_REASONS, lateReason, MOVE_BANDS, moveBand, moveToward, PLAYER_LABEL, PLAYERS, playerOf, playerTerm, score, splitBy, splitMarked, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type MarkedRow, type Round, type SplitRow } from "@/lib/scout/scoreboard";
 import { ruleRows } from "@/lib/scout/rule-books";
@@ -224,6 +225,14 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   };
   const neverSummary = neverBy(neverRows);
   const neverLatest = neverRows.slice().sort((a, b) => b.c.id - a.c.id).slice(0, 60);
+  // Held-back cards (no paper track) on their recorded entry, read at their time limit like a track: never scored, not in the book.
+  const heldCards = cards.filter((c) => c.status === "not_promoted" && !tracks.some((t) => t.cardId === c.id) && entryOfCall.has(c.id));
+  const heldToday = toEt(new Date()).date;
+  const heldFrom = heldCards.map((c) => entryOfCall.get(c.id)!.entryDate).sort()[0];
+  const heldBars = heldFrom ? await store.loadBars([...new Set(heldCards.map((c) => entryOfCall.get(c.id)!.symbol))], heldFrom, heldToday).catch(() => []) : [];
+  const heldBarsOf = new Map<string, typeof heldBars>();
+  for (const b of heldBars) heldBarsOf.set(b.symbol, [...(heldBarsOf.get(b.symbol) ?? []), b]);
+  const heldStats = heldBackStats(heldCards.map((c) => { const e = entryOfCall.get(c.id)!; return { player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], direction: c.direction, r: heldBackResult(e, c.timeLimitDays, heldBarsOf.get(e.symbol) ?? [], heldToday) }; }));
   // Reports only (lib/scout/what-if.ts): the pass mark for the frozen batch, and what-if checks on the calls in view and on every call.
   const facts = callFacts ?? [];
   const ranks = dayRanks(facts, (id) => cardById.get(id)?.rankScore ?? null);
@@ -477,6 +486,19 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
         <SplitTable title="Source" rows={byEverySource} />
         <h3 style={{ marginTop: "1rem" }}>By file</h3>
         <SplitTable title="File · version" rows={bySourceFile} />
+      </section>
+
+      <section className="card" id="held-back">
+        <h2>Held back by the gates: as if taken</h2>
+        <p className="small secondary">Cards the gates did not promote get no paper track, so they are not scored and are not in the book. Here each is read as if it had been taken: entry at the open after it was written, exit at the close on its time limit (or the latest close while it is still running), before costs and borrow. {heldCards.length} held-back cards with an entry.</p>
+        {heldStats.length ? <div className="table-wrap"><table>
+          <thead><tr><th>Player</th><th>Side</th><th className="num">Calls</th><th className="num">Closed</th><th className="num">Mean at time limit</th><th className="num">Right</th><th className="num">Mean so far (running)</th></tr></thead>
+          <tbody>{heldStats.map((s) => (
+            <tr key={`${s.player}|${s.side}`}><td>{s.player}</td><td className={s.side === "long" ? "pos" : "neg"}>{s.side === "long" ? "▲ long" : "▼ short"}</td><td className="num">{s.calls}</td><td className="num">{s.closed}</td>
+              <td className={`num ${(s.meanClosed ?? 0) >= 0 ? "pos" : "neg"}`}>{s.meanClosed === null ? "–" : `${(s.meanClosed * 100).toFixed(1)}%`}</td><td className="num">{s.shareRight === null ? "–" : `${Math.round(s.shareRight * 100)}%`}</td>
+              <td className={`num ${(s.meanOpen ?? 0) >= 0 ? "pos" : "neg"}`}>{s.meanOpen === null ? "–" : `${(s.meanOpen * 100).toFixed(1)}%`}</td></tr>
+          ))}</tbody>
+        </table></div> : <p className="small muted">None with a price since entry yet.</p>}
       </section>
 
       <section className="card" id="never-exited">

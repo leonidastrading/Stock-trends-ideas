@@ -122,6 +122,14 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
   // The paper result so far: the stock against SPY since the entry (open tracks use the live price).
   const spyNow = track?.entryPrice && !track.exitDate ? await quote("SPY").catch(() => null) : null;
   const result = track ? paperResult(track, q?.price ?? null, spyNow?.price ?? null) : null;
+  // A card held back by the gates has no paper track: its recorded entry (the next open) and result at its time limit, never scored.
+  const heldBack = !track && c.status === "not_promoted" && hasDatabase() ? await (async () => {
+    const st = await import("@/lib/scout/store");
+    const { entry } = await st.callOf(c.id);
+    if (!entry) return null;
+    const bars = await st.loadBars([entry.symbol], entry.entryDate, toEt(new Date()).date).catch(() => []);
+    return (await import("@/lib/scout/held-back")).heldBackResult(entry, c.timeLimitDays, bars, toEt(new Date()).date);
+  })().catch(() => null) : null;
   const company = k.tickers.find((t) => t.symbol === c.primaryTicker)?.company ?? null;
   // Warn when the symbol trades as something other than the company's stock (a reused ticker).
   const wrong = !!info?.name && (info.tradable === false || !!notCommon(info.name) || (!!company && !namesMatch(company, info.name)));
@@ -149,6 +157,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
         </div>
         <CardPdfLink cardId={c.id} />
         {gateReason(c.status, c.gateNotes) && <div className="small warn" style={{ marginTop: 4 }}><b>{c.status === "late" ? "Late" : "Not promoted"}:</b> {gateReason(c.status, c.gateNotes)}.</div>}
+        {heldBack && <div className="small" style={{ marginTop: 2 }}><span className="muted">Held back, so not scored. If taken at the next open (${heldBack.entryPrice.toFixed(2)} on {heldBack.entryDate}): </span>{heldBack.ret !== null ? <b className={heldBack.ret >= 0 ? "pos" : "neg"}>{pct(heldBack.ret * 100)} {heldBack.closed ? `at its time limit (${heldBack.exitDate})` : `through ${heldBack.exitDate}, time limit ${heldBack.deadlineDate}`}</b> : <span className="muted">no close since entry yet</span>}</div>}
         {track?.invalidatedAt && (
           <div className="invalidated-banner">
             <div className="invalidated-label">✗ INVALIDATED</div>
@@ -292,7 +301,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
       <CardFundamentals symbol={c.primaryTicker} />
       <div className="card-chart">
         <div className="small muted card-chart-head"><span>{c.primaryTicker} · chart</span><a href={chartUrl(c.primaryTicker)} target="_blank" rel="noreferrer">Open full chart →</a></div>
-        <StockChart card symbol={c.primaryTicker} tvSymbol={tvSymbol(c.primaryTicker, info?.exchange)} entry={track?.entryDate && track.entryPrice ? { date: track.entryDate, price: track.entryPrice, direction: track.direction, exitDate: track.exitDate, exitPrice: track.exitPrice, exitReason: track.exitReason, label: "scout entry", cardId: c.id } : { date: pendingEntryDay, price: null, direction: c.direction, label: "entry at the next open", cardId: c.id }} />
+        <StockChart card symbol={c.primaryTicker} tvSymbol={tvSymbol(c.primaryTicker, info?.exchange)} entry={track?.entryDate && track.entryPrice ? { date: track.entryDate, price: track.entryPrice, direction: track.direction, exitDate: track.exitDate, exitPrice: track.exitPrice, exitReason: track.exitReason, label: "scout entry", cardId: c.id } : heldBack ? { date: heldBack.entryDate, price: heldBack.entryPrice, direction: c.direction, ...(heldBack.closed ? { exitDate: heldBack.exitDate, exitPrice: heldBack.exitPrice, exitReason: "time_limit" } : { exitBy: heldBack.deadlineDate }), label: "held back: entry if taken (not scored)", cardId: c.id } : { date: pendingEntryDay, price: null, direction: c.direction, label: "entry at the next open", cardId: c.id }} />
       </div>
       <div className="actions">{actions}<CardInvestigate text={cardInvestigationText({ id: c.id, title: k.title, ticker: c.primaryTicker, company: info?.name ?? company, direction: c.direction, thesis, observation: k.observation, whyNotPriced: k.why_not_priced, unknowns: k.unknowns })} /><CardAsk cardId={c.id} symbol={c.primaryTicker} tickers={k.tickers.map((t) => t.symbol)} /></div>
       <Suspense fallback={null}><RecheckLine cardId={c.id} /></Suspense>
