@@ -35,6 +35,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "panelstudy": result = await import("@/lib/scout/panel-study").then(({ runPanelStudy }) => runPanelStudy(deps.data ?? null, deps.now)); break;
       case "upgrades": result = await import("@/lib/scout/upgrades").then(({ runUpgrades }) => runUpgrades(deps.data ?? null, deps.now)); break;
       case "driftlist": result = deps.data ? `drift list book: ${await import("@/lib/scout/drift-list").then(({ updateListBook }) => updateListBook(deps.data!, deps.now))}` : "drift list book: waiting for market data (Alpaca keys)"; break;
+      case "mgmtdoubt": result = await import("@/lib/scout/mgmt-doubt").then(({ runMgmtDoubt }) => runMgmtDoubt({ ...deps, startBy: Date.now() + 180_000, finishBy: Date.now() + 270_000 })); break;
       case "prdesk": result = await import("@/lib/scout/pr-desk").then(({ runPrDesk }) => runPrDesk({ data: deps.data ?? null, now: deps.now })); break;
       case "filingcheck": result = await import("@/lib/scout/primary").then(async ({ filingCheck }) => filingCheck({ data: deps.data ?? null, env: deps.env, now: deps.now }, async () => (await import("@/lib/scout/stories")).runStories({ ...deps, startBy: Date.now() + 150_000 }, 2, { primaryOnly: true }))); break;
       case "longterm": {

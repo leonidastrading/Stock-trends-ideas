@@ -191,3 +191,57 @@ describe("watch-list upkeep", () => {
     expect(await store.cardsForSymbol("ZZZZ")).toEqual([]);
   });
 });
+
+describe("a desk's fixed terms (the management-doubt desk)", () => {
+  const on = (symbol: string, direction: "long" | "short") => JSON.stringify(sampleCard({ direction, time_limit_days: 90, tickers: [{ ...sampleCard().tickers[0], symbol }] }));
+  const fixed = (watchOnly: string | null = null) => ({ direction: "short" as const, timeLimitDays: 60, notes: ["mgmt-doubt: unplanned exit: the CEO left \"effective immediately\" with no successor."], watchOnly });
+  it("takes the short with a 60-day limit and the tag first; a long is no trade; watch only is logged but not promoted", async () => {
+    replies.push(on("KSS", "short"));
+    const r = await researchCandidate({ origin: "scout", term: "mgmt-doubt: KSS unplanned exit", kindHint: "event", tickersHint: ["KSS"], observation: null, proposedDirection: "short", fixed: fixed() }, deps);
+    expect(r.outcome).toBe("card");
+    if (r.outcome !== "card") return;
+    expect(r.card.card.time_limit_days).toBe(60);
+    expect(r.card.gateNotes[0]).toMatch(/^mgmt-doubt: unplanned exit/);
+    expect(r.card.status).not.toBe("not_promoted");
+
+    replies.push(on("ETSY", "long"));
+    const no = await researchCandidate({ origin: "scout", term: "mgmt-doubt: ETSY founder bet", kindHint: "event", tickersHint: ["ETSY"], observation: null, proposedDirection: "short", fixed: fixed() }, deps);
+    expect(no.outcome).toBe("rejected");
+    expect(no.outcome !== "card" && no.reason).toMatch(/^no trade: the research step would not take the short/);
+
+    replies.push(on("PTON", "short"));
+    const watch = await researchCandidate({ origin: "scout", term: "mgmt-doubt: PTON poached", kindHint: "event", tickersHint: ["PTON"], observation: null, fixed: fixed("40,000 shares to borrow, under 100,000") }, deps);
+    expect(watch.outcome === "card" && watch.card.status).toBe("not_promoted");
+    expect(watch.outcome === "card" && watch.card.gateNotes.join(" ")).toMatch(/not promoted: watch only \(40,000 shares to borrow/);
+    expect(watch.outcome === "card" && await store.getTrack(watch.card.id)).toBeNull();
+  });
+});
+
+describe("the management-doubt desk, one pass", () => {
+  it("screens the news, stops on takeover talk, and researches a qualifying exit into a tagged short (watch only without a borrow reading)", async () => {
+    const at = "2026-11-26T14:00:00Z";
+    const items: NewsItem[] = [
+      { id: 901, ts: at, headline: "Zeta Corp CEO resigns effective immediately; no successor named", summary: "The board said the chief executive resigned effective immediately and that no successor has been named.", symbols: ["ZETA"], source: "benzinga", url: "https://example.com/zeta" },
+      { id: 902, ts: at, headline: "Omega CEO steps down abruptly", summary: "", symbols: ["OMGA"], source: "benzinga", url: "https://example.com/omega" },
+    ];
+    const takeover: NewsItem = { id: 903, ts: "2026-11-20T14:00:00Z", headline: "Big Co nears deal to buy Omega; takeover talks", summary: "", symbols: ["OMGA"], source: "benzinga", url: "https://example.com/o2" };
+    const d: MarketData = { ...data, getNews: async (symbols) => (symbols.length === 0 ? items : symbols[0] === "OMGA" ? [takeover] : []), getSnapshots: async (s) => Object.fromEntries(s.map((x) => [x, { price: 40, at, prevClose: 41, sessionDate: null }])) };
+    const purposes: string[] = [];
+    const cm: CallModel = async ({ purpose }) => {
+      purposes.push(String(purpose));
+      const text = purpose === "mgmt_doubt"
+        ? JSON.stringify({ verdict: "card", grade: "unplanned exit", quote: "resigned effective immediately and that no successor has been named", reason: `The chief executive "resigned effective immediately and that no successor has been named."`, skip_reason: "" })
+        : JSON.stringify(sampleCard({ direction: "short", tickers: [{ ...sampleCard().tickers[0], symbol: "ZETA" }] }));
+      return { text, stopReason: "end_turn", modelServed: "m", usage: { input_tokens: 10, output_tokens: 10 }, costUsd: 0.01 };
+    };
+    const { runMgmtDoubt } = await import("@/lib/scout/mgmt-doubt");
+    const out = await runMgmtDoubt({ ...deps, data: d, callModel: cm, now: new Date("2026-11-26T16:00:00Z") });
+    expect(out).toMatch(/OMGA: no card \(takeover talk/);
+    expect(out).toMatch(/ZETA \(unplanned exit\): card #\d+, not_promoted \(watch only: no borrow reading from Schwab\)/);
+    expect(purposes).toEqual(["mgmt_doubt", "research"]);
+    const card = (await store.allCards()).find((c) => c.primaryTicker === "ZETA")!;
+    expect(card.direction).toBe("short");
+    expect(card.card.time_limit_days).toBe(60);
+    expect(card.gateNotes[0]).toMatch(/^mgmt-doubt: unplanned exit: The chief executive "resigned effective immediately/);
+  });
+});

@@ -61,6 +61,11 @@ export interface ResearchInput {
   from?: string;
   /** An imported idea's exact source (inbox file path and sha, uploaded document): stored with the card, never put in the prompt. */
   provenance?: import("./importer").FileProvenance;
+  /**
+   * A desk's fixed terms (the management-doubt desk): the card must take this side (any other answer is "no trade",
+   * no card), runs this many days, carries these notes first, and with `watchOnly` is logged but not promoted.
+   */
+  fixed?: { direction: "long" | "short"; timeLimitDays: number; notes: string[]; watchOnly?: string | null };
 }
 
 /** The latest price of a stock (snapshot, else the last daily close), or null. */
@@ -335,6 +340,15 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     }
   }
 
+  // A desk's fixed terms: its side or no trade, and its time limit.
+  if (input.fixed) {
+    if (card.direction !== input.fixed.direction) {
+      const reason = `no trade: the research step would not take the ${input.fixed.direction} (it wrote a ${card.direction}), so no card`;
+      return { outcome: "rejected", reason, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason }) };
+    }
+    card = { ...card, time_limit_days: input.fixed.timeLimitDays };
+  }
+
   // Each ticker must still mean the company named (symbols get reused: SATS was EchoStar, now a Strive preferred).
   const identity = await verifyTickers(card, deps);
   card = identity.card;
@@ -362,6 +376,8 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   }
   if (identity.notes.length) gated = { ...gated, notes: [...identity.notes, ...gated.notes] };
   if (factNotes.length) gated = { ...gated, notes: [...gated.notes, ...factNotes] };
+  if (input.fixed) gated = { ...gated, notes: [...input.fixed.notes, ...gated.notes] };
+  if (input.fixed?.watchOnly) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, `not promoted: watch only (${input.fixed.watchOnly})`] };
   // A fact check that failed holds the card back (fact-check.ts FACT_CHECK_REQUIRED).
   if (factFailed) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, (await import("./fact-check")).FACT_CHECK_FAILED_NOTE] };
   // The model chose a stock that does not trade (not listed, or the symbol is now something else): no card (unlisted.ts).

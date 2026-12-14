@@ -81,7 +81,7 @@ export const SCOUT = {
 
 /** The cheaper model for bulk reading and sorting. Research that writes cards, investigation reports, Dots, earnings cards and invalidation checks stay on the model in Settings. */
 export const LIGHT_MODEL = "claude-haiku-5-5";
-export const LIGHT_PURPOSES: readonly string[] = ["triage", "stories", "review", "inbox", "inbox_digest", "truth", "rumors", "rumor_check", "image_read", "filing_diff", "site_digest", "readthrough", "investigate_plan", "investigate_leads", "dots_scan", "themes"];
+export const LIGHT_PURPOSES: readonly string[] = ["triage", "stories", "review", "inbox", "inbox_digest", "truth", "rumors", "rumor_check", "image_read", "filing_diff", "site_digest", "readthrough", "investigate_plan", "investigate_leads", "dots_scan", "themes", "mgmt_doubt"];
 
 /**
  * The loss reviews run on a model at half the scout's price, from 11 Dec 2026 (Vadim, to cut the AI bill). The

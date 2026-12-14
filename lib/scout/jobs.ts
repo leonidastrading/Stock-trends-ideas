@@ -22,6 +22,7 @@ export const JOBS = {
   panelstudy: { everyMin: 360, about: "the FDA panel-vote study: prices each vote on file (about a minute), again weekly" },
   upgrades: { everyMin: 15, about: "Drift: broker upgrades to a buy rating, each a paper long from the moment it appears (no card)" },
   driftlist: { everyMin: 10, about: "Drift: a paper short for every setup from the moment it first appeared on the list (no card), and the entries and exits that are due" },
+  mgmtdoubt: { everyMin: 15, about: "Management doubt: fresh news of an unplanned chief executive or finance chief exit, a badly handled scandal or a founder's cash-burning bet, screened and researched into a 60-day short (tag mgmt-doubt); watch only when under $5 or hard to borrow" },
   preearnings: { everyMin: 60, about: "Calendar: warning signs on stocks reporting in the next five sessions (slide, unexplained drop, filing change, short idea, fall through takeover talk), and the reaction after each report" },
   prdesk: { everyMin: 4, about: "Press releases: new headlines from the wires and the news stream in the two daily windows, and each one's results an hour later and at the next two closes" },
   filingcheck: { everyMin: 5, about: "Story desk: the SEC's live 8-K list every five minutes; a material filing not read yet goes to the desk at once, without waiting for the 45-minute scan" },

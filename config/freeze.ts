@@ -43,14 +43,19 @@
  * buyer short had lost, 0 of 7); such a long is not made late by its 30-day jump or by the model calling the deal
  * obvious (INSM, MOD, RYTM, ZS, LITE, NSC were); a fact check that errors holds the card back (fact-check.ts
  * FACT_CHECK_REQUIRED; RYTM #1067 was promoted unchecked when Gemini's credits ran out).
+ * Re-frozen from 13 Dec 2026 (8:30 PM New York, 14 Dec UTC), at Vadim's instruction ("Add a new card type:
+ * management doubt short"): the management-doubt desk (lib/scout/mgmt-doubt.ts, MGMT_DOUBT): an unplanned chief
+ * executive or finance chief exit, a badly handled scandal or a founder's cash-burning bet becomes a 60-day short,
+ * tagged mgmt-doubt, with its reason quoted word for word and graded; no card on takeover talk, a 40% one-day fall or
+ * an open short on the stock; watch only under $5, under 100,000 shares to borrow or a fee over 10% a year.
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
   from: "2026-12-13",
-  /** The moment this freeze starts: the one from 12 Dec (18:50 UTC, commodity funds back) has ended. */
-  at: "2026-12-13T23:58:00Z",
-  codeHash: "da7033f55d4e30fbc43f549a4f0bf3432188afa72764ffd373e4ce23ed57017e",
-  note: "Frozen again on 13 Dec 2026 (7 PM New York), at Vadim's instruction (\"No buyer shorts and no betting a rumor pop will fade\"; \"yeah change the rules\"; the gates that hurt deal cards; \"make the gate block a card whenever the checker errors\"). Three changes: a short on a takeover or merger story (shorting the buyer, or betting a bid or rumor pop will fade) is logged but not promoted, and the research prompt says the trade in such a story is a long on the company being bought (every closed buyer short had lost, 0 of 7); a long on the company being bought is not made late by its 30-day jump or by the model calling the deal obvious; a fact check that errors or does not answer holds the card back instead of counting as a pass. Cards already written stay as they are.",
+  /** The moment this freeze starts: the one from 13 Dec (23:58 UTC, takeover shorts) has ended. */
+  at: "2026-12-14T00:22:00Z",
+  codeHash: "90ab4b3a71014687679ae3876f70b583f5557ecc19471cba45bcfd831b3d2cb5",
+  note: "Frozen again on 13 Dec 2026 (8:30 PM New York), at Vadim's instruction (\"Add a new card type: management doubt short\"). One change: a new desk, Scout · management doubt. Fresh news of an unplanned chief executive or finance chief exit (effective immediately, no successor, for cause, poached, an interim), management badly handling a scandal or crisis, or a founder-CEO's cash-burning bet is screened by a light AI, which may answer no trade and must quote the text word for word; it then becomes a short with a 60-day time limit, graded unplanned exit, scandal handling, poached, founder bet or other, and tagged mgmt-doubt. No card on takeover talk, a fall of more than 40% in one day on the news, or an open short on the stock from any player. Under $5, under 100,000 shares to borrow or a borrow fee over 10% a year (Schwab), the card is watch only: logged, not promoted, not tracked. Carries the 13 Dec rules on takeover shorts, deal longs and failed fact checks. Cards already written stay as they are.",
 } as const;

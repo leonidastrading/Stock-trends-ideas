@@ -19,6 +19,7 @@ import { callCost, modelFor } from "@/config/scout";
 import { RECHECK_PROMPT, RECHECK_SCHEMA } from "./recheck";
 import { BUBBLE_PROMPT, BUBBLE_SCHEMA } from "./bubbles";
 import { OLD_NEWS_PROMPT, OLD_NEWS_SCHEMA } from "./pr-desk";
+import { MGMT_DOUBT_PROMPT, MGMT_DOUBT_SCHEMA } from "./mgmt-doubt-rules";
 import { SITE_CHANGE_PROMPT, SITE_CHANGE_SCHEMA } from "./site-watch";
 import { TOP_NEWS_PROMPT, TOP_NEWS_SCHEMA } from "./top-news-prompt";
 import { CARD_JSON_SCHEMA } from "./card";
@@ -43,7 +44,7 @@ export interface ModelReply {
   costUsd: number | null;
 }
 
-export type Purpose = "research" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_filing" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink";
+export type Purpose = "research" | "mgmt_doubt" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_filing" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink";
 export type CallModel = (args: { model: string; effort: Effort; user: string; purpose?: Purpose; images?: Array<{ mediaType: string; data: string }> }) => Promise<ModelReply>;
 
 const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown> }> = {
@@ -69,6 +70,7 @@ const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown>
   themes: { system: THEMES_PROMPT, schema: THEMES_SCHEMA as unknown as Record<string, unknown> },
   site_change: { system: SITE_CHANGE_PROMPT, schema: SITE_CHANGE_SCHEMA as unknown as Record<string, unknown> },
   top_news: { system: TOP_NEWS_PROMPT, schema: TOP_NEWS_SCHEMA as unknown as Record<string, unknown> },
+  mgmt_doubt: { system: MGMT_DOUBT_PROMPT, schema: MGMT_DOUBT_SCHEMA as unknown as Record<string, unknown> },
   old_news: { system: OLD_NEWS_PROMPT, schema: OLD_NEWS_SCHEMA as unknown as Record<string, unknown> },
   bubbles: { system: BUBBLE_PROMPT, schema: BUBBLE_SCHEMA as unknown as Record<string, unknown> },
   recheck: { system: RECHECK_PROMPT, schema: RECHECK_SCHEMA as unknown as Record<string, unknown> },
