@@ -119,10 +119,13 @@ describe("short-squeeze gate", () => {
     expect(applyGates(short, m({})).status).toBe("promoted");
     const cheap = applyGates(short, m({ lastClose: 2.6 }));
     expect(cheap.status).toBe("not_promoted");
-    expect(cheap.notes.join(" ")).toMatch(/no shorts under \$5: \$2\.60 is under \$5/);
+    expect(cheap.notes.join(" ")).toMatch(/no shorts under \$10: \$2\.60 is under \$10/);
+    // From 14 Dec 2026 the floor is $10 (Vadim: "dont even make cards to short under $10").
+    expect(applyGates(short, m({ lastClose: 7.5 })).status).toBe("not_promoted");
+    expect(applyGates(short, m({ lastClose: 10 })).status).toBe("promoted");
     // The under-$5 note is added even when the card already failed another gate.
     const lateCheap = applyGates(short, m({ lastClose: 2.6, newsStories30d: 99 }));
-    expect(lateCheap.notes.join(" ")).toMatch(/no shorts under \$5/);
+    expect(lateCheap.notes.join(" ")).toMatch(/no shorts under \$10/);
     expect(applyGates(short, m({ stockMove5dPct: 26 })).notes.join(" ")).toMatch(/up 26\.0% in 5 days \(limit 25%\): squeeze risk/);
     expect(applyGates(short, m({ stockMove30dPct: 60 })).status).toBe("not_promoted");
     expect(applyGates(sampleCard({ direction: "long" }), m({ lastClose: 2.6, stockMove5dPct: 40 })).status).not.toBe("not_promoted");
@@ -134,7 +137,7 @@ describe("short-squeeze gate", () => {
     expect(applyGates(sampleCard({ direction: "short", title: "Viking Therapeutics jumps 13% on unconfirmed AbbVie buyout chatter; likely to fade" }), m({})).status).toBe("not_promoted");
     expect(applyGates(sampleCard({ direction: "long", title: "CrowdStrike reportedly in talks to buy Zscaler; Zscaler could climb further" }), m({})).status).toBe("promoted");
     // Under $5 keeps its own note.
-    expect(applyGates(sampleCard({ direction: "short", title: "Wendy's board rejects a buyout offer; rally may fade" }), m({ lastClose: 3 })).notes.join(" ")).toMatch(/no shorts under \$5/);
+    expect(applyGates(sampleCard({ direction: "short", title: "Wendy's board rejects a buyout offer; rally may fade" }), m({ lastClose: 3 })).notes.join(" ")).toMatch(/no shorts under \$10/);
   });
   it("a long on the company being bought is not late for its 30-day jump or for the deal being obvious; other longs still are", () => {
     const deal = (o: Partial<MeasuredLateness>, obvious = false) => applyGates(sampleCard({ direction: "long", title: "AstraZeneca reportedly near $10.5 billion Rhythm buyout; Rhythm shares could rise", lateness: { ...sampleCard().lateness, already_obvious: obvious } }), m(o));

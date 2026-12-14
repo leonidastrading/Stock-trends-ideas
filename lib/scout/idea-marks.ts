@@ -16,7 +16,7 @@ export const KIND_LABEL = {
   card: "Got a card",
   repeat: "Turned away: a repeat of a card in the last 14 days",
   no_evidence: "Turned away: no evidence found",
-  short_under_5: "Turned away: short under $5",
+  short_under_5: "Turned away: short under the price floor",
   no_trades: "Turned away: no real trades",
   no_price: "Turned away: no US price data",
   story_skipped: "Story desk passed on it",

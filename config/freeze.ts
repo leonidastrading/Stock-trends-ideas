@@ -48,14 +48,18 @@
  * executive or finance chief exit, a badly handled scandal or a founder's cash-burning bet becomes a 60-day short,
  * tagged mgmt-doubt, with its reason quoted word for word and graded; no card on takeover talk, a 40% one-day fall or
  * an open short on the stock; watch only under $5, under 100,000 shares to borrow or a fee over 10% a year.
+ * Re-frozen from 14 Dec 2026 (8:45 PM New York, 13 Dec), at Vadim's instruction ("dont even make cards to short under $10
+ * to save on credits"): the short price floor is $10, not $5 (SCOUT.minShortPrice): a proposed short under $10 is skipped
+ * before any AI call, a short card under $10 is not promoted, and the management-doubt desk drops a stock under $10 before
+ * its AI screen (it was watch only under $5).
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
-  from: "2026-12-13",
-  /** The moment this freeze starts: the one from 13 Dec (23:58 UTC, takeover shorts) has ended. */
-  at: "2026-12-14T00:22:00Z",
-  codeHash: "90ab4b3a71014687679ae3876f70b583f5557ecc19471cba45bcfd831b3d2cb5",
-  note: "Frozen again on 13 Dec 2026 (8:30 PM New York), at Vadim's instruction (\"Add a new card type: management doubt short\"). One change: a new desk, Scout · management doubt. Fresh news of an unplanned chief executive or finance chief exit (effective immediately, no successor, for cause, poached, an interim), management badly handling a scandal or crisis, or a founder-CEO's cash-burning bet is screened by a light AI, which may answer no trade and must quote the text word for word; it then becomes a short with a 60-day time limit, graded unplanned exit, scandal handling, poached, founder bet or other, and tagged mgmt-doubt. No card on takeover talk, a fall of more than 40% in one day on the news, or an open short on the stock from any player. Under $5, under 100,000 shares to borrow or a borrow fee over 10% a year (Schwab), the card is watch only: logged, not promoted, not tracked. Carries the 13 Dec rules on takeover shorts, deal longs and failed fact checks. Cards already written stay as they are.",
+  from: "2026-12-14",
+  /** The moment this freeze starts: the one from 14 Dec (00:22 UTC, the management-doubt desk) has ended. */
+  at: "2026-12-14T01:45:00Z",
+  codeHash: "3f133e5b2f8f41c2a6cecea40612fcce9133e16cdc0dd8d1096d580610e02dfb",
+  note: "Frozen again on 13 Dec 2026 (8:45 PM New York), at Vadim's instruction (\"dont even make cards to short under $10 to save on credits\"). One change: the price floor for shorts is $10, not $5. A short proposed on a stock under $10 is skipped before anything is spent on it; a short card on a stock under $10 is logged but not promoted and is hidden on Ideas; the management-doubt desk passes over a stock under $10 before its AI screen (it used to write a watch-only card under $5). Carries the 13 Dec rules and the management-doubt desk. Cards already written stay as they are.",
 } as const;

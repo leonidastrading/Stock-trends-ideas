@@ -52,7 +52,7 @@ export const SCOUT = {
   /** …and at least this multiple of the stock's own usual coverage (stories per 30 days over the 90 days before). */
   lateNewsVsUsual: 2,
   /** Shorts: never promoted under this price (often hard to borrow, costly, squeeze-prone)... */
-  minShortPrice: 5,
+  minShortPrice: 10,
   /** ...or after a run-up this large (30 days / 5 days): squeeze risk. */
   maxShortRunUp30dPct: 50,
   maxShortRunUp5dPct: 25,

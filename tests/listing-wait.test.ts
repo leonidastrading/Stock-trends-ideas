@@ -15,11 +15,12 @@ describe("cards waiting for their stock to list", () => {
     expect(waitingForListing({ ...ant, gateNotes: ["materiality: line is 3% of X revenue (gate: 10%)"] }, "2026-11-22")).toBe(false);
   });
 
-  it("runs the gates it skipped: materiality, and for shorts the $5 floor and the run-up limit", () => {
+  it("runs the gates it skipped: materiality, and for shorts the price floor ($10) and the run-up limit", () => {
     const card = (share: number | null, direction: "long" | "short" = "short") => ({ direction, card: { tickers: [{ symbol: "ANT", revenue_share_pct: share }] } }) as unknown as store.StoredCard;
     expect(gateNow(card(100), [bar("2026-11-19", 95), bar("2026-11-20", 88.48)])).toBeNull();
     expect(gateNow(card(5), [bar("2026-11-19", 95)])).toMatch(/materiality/);
-    expect(gateNow(card(100), [bar("2026-11-19", 4.5)])).toMatch(/under \$5/);
+    expect(gateNow(card(100), [bar("2026-11-19", 4.5)])).toMatch(/under \$10/);
+    expect(gateNow(card(100), [bar("2026-11-19", 7.5)])).toMatch(/under \$10/);
     expect(gateNow(card(100), [bar("2026-11-19", 50), bar("2026-11-20", 90)])).toMatch(/up 80\.0% since listing/);
     expect(gateNow(card(100, "long"), [bar("2026-11-19", 50), bar("2026-11-20", 90)])).toBeNull();
   });

@@ -203,13 +203,13 @@ export interface GateOptions {
 /** Earnings reaction desk: late when the stock has already moved this far in the trade's direction since the report. */
 export const EARNINGS_LATE_MOVE_PCT = 10;
 
-/** The gate note on a short under $5 (such cards are kept in the log but hidden from the Ideas list). */
-export const PENNY_SHORT_NOTE = "no shorts under $5";
+/** The gate note on a short under the price floor (kept in the log, hidden from the Ideas list); $5 until 14 Dec 2026, then $10. */
+export const PENNY_SHORT_NOTE = "no shorts under $";
 
-/** Pure: a card the scout must not suggest: a short on a stock under $5 (by its gate note, or the price when known). */
+/** Pure: a card the scout must not suggest: a short on a stock under the price floor (by its gate note, or the price when known). */
 export function isPennyShort(c: { direction: string; gateNotes: string[] }, price?: number | null): boolean {
   if (c.direction !== "short") return false;
-  if (c.gateNotes.some((n) => n.startsWith(PENNY_SHORT_NOTE) || /is under \$5\b/.test(n))) return true;
+  if (c.gateNotes.some((n) => n.startsWith(PENNY_SHORT_NOTE) || /is under \$\d+\b/.test(n))) return true;
   return price !== undefined && price !== null && price < SCOUT.minShortPrice;
 }
 
@@ -309,11 +309,11 @@ export function applyGates(input: Card, measured: MeasuredLateness, opts: GateOp
     else if (lateness.already_obvious) status = "late";
   }
   // Shorts that are impractical or dangerous to hold: cheap stocks and fresh run-ups (borrow cost, squeezes).
-  // No shorts under $5, whatever else the card failed (the note is what hides it from the Ideas list).
+  // No shorts under SCOUT.minShortPrice, whatever else the card failed (the note is what hides it from the Ideas list).
   const shortPx = measured.lastClose ?? null;
   if (input.direction === "short" && shortPx !== null && shortPx < SCOUT.minShortPrice) {
     status = "not_promoted";
-    notes.push(`${PENNY_SHORT_NOTE}: $${shortPx.toFixed(2)} is under $${SCOUT.minShortPrice} (hard and costly to borrow, prone to squeezes)`);
+    notes.push(`${PENNY_SHORT_NOTE}${SCOUT.minShortPrice}: $${shortPx.toFixed(2)} is under $${SCOUT.minShortPrice} (hard and costly to borrow, prone to squeezes)`);
   } else if (input.direction === "short" && isTakeoverCard(input.title)) {
     // No shorts on a takeover or merger story: the buyer, or a bet that a bid or rumor pop fades (deal-filter.ts NO_DEAL_SHORTS).
     status = "not_promoted";

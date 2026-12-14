@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { SCOUT } from "@/config/scout";
 import CardActions from "@/components/CardActions";
 import CardView from "@/components/CardView";
 import { CollapseAll } from "@/components/CardCollapse";
@@ -77,7 +78,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   // The list is filtered and sorted on light rows (no card text); the full card is read only for the ten on the page.
   const [cards, terms, tracks, fb, recent] = await Promise.all([store.cardListSince(days), store.cardTermsSince(days), store.allTracks(), store.latestFeedback(), store.cardBriefsSince(120)]);
   const withWords = words ? await store.cardIdsWithWords(days, words) : null;
-  // No shorts under $5: such cards stay in the log but are hidden unless asked for (older cards checked at today's price).
+  // No shorts under the price floor: such cards stay in the log but are hidden unless asked for (older cards checked at today's price).
   const showPenny = sp.penny === "1";
   const shortSyms = [...new Set(cards.filter((c) => c.direction === "short").map((c) => c.primaryTicker))];
   const noPx = {} as Record<string, { price: number }>;
@@ -194,7 +195,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
       {sorted.length > 0 && <CsvDownload ids={sorted.map((c) => c.id)} label={`Download these ${sorted.length} card${sorted.length === 1 ? "" : "s"} (CSV)`} />}
       <PerDayBars days={byDay} title="Cards per day, last 30 days" unit="card" />
       <PerDayBars days={promotedByDay} title="Promoted cards per day, last 30 days" unit="promoted card" />
-      {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a> <CsvDownload inline ids={cards.filter((c) => penny.has(c.id)).map((c) => c.id)} label="Download them (CSV)" /></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under $5 hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
+      {penny.size > 0 && <p className="small muted">{showPenny ? <>Showing {penny.size} short{penny.size === 1 ? "" : "s"} on stocks under ${SCOUT.minShortPrice} (the scout does not suggest these). <a href={hrefWith(params, { penny: undefined })}>Hide them</a> <CsvDownload inline ids={cards.filter((c) => penny.has(c.id)).map((c) => c.id)} label="Download them (CSV)" /></> : <>{penny.size} short{penny.size === 1 ? "" : "s"} on stocks under ${SCOUT.minShortPrice} hidden (the scout does not suggest these). <a href={hrefWith(params, { penny: "1" })}>Show</a></>}</p>}
       {sort === "stock" && (
         <section className="card">
           <h2>Stocks by number of cards, {periodLabel(days).toLowerCase()}</h2>

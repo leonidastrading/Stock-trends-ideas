@@ -10,7 +10,7 @@ const NOT_PROMOTED: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^materiality: no revenue-share estimate for (\S+)/, (m) => `no estimate of how much of ${m[1]}'s revenue the idea touches, so its size could not be checked`],
   [/^no US price data for (\S+)/, (m) => `${m[1]} has no US price data (not listed yet, or foreign), so it could not be tracked`],
   [/^short not promoted: (.+?);/, (m) => `a short after a run-up: ${m[1]}`],
-  [/^no shorts under \$5: \$([\d.]+)/, (m) => `a short on a $${m[1]} stock: under $5 is hard and costly to borrow, and prone to squeezes`],
+  [/^no shorts under \$(\d+): \$([\d.]+)/, (m) => `a short on a $${m[2]} stock: under $${m[1]} is hard and costly to borrow, and prone to squeezes`],
   [/^not promoted: (.+)/, (m) => m[1]],
 ];
 

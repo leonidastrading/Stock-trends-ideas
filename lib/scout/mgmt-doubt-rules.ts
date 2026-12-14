@@ -6,7 +6,7 @@ export type MgmtGrade = (typeof MGMT_GRADES)[number];
 
 /** The desk's rules (in the version fingerprint: a change here starts a new freeze). */
 export const MGMT_DOUBT = {
-  since: "2026-12-13", minPrice: 5, minBorrowShares: 100_000, maxBorrowFeePct: 10, maxOneDayDropPct: 40, timeLimitDays: 60,
+  since: "2026-12-13", minPrice: 10, minBorrowShares: 100_000, maxBorrowFeePct: 10, maxOneDayDropPct: 40, timeLimitDays: 60,
   takeoverLookDays: 30, lookHours: 26, readsPerRun: 6, cardsPerRun: 2, cardsPerDay: 6,
 } as const;
 

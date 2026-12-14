@@ -51,7 +51,7 @@ export interface ResearchInput {
   trigger?: Signal[];
   /** Results already gathered by the scan for this term (skips re-probing). */
   results?: SourceResult[];
-  /** The direction the desk proposes, when it proposes one: a short under $5 is skipped before any AI call. */
+  /** The direction the desk proposes, when it proposes one: a short under SCOUT.minShortPrice is skipped before any AI call. */
   proposedDirection?: "long" | "short";
   /** Earnings reaction desk: the stock's move since the close before the report (%), for that desk's lateness rule. */
   reactionPct?: number | null;
@@ -209,7 +209,7 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   const idle = await notTrading(deps.data, input.tickersHint[0], et.date);
   if (idle) return { outcome: "rejected", reason: idle, candidate: await store.addCandidate({ ...base, outcome: "rejected", reason: idle }) };
 
-  // No shorts under $5 (hard to borrow, squeeze-prone): a proposed one is skipped before anything is spent on it.
+  // No shorts under SCOUT.minShortPrice (hard to borrow, squeeze-prone): a proposed one is skipped before anything is spent on it.
   if (input.proposedDirection === "short") {
     const px = await lastPrice(deps.data, input.tickersHint[0], et.date);
     if (px !== null && px < SCOUT.minShortPrice) {

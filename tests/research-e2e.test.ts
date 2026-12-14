@@ -70,7 +70,7 @@ describe("research → card → track", () => {
     const cheap = { ...deps, data: { ...data, getSnapshots: async () => ({ MNTK: { price: 1.1, at: null, prevClose: 0.95, sessionDate: "2026-11-10" } }) } as MarketData };
     const r = await researchCandidate({ origin: "scout", term: "story: mntk guidance cut → MNTK", kindHint: "event", tickersHint: ["MNTK"], observation: null, proposedDirection: "short" }, cheap);
     expect(r.outcome).toBe("rejected");
-    if (r.outcome === "rejected") expect(r.reason).toMatch(/short under \$5: MNTK at \$1\.10/);
+    if (r.outcome === "rejected") expect(r.reason).toMatch(/short under \$10: MNTK at \$1\.10/);
     expect(prompts.length).toBe(before);
   });
 

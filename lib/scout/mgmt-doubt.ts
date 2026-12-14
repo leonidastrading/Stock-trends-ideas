@@ -84,10 +84,12 @@ export function mgmtLeads(items: NewsItem[], now: Date, cfg = MGMT_DOUBT): NewsI
     .sort((a, b) => b.ts.localeCompare(a.ts));
 }
 
-/** The checks that stop a card before any AI is paid: an open card on the stock's short side, takeover talk, a 40% day. */
+/** The checks that stop a card before any AI is paid: an open card on the stock's short side, a price under the floor, takeover talk, a 40% day. */
 export async function hardStops(data: MarketData, symbol: string, now: Date, newsTs: string, cfg = MGMT_DOUBT): Promise<string | null> {
   const open = (await store.allTracks()).find((t) => t.symbol === symbol && t.direction === "short" && !t.exitDate && !t.excluded);
   if (open) return `an open card already shorts ${symbol} (#${open.cardId})`;
+  const px = data.getSnapshots ? (await data.getSnapshots([symbol]).catch(() => ({})) as Record<string, { price: number }>)[symbol]?.price : undefined;
+  if (px && px < cfg.minPrice) return `$${px.toFixed(2)}, under $${cfg.minPrice}`;
   const news = await data.getNews([symbol], new Date(now.getTime() - cfg.takeoverLookDays * 86400_000), now, 200).catch(() => [] as NewsItem[]);
   const bid = news.find((n) => isTakeoverCard(n.headline));
   if (bid) return `takeover talk: "${bid.headline.slice(0, 120)}"`;
@@ -103,7 +105,7 @@ export async function hardStops(data: MarketData, symbol: string, now: Date, new
   return null;
 }
 
-/** Why the card can only be "watch only" (under $5, too few shares to borrow, or a fee over 10%), or null. */
+/** Why the card can only be "watch only" (under the price floor, too few shares to borrow, or a fee over 10%), or null. */
 export async function watchOnlyReason(data: MarketData, symbol: string, cfg = MGMT_DOUBT): Promise<string | null> {
   const snap = data.getSnapshots ? (await data.getSnapshots([symbol]).catch(() => ({})) as Record<string, { price: number }>)[symbol] : undefined;
   if (!snap?.price) return "no price for the stock";
@@ -171,7 +173,7 @@ export async function runMgmtDoubt(deps: ResearchDeps, cfg = MGMT_DOUBT): Promis
     const note = `${MGMT_TAG}: ${v.grade}: ${v.reason.slice(0, 400)}`;
     const r = await researchCandidate({
       origin: "scout", term, kindHint: "event", tickersHint: [sym], observation: null, trigger, context: mgmtContext(lead, v),
-      // Under $5 the card is watch only, not skipped: the research step is not told the side up front.
+      // Watch only (borrow), not skipped: the research step is not told the side up front.
       proposedDirection: watchOnly ? undefined : "short",
       fixed: { direction: "short", timeLimitDays: cfg.timeLimitDays, notes: [note], watchOnly },
     }, deps);
