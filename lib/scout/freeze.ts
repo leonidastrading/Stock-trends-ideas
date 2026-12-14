@@ -16,6 +16,8 @@ export async function ensureFreeze(current: { id: number }, today: string): Prom
   const latest = all.at(-1);
   if (latest && freezeStands(latest.frozenAt, FREEZE.from, (FREEZE as { at?: string }).at)) return latest.versionId;
   if (today < FREEZE.from) return latest?.versionId ?? null;
+  // Two runs starting at once both saw no row and recorded the freeze twice (rows 27 and 28, 14 Dec 2026): one run records it.
+  if (!(await store.tryLock(`freeze:${FREEZE.codeHash}`, 60).catch(() => false))) return latest?.versionId ?? null;
   await store.addFreeze(current.id, FREEZE.note);
   return current.id;
 }
