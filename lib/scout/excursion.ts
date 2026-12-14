@@ -10,6 +10,7 @@
 import { toEt, addDays } from "../time";
 import type { DailyBarRow } from "./store";
 import { entryBar, signedReturn } from "./tracking";
+import { inSession } from "./drift-list";
 
 export const STAKE = 1000;
 
@@ -146,10 +147,19 @@ export async function runExcursions(now = new Date(), deadline = Infinity): Prom
     let e = entryOf.get(c.id);
     if (!e) {
       const fromTrack = t?.entryDate && t.entryPrice ? { date: t.entryDate, price: t.entryPriceRaw ?? t.entryPrice } : null;
-      const shadow = fromTrack ? null : shadowEntry(c, bySym.get(sym));
-      const got = fromTrack ?? shadow;
+      // A held-back card written during the session enters at the price when it was written (the whole market's minute
+      // bar, free once 15 minutes old), like a live paper entry; outside the session, at the next open (Vadim, 14 Dec 2026).
+      const at = new Date(c.createdAt);
+      let live: { date: string; price: number } | null = null;
+      if (!fromTrack && inSession(at) && data?.getMinuteBars) {
+        const p = (await data.getMinuteBars(sym, new Date(at.getTime() - 20 * 60000), new Date(at.getTime() + 60000), "sip").catch(() => [])).filter((b) => b.t <= c.createdAt && b.c > 0).at(-1)?.c ?? null;
+        if (p) live = { date: toEt(at).date, price: p };
+        else if (now.getTime() - at.getTime() < 86400_000) continue; // the minute bars are not out yet: try again next hour
+      }
+      const shadow = fromTrack || live ? null : shadowEntry(c, bySym.get(sym));
+      const got = fromTrack ?? live ?? shadow;
       if (!got) continue;
-      e = { cardId: c.id, symbol: sym, direction: t?.direction ?? c.direction, entryDate: got.date, entryPrice: got.price, basis: fromTrack ? "paper track" : "shadow: next open (card held back, not scored)", recordedAt: now.toISOString() };
+      e = { cardId: c.id, symbol: sym, direction: t?.direction ?? c.direction, entryDate: got.date, entryPrice: got.price, basis: fromTrack ? "paper track" : live ? "shadow: price when written (card held back, not scored)" : "shadow: next open (card held back, not scored)", recordedAt: now.toISOString() };
       await store.addCallEntry(e);
       recorded++;
     }

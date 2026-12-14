@@ -52,14 +52,17 @@
  * to save on credits"): the short price floor is $10, not $5 (SCOUT.minShortPrice): a proposed short under $10 is skipped
  * before any AI call, a short card under $10 is not promoted, and the management-doubt desk drops a stock under $10 before
  * its AI screen (it was watch only under $5).
+ * Re-frozen from 14 Dec 2026 (5:35 PM New York), at Vadim's instruction ("turn off gemini for now"): the fact check is
+ * switched off (fact-check.ts FACT_CHECK_ON); Gemini's prepaid credits ran out on 13 Dec, so every card since #1066 failed
+ * the check and every one since #1069 was held back for it. No card is checked or held back for it until it is back on.
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
   from: "2026-12-14",
-  /** The moment this freeze starts: the one from 14 Dec (00:22 UTC, the management-doubt desk) has ended. */
-  at: "2026-12-14T01:45:00Z",
-  codeHash: "3f133e5b2f8f41c2a6cecea40612fcce9133e16cdc0dd8d1096d580610e02dfb",
-  note: "Frozen again on 13 Dec 2026 (8:45 PM New York), at Vadim's instruction (\"dont even make cards to short under $10 to save on credits\"). One change: the price floor for shorts is $10, not $5. A short proposed on a stock under $10 is skipped before anything is spent on it; a short card on a stock under $10 is logged but not promoted and is hidden on Ideas; the management-doubt desk passes over a stock under $10 before its AI screen (it used to write a watch-only card under $5). Carries the 13 Dec rules and the management-doubt desk. Cards already written stay as they are.",
+  /** The moment this freeze starts: the one from 14 Dec (01:45 UTC, no shorts under $10) has ended. */
+  at: "2026-12-14T22:35:00Z",
+  codeHash: "135700bba49634626cd54449cb02b7395ee7a42c4f51605f0864386b1294434f",
+  note: "Frozen again on 14 Dec 2026 (5:35 PM New York), at Vadim's instruction (\"turn off gemini for now\"). One change: the fact check by Google's Gemini before a card is logged is switched off. Gemini's prepaid credits ran out on 13 Dec, so the check failed on every card from #1066 and, under the 13 Dec rule that a failed check holds the card back, every card from #1069 was not promoted. Until it is switched back on, no card is checked and none is held back for it. Carries the $10 floor for shorts, the management-doubt desk and the 13 Dec rules. Cards already written stay as they are.",
 } as const;

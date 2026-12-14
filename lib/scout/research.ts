@@ -317,7 +317,8 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   let factCheck: import("./fact-check").StoredFactCheck | null = null;
   const factNotes: string[] = [];
   let factFailed = false;
-  {
+  // Switched off from 14 Dec 2026 (fact-check.ts FACT_CHECK_ON).
+  if ((await import("./fact-check")).FACT_CHECK_ON) {
     const fc = await import("./fact-check");
     const left = deps.finishBy ? deps.finishBy - Date.now() - 60_000 : Infinity;
     const got = await fc.checkFacts(card, prompt, deps, settings.dailyCapUsd, Math.min(120_000, left));

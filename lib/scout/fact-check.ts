@@ -115,6 +115,9 @@ export interface FactCheckResult { provider: Provider; model: string; errors: Fa
  * because none is set up, today's budget for it is used or the run has no time left is not a failure.
  */
 export const FACT_CHECK_REQUIRED = { since: "2026-12-13", rule: "a fact check that errors or does not answer in time holds the card back (not promoted)" } as const;
+/** Switched off from 14 Dec 2026 (Vadim: "turn off gemini for now"; Gemini's prepaid credits ran out on 13 Dec, HTTP 402): no card is checked or held back for it. */
+export const FACT_CHECK_ON: boolean = false;
+export const FACT_CHECK_OFF = { since: "2026-12-14", rule: "the fact check is switched off: cards are not checked, and none is held back for it" } as const;
 export const FACT_CHECK_FAILED_NOTE = "not promoted: the fact check did not run (the checker failed), so the card was not checked";
 
 export async function checkFacts(card: Card, prompt: string, deps: { now: Date; env: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }, dailyCapUsd: number, timeoutMs: number): Promise<{ result: FactCheckResult } | { skipped: string; failed?: boolean }> {

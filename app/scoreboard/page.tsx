@@ -490,7 +490,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card" id="held-back">
         <h2>Held back by the gates: as if taken</h2>
-        <p className="small secondary">Cards the gates did not promote get no paper track, so they are not scored and are not in the book. Here each is read as if it had been taken: entry at the open after it was written, exit at the close on its time limit (or the latest close while it is still running), before costs and borrow. {heldCards.length} held-back cards with an entry.</p>
+        <p className="small secondary">Cards the gates did not promote get no paper track, so they are not scored and are not in the book. Here each is read as if it had been taken: entry at the price when it was written during the session (else the next open), exit at the close on its time limit (or the latest close while it is still running), before costs and borrow. {heldCards.length} held-back cards with an entry.</p>
         {heldStats.length ? <div className="table-wrap"><table>
           <thead><tr><th>Player</th><th>Side</th><th className="num">Calls</th><th className="num">Closed</th><th className="num">Mean at time limit</th><th className="num">Right</th><th className="num">Mean so far (running)</th></tr></thead>
           <tbody>{heldStats.map((s) => (

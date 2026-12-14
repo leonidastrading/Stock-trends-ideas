@@ -128,7 +128,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
     const { entry } = await st.callOf(c.id);
     if (!entry) return null;
     const bars = await st.loadBars([entry.symbol], entry.entryDate, toEt(new Date()).date).catch(() => []);
-    return (await import("@/lib/scout/held-back")).heldBackResult(entry, c.timeLimitDays, bars, toEt(new Date()).date);
+    return { ...(await import("@/lib/scout/held-back")).heldBackResult(entry, c.timeLimitDays, bars, toEt(new Date()).date), whenWritten: entry.basis.includes("when written") };
   })().catch(() => null) : null;
   const company = k.tickers.find((t) => t.symbol === c.primaryTicker)?.company ?? null;
   // Warn when the symbol trades as something other than the company's stock (a reused ticker).
@@ -157,7 +157,7 @@ export default async function CardView({ c, track, actions, feedback, opposing, 
         </div>
         <CardPdfLink cardId={c.id} />
         {gateReason(c.status, c.gateNotes) && <div className="small warn" style={{ marginTop: 4 }}><b>{c.status === "late" ? "Late" : "Not promoted"}:</b> {gateReason(c.status, c.gateNotes)}.</div>}
-        {heldBack && <div className="small" style={{ marginTop: 2 }}><span className="muted">Held back, so not scored. If taken at the next open (${heldBack.entryPrice.toFixed(2)} on {heldBack.entryDate}): </span>{heldBack.ret !== null ? <b className={heldBack.ret >= 0 ? "pos" : "neg"}>{pct(heldBack.ret * 100)} {heldBack.closed ? `at its time limit (${heldBack.exitDate})` : `through ${heldBack.exitDate}, time limit ${heldBack.deadlineDate}`}</b> : <span className="muted">no close since entry yet</span>}</div>}
+        {heldBack && <div className="small" style={{ marginTop: 2 }}><span className="muted">Held back, so not scored. If taken {heldBack.whenWritten ? "when written" : "at the next open"} (${heldBack.entryPrice.toFixed(2)} on {heldBack.entryDate}): </span>{heldBack.ret !== null ? <b className={heldBack.ret >= 0 ? "pos" : "neg"}>{pct(heldBack.ret * 100)} {heldBack.closed ? `at its time limit (${heldBack.exitDate})` : `through ${heldBack.exitDate}, time limit ${heldBack.deadlineDate}`}</b> : <span className="muted">no close since entry yet</span>}</div>}
         {track?.invalidatedAt && (
           <div className="invalidated-banner">
             <div className="invalidated-label">✗ INVALIDATED</div>
