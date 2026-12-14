@@ -9,7 +9,8 @@ export type NotScored =
   | "not entered yet"
   | "wrong security (excluded)"
   | "price unverified"
-  | "repeat of an earlier call in the same story";
+  | "repeat of an earlier call in the same story"
+  | "opposite a position still held";
 
 export interface ScoredInput {
   status: string;                      // card status: promoted | late | not_promoted
@@ -18,6 +19,7 @@ export interface ScoredInput {
   excluded: boolean;
   priceUnverified: boolean;
   repeatOf: number | null;             // the first card of its story, when this one repeats it
+  conflictWith?: number | null;        // an earlier card still holding the other side of the stock
 }
 
 export function notScoredBecause(x: ScoredInput): NotScored | string | null {
@@ -25,7 +27,8 @@ export function notScoredBecause(x: ScoredInput): NotScored | string | null {
   if (!x.entered) return "not entered yet";
   if (x.excluded) return "wrong security (excluded)";
   if (x.priceUnverified) return "price unverified";
-  if (x.repeatOf !== null) return `repeat of card #${x.repeatOf} (same player, stock and direction within the story window)`;
+  if (x.repeatOf !== null) return `repeat of card #${x.repeatOf} (same stock and direction, within the story window or while it is held)`;
+  if (x.conflictWith) return `opposite a position still held (card #${x.conflictWith} holds the other side)`;
   return null;
 }
 
@@ -66,7 +69,7 @@ export function droppedRepeatCounts(
     const first = repeats.get(c.id);
     if (first === undefined) continue;
     const t = trackOf.get(c.id);
-    if (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: first }) !== `repeat of card #${first} (same player, stock and direction within the story window)`) continue;
+    if (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: first }) !== `repeat of card #${first} (same stock and direction, within the story window or while it is held)`) continue;
     const k = keyOf(c.id);
     if (!k) continue;
     const key = `${k.player}|${t!.direction}|${k.board}`;

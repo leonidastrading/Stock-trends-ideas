@@ -173,7 +173,16 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
 
   // One card per stock and direction (14 days), whoever brings it: skip a repeat before spending anything on it.
   const { DUPLICATE_DAYS, duplicateOf, duplicateReason, existingCalls } = await import("./dedupe");
-  const recentCalls = async () => existingCalls(...(await Promise.all([store.cardsSince(DUPLICATE_DAYS), store.candidatesSince(DUPLICATE_DAYS), store.allTracks()])));
+  // The window's cards, plus any older card whose paper track is still open (13 Dec 2026, Vadim: a held call is not
+  // carded again on the same side, whoever brings it; RYTM #1067 came 25 days after #220, still held).
+  const recentCalls = async () => {
+    const [recent, cands, tracks] = await Promise.all([store.cardsSince(DUPLICATE_DAYS), store.candidatesSince(DUPLICATE_DAYS), store.allTracks()]);
+    const have = new Set(recent.map((c) => c.id));
+    const held = tracks.filter((t) => !t.exitDate && !t.excluded && !have.has(t.cardId)).map((t) => t.cardId);
+    const older = held.length ? await store.cardsWithIds(held) : [];
+    const olderCands = older.length ? (await store.candidatesSince(3650)).filter((c) => c.cardId !== null && held.includes(c.cardId)) : [];
+    return existingCalls([...recent, ...older], [...cands, ...olderCands], tracks);
+  };
   // The side is known up front for a desk that proposes it (the story desk): its repeat is caught before the model is paid.
   const early = duplicateOf(await recentCalls(), { origin: input.origin, term: input.term, symbol: input.tickersHint[0], direction: playerIsStory(input) ? input.proposedDirection : undefined, now: deps.now });
   if (early) {
@@ -302,11 +311,12 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   // one rewrite, and the rewritten card goes through every check below like any other.
   let factCheck: import("./fact-check").StoredFactCheck | null = null;
   const factNotes: string[] = [];
+  let factFailed = false;
   {
     const fc = await import("./fact-check");
     const left = deps.finishBy ? deps.finishBy - Date.now() - 60_000 : Infinity;
     const got = await fc.checkFacts(card, prompt, deps, settings.dailyCapUsd, Math.min(120_000, left));
-    if ("skipped" in got) { if (got.skipped) factNotes.push(got.skipped); }
+    if ("skipped" in got) { if (got.skipped) factNotes.push(got.skipped); if (got.failed) factFailed = true; }
     else {
       const draft = card;
       let rewritten = false, again: Awaited<ReturnType<typeof fc.rethink>> = null;
@@ -352,6 +362,8 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   }
   if (identity.notes.length) gated = { ...gated, notes: [...identity.notes, ...gated.notes] };
   if (factNotes.length) gated = { ...gated, notes: [...gated.notes, ...factNotes] };
+  // A fact check that failed holds the card back (fact-check.ts FACT_CHECK_REQUIRED).
+  if (factFailed) gated = { ...gated, status: "not_promoted" as const, notes: [...gated.notes, (await import("./fact-check")).FACT_CHECK_FAILED_NOTE] };
   // The model chose a stock that does not trade (not listed, or the symbol is now something else): no card (unlisted.ts).
   if (identity.noValidTicker) {
     const reason = `not listed: none of the card's tickers is the company's own US-listed stock (${identity.notes.join("; ").slice(0, 300)}), so the call could never be entered: no card`;

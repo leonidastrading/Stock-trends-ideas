@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { KINDS, SCOUT, SECTOR_KEYS } from "@/config/scout";
+import { DEAL_LONG_NOTE, DEAL_SHORT_NOTE, isTakeoverCard } from "./deal-filter";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD");
 const score = z.number().min(0).max(10);
@@ -265,7 +266,11 @@ export function applyGates(input: Card, measured: MeasuredLateness, opts: GateOp
   if (measured.newsStories30d === null) notes.push("news count not measured (news stream unavailable); model's own figure kept");
   if (measured.stockMove30dPct === null) notes.push("stock move not measured (price data unavailable); model's own figure kept");
 
-  const late30 = lateness.stock_move_30d_pct > SCOUT.lateStockMove30dPct;
+  // A long on the company being bought (deal-filter.ts): its jump is the deal news itself, and a deal being obvious is
+  // no drawback for this trade, so neither makes it late (13 Dec 2026, Vadim: INSM, MOD and RYTM were flagged and won).
+  const dealLong = input.direction === "long" && isTakeoverCard(input.title);
+  const up30 = lateness.stock_move_30d_pct > SCOUT.lateStockMove30dPct;
+  const late30 = up30 && !dealLong;
   // News gate: heavy coverage that is also well above the stock's own normal (big companies are always covered).
   const baseline = measured.newsBaseline30d ?? null;
   const heavy = lateness.news_stories_30d > SCOUT.lateNewsStories30d;
@@ -280,9 +285,12 @@ export function applyGates(input: Card, measured: MeasuredLateness, opts: GateOp
   } else {
     if (heavy && !lateNews) notes.push(`${lateness.news_stories_30d} mainstream stories in 30 days, but that is normal for this stock (about ${baseline} a month): not counted as late`);
     if (late30) notes.push(`stock up ${lateness.stock_move_30d_pct.toFixed(1)}% in 30 days (gate: ${SCOUT.lateStockMove30dPct}%)`);
+    else if (up30) notes.push(`${DEAL_LONG_NOTE}: the stock is up ${lateness.stock_move_30d_pct.toFixed(1)}% in 30 days, which is the deal news itself, so it is not counted as late`);
     if (lateNews) notes.push(`${lateness.news_stories_30d} mainstream stories in 30 days (gate: ${SCOUT.lateNewsStories30d}${baseline !== null ? `, and ${SCOUT.lateNewsVsUsual}x its usual ${baseline} a month` : ""})`);
-    if (input.lateness.already_obvious && !late30 && !lateNews) notes.push("model itself judged the idea already obvious");
-    lateness.already_obvious = late30 || lateNews || input.lateness.already_obvious;
+    const obvious = input.lateness.already_obvious && !dealLong;
+    if (obvious && !late30 && !lateNews) notes.push("model itself judged the idea already obvious");
+    if (input.lateness.already_obvious && dealLong) notes.push(`${DEAL_LONG_NOTE}: the model judged the deal already obvious, which is no drawback for this trade, so it is not counted as late`);
+    lateness.already_obvious = late30 || lateNews || obvious;
   }
 
   let primary = input.tickers[0];
@@ -306,6 +314,10 @@ export function applyGates(input: Card, measured: MeasuredLateness, opts: GateOp
   if (input.direction === "short" && shortPx !== null && shortPx < SCOUT.minShortPrice) {
     status = "not_promoted";
     notes.push(`${PENNY_SHORT_NOTE}: $${shortPx.toFixed(2)} is under $${SCOUT.minShortPrice} (hard and costly to borrow, prone to squeezes)`);
+  } else if (input.direction === "short" && isTakeoverCard(input.title)) {
+    // No shorts on a takeover or merger story: the buyer, or a bet that a bid or rumor pop fades (deal-filter.ts NO_DEAL_SHORTS).
+    status = "not_promoted";
+    notes.push(DEAL_SHORT_NOTE);
   } else if (input.direction === "short" && status !== "not_promoted") {
     const up30 = lateness.stock_move_30d_pct, up5 = measured.stockMove5dPct ?? null;
     const why = up30 > SCOUT.maxShortRunUp30dPct ? `up ${up30.toFixed(1)}% in 30 days (limit ${SCOUT.maxShortRunUp30dPct}%): squeeze risk`

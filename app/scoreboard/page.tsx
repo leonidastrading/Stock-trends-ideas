@@ -170,7 +170,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   // Repeats the loader leaves out before scoring (desks not exempt from the repeat check, such as the inbox bot),
   // counted as the calls file lists them, in the same view: with the story grouping's repeats they are "not scored".
   const inViewCard = (c: (typeof cards)[number]) => view === "all" || (view === "frozen" && frozen ? c.versionId === frozen.versionId && c.createdAt >= frozen.frozenAt : !latest || c.versionId === latest.id);
-  const dropped = droppedRepeatCounts(cards.filter(inViewCard), new Map(tracks.map((t) => [t.cardId, t])), repeatCards(cards, termByCard), (id) => {
+  const dropped = droppedRepeatCounts(cards.filter(inViewCard), new Map(tracks.map((t) => [t.cardId, t])), repeatCards(cards, termByCard, tracks), (id) => {
     const c = cardById.get(id); if (!c) return null;
     const pl = playerOf(c.origin, termByCard.get(id));
     return { player: pl, board: studyReason(pl, termByCard.get(id)) ? "study" : "leaderboard" };

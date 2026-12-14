@@ -108,7 +108,16 @@ export const FACT_CHECK_THINKING = "low" as const;
 export interface FactCheckResult { provider: Provider; model: string; errors: FactError[]; input: string; reply: string; costUsd: number | null }
 
 /** Ask the other company's AI to check the draft. Null when there is no other company's key, no time or no budget. */
-export async function checkFacts(card: Card, prompt: string, deps: { now: Date; env: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }, dailyCapUsd: number, timeoutMs: number): Promise<{ result: FactCheckResult } | { skipped: string }> {
+/**
+ * From 13 Dec 2026, at Vadim's instruction ("make the gate block a card whenever the checker errors"): a fact check
+ * that was asked for and failed (an error such as Gemini's HTTP 402 when its prepaid credits ran out, or no answer in
+ * time) holds the card back; it no longer counts as a pass (RYTM #1067 was promoted unchecked). A check skipped
+ * because none is set up, today's budget for it is used or the run has no time left is not a failure.
+ */
+export const FACT_CHECK_REQUIRED = { since: "2026-12-13", rule: "a fact check that errors or does not answer in time holds the card back (not promoted)" } as const;
+export const FACT_CHECK_FAILED_NOTE = "not promoted: the fact check did not run (the checker failed), so the card was not checked";
+
+export async function checkFacts(card: Card, prompt: string, deps: { now: Date; env: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }, dailyCapUsd: number, timeoutMs: number): Promise<{ result: FactCheckResult } | { skipped: string; failed?: boolean }> {
   const p = opinionProvider(deps.env);
   if (p.id === "claude") return { skipped: "" };
   if (timeoutMs < 15_000) return { skipped: "fact check skipped: no time left in this run" };
@@ -122,12 +131,12 @@ export async function checkFacts(card: Card, prompt: string, deps: { now: Date; 
     const work = chatJson(p, deps.env, input, deps.fetchImpl ?? fetch, { system: FACT_CHECK_PROMPT, schema: FACT_CHECK_SCHEMA as unknown as Record<string, unknown>, name: "fact_check", thinking: FACT_CHECK_THINKING });
     work.catch(() => undefined);
     const r = await Promise.race([work, late]);
-    if (r === "late") { await store.logLlmCall({ etDate: today, model: p.id, purpose: "fact_check", usage: null, costUsd: null, ok: false }); return { skipped: `fact check skipped: no answer within ${Math.round(timeoutMs / 1000)} seconds` }; }
+    if (r === "late") { await store.logLlmCall({ etDate: today, model: p.id, purpose: "fact_check", usage: null, costUsd: null, ok: false }); return { skipped: `fact check failed: no answer within ${Math.round(timeoutMs / 1000)} seconds`, failed: true }; }
     await store.logLlmCall({ etDate: today, model: r.model, purpose: "fact_check", usage: r.usage, costUsd: r.costUsd, ok: true });
     return { result: { provider: p, model: r.model, errors: parseFactCheck(r.text), input, reply: r.text, costUsd: r.costUsd } };
   } catch (e) {
     await store.logLlmCall({ etDate: today, model: p.id, purpose: "fact_check", usage: null, costUsd: null, ok: false }).catch(() => undefined);
-    return { skipped: `fact check failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}` };
+    return { skipped: `fact check failed: ${e instanceof Error ? e.message.slice(0, 160) : String(e)}`, failed: true };
   } finally {
     clearTimeout(timer);
   }

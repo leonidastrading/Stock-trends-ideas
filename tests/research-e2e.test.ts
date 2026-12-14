@@ -93,16 +93,17 @@ describe("research → card → track", () => {
     expect(r2.outcome === "card" && r2.card.status).toBe("not_promoted");
     expect(await store.getTrack(r2.outcome === "card" ? r2.card.id : 0)).toBeNull();
 
-    // The same player calling long HUBB again within 14 days is a repeat: rejected before any model call.
+    // Calling long HUBB again while card #1 holds it is a repeat, whoever brings it: rejected before any model call.
     const calls = (await store.spendOn("2026-11-10")).calls;
     const again = await researchCandidate({ origin: "scout", term: "transformer shortage, second look", kindHint: null, tickersHint: ["HUBB"], observation: null }, deps);
     expect(again.outcome).toBe("rejected");
-    expect(again.outcome !== "card" && again.reason).toMatch(/^duplicate: card #1 \(\d{4}-\d{2}-\d{2}\) already calls long HUBB/);
+    expect(again.outcome !== "card" && again.reason).toMatch(/^duplicate: card #1 \(\d{4}-\d{2}-\d{2}\) already (calls|holds) long HUBB/);
     expect((await store.spendOn("2026-11-10")).calls).toBe(calls);
   });
 
   it("human observations are tagged, and the daily cap stops the scout", async () => {
-    replies.push(JSON.stringify(sampleCard({ title: "Everyone at the course has it", origin: "scout" })));
+    // On ETN: a long HUBB would repeat card #1, which is still held (any desk, Vadim's own included, from 13 Dec 2026).
+    replies.push(JSON.stringify(sampleCard({ title: "Everyone at the course has it", origin: "scout", tickers: [...sampleCard().tickers].reverse() })));
     const r = await researchCandidate({ origin: "human", term: "course gadget", kindHint: "consumer", tickersHint: [], observation: "Everyone at the course has Y." }, deps);
     expect(r.outcome === "card" && r.card.origin).toBe("human");
     expect(r.outcome === "card" && r.card.card.origin).toBe("human");
@@ -156,7 +157,8 @@ describe("research → card → track", () => {
     const top = digestCards(cards);
     expect(top.every((c) => c.status === "promoted")).toBe(true);
     const idea = toSwingIdea(top[0], 5000);
-    expect(idea).toMatchObject({ ticker: "HUBB", side: "long", catalyst: "earnings", exitRule: "time", exitParam: 90, notional: 5000, speculative: false });
+    expect(["HUBB", "ETN"]).toContain(idea.ticker); // two promoted cards rank equal
+    expect(idea).toMatchObject({ side: "long", catalyst: "earnings", exitRule: "time", exitParam: 90, notional: 5000, speculative: false });
     expect(idea.thesis.length).toBeLessThanOrEqual(1000);
   });
 });

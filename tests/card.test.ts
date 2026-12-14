@@ -127,6 +127,27 @@ describe("short-squeeze gate", () => {
     expect(applyGates(short, m({ stockMove30dPct: 60 })).status).toBe("not_promoted");
     expect(applyGates(sampleCard({ direction: "long" }), m({ lastClose: 2.6, stockMove5dPct: 40 })).status).not.toBe("not_promoted");
   });
+  it("a short on a takeover or merger story (the buyer, or a bid pop to fade) is not promoted; the long on the company being bought is", () => {
+    const buyer = applyGates(sampleCard({ direction: "short", title: "CrowdStrike agrees to buy Zscaler with its own stock; buyer's shares may lag" }), m({}));
+    expect(buyer.status).toBe("not_promoted");
+    expect(buyer.notes.join(" ")).toMatch(/no shorts on a takeover or merger story/);
+    expect(applyGates(sampleCard({ direction: "short", title: "Viking Therapeutics jumps 13% on unconfirmed AbbVie buyout chatter; likely to fade" }), m({})).status).toBe("not_promoted");
+    expect(applyGates(sampleCard({ direction: "long", title: "CrowdStrike reportedly in talks to buy Zscaler; Zscaler could climb further" }), m({})).status).toBe("promoted");
+    // Under $5 keeps its own note.
+    expect(applyGates(sampleCard({ direction: "short", title: "Wendy's board rejects a buyout offer; rally may fade" }), m({ lastClose: 3 })).notes.join(" ")).toMatch(/no shorts under \$5/);
+  });
+  it("a long on the company being bought is not late for its 30-day jump or for the deal being obvious; other longs still are", () => {
+    const deal = (o: Partial<MeasuredLateness>, obvious = false) => applyGates(sampleCard({ direction: "long", title: "AstraZeneca reportedly near $10.5 billion Rhythm buyout; Rhythm shares could rise", lateness: { ...sampleCard().lateness, already_obvious: obvious } }), m(o));
+    const up = deal({ stockMove30dPct: 56 });
+    expect(up.status).toBe("promoted");
+    expect(up.notes.join(" ")).toMatch(/takeover target: the stock is up 56\.0% in 30 days, which is the deal news itself/);
+    const obvious = deal({}, true);
+    expect(obvious.status).toBe("promoted");
+    expect(obvious.notes.join(" ")).toMatch(/takeover target: the model judged the deal already obvious/);
+    expect(applyGates(sampleCard({ direction: "long" }), m({ stockMove30dPct: 56 })).status).toBe("late");
+    // Heavy news still counts.
+    expect(deal({ newsStories30d: 99 }).status).toBe("late");
+  });
 });
 
 describe("no shorts under $5", async () => {

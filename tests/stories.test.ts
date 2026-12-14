@@ -107,6 +107,9 @@ describe("story desk end to end", () => {
     expect(events.map((e) => [e.key, e.etDate, e.stage])).toEqual([["UNH", "2026-11-13", 1]]);
     await expect(query(`UPDATE story_events SET summary = 'x'`)).rejects.toThrow(); // append-only
 
+    // From 13 Dec 2026 a stage card on the same side is a repeat while the first card is still held, so the first
+    // call is closed here: the test is about reading the new stage.
+    await query(`UPDATE tracks SET exit_date = '2026-11-13'`);
     // The next morning's headlines (after the desk's first read): an institution acting in them is a new stage.
     const next = [n("Three House committees ask UnitedHealth for a briefing on claim denials", ["UNH"]), n("Senators press UnitedHealth after CEO killing", ["UNH"])].map((x) => ({ ...x, ts: "2026-11-14T13:00:00Z" }));
     const prompts: string[] = [];

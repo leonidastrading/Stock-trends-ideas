@@ -36,14 +36,21 @@
  * Re-frozen from 12 Dec 2026 (1:50 PM New York), at Vadim's instruction ("not sure if we should exclude etf, I think uso
  * and gld are kinda important"; "build"): a fund that holds a commodity itself gets cards again (lib/scout/funds.ts,
  * isCommodityFund); index, sector, country, bond, leveraged and crypto funds still get none.
+ * Re-frozen from 13 Dec 2026 (7 PM New York), at Vadim's instruction ("No buyer shorts and no betting a rumor pop will
+ * fade"; "shorting the buyer losses almost every time"; "yeah change the rules"; the gates that hurt deal cards; "make
+ * the gate block a card whenever the checker errors"): a short on a takeover or merger story is not promoted, and the
+ * prompt says the trade is a long on the company being bought (lib/scout/deal-filter.ts NO_DEAL_SHORTS; every closed
+ * buyer short had lost, 0 of 7); such a long is not made late by its 30-day jump or by the model calling the deal
+ * obvious (INSM, MOD, RYTM, ZS, LITE, NSC were); a fact check that errors holds the card back (fact-check.ts
+ * FACT_CHECK_REQUIRED; RYTM #1067 was promoted unchecked when Gemini's credits ran out).
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
-  from: "2026-12-12",
-  /** The moment this freeze starts: the one from 11 Dec (21:40 UTC, no cards on unlisted companies) has ended. */
-  at: "2026-12-12T18:50:00Z",
-  codeHash: "0972aa338eb157cf3551a96b164ceb6afd96ed20bd69065315e139b9f735060b",
-  note: "Frozen again on 12 Dec 2026 (1:50 PM New York), at Vadim's instruction (\"not sure if we should exclude etf, I think uso and gld are kinda important\"; \"build\"). One change: a fund that holds a commodity itself (oil such as USO and BNO, natural gas, gold such as GLD, silver, other metals, grains) gets cards again. Index, sector, country and bond funds, leveraged and inverse products, funds of miners or producers, and bitcoin and other crypto funds still get none. The fund is told apart by its listed name. Cards already written stay as they are.",
+  from: "2026-12-13",
+  /** The moment this freeze starts: the one from 12 Dec (18:50 UTC, commodity funds back) has ended. */
+  at: "2026-12-13T23:58:00Z",
+  codeHash: "da7033f55d4e30fbc43f549a4f0bf3432188afa72764ffd373e4ce23ed57017e",
+  note: "Frozen again on 13 Dec 2026 (7 PM New York), at Vadim's instruction (\"No buyer shorts and no betting a rumor pop will fade\"; \"yeah change the rules\"; the gates that hurt deal cards; \"make the gate block a card whenever the checker errors\"). Three changes: a short on a takeover or merger story (shorting the buyer, or betting a bid or rumor pop will fade) is logged but not promoted, and the research prompt says the trade in such a story is a long on the company being bought (every closed buyer short had lost, 0 of 7); a long on the company being bought is not made late by its 30-day jump or by the model calling the deal obvious; a fact check that errors or does not answer holds the card back instead of counting as a pass. Cards already written stay as they are.",
 } as const;

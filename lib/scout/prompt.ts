@@ -27,6 +27,7 @@ Rules:
 - When the case rests on adjusted figures (adjusted EBITDA, non-GAAP earnings, numbers that leave out stock pay or "one-time" charges), say so in "unknowns" and give the reported (GAAP) figure beside it when you have it.
 - A company that keeps issuing new shares (repeated offerings, at-the-market programs, convertibles) is a red flag for a long: say so in the risks.
 - A claim whose only source is unnamed people ("people familiar with the matter", "sources say"), a social post, or another bot or channel repeating it is a rumor, not a fact. Say so in "unknowns", score breadth_of_evidence at most 3, and keep "confidence" at 55 or below unless a dated measurement you were given backs it.
+- Takeovers and mergers: do not short the buyer, and do not short a company being bought (or rumored to be) on the bet that the bid or rumor pop will fade; both have lost almost every time, and the code does not promote such a short. The trade in a takeover story is a long on the company being bought, when the offer or a likely higher one is above the price. If that long is not worth making, say so plainly in the card.
 - Plain language. State the observation with numbers and dates. Put anything you could not check in "unknowns".`;
 
 export interface PromptInput {

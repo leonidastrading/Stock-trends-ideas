@@ -13,7 +13,7 @@
 import { BOOK } from "@/config/book";
 import { toEt } from "@/lib/time";
 import { buildBook, type Book, type BookCall, type BookRules } from "./book";
-import { repeatCards } from "./dedupe";
+import { conflictCards, repeatCards } from "./dedupe";
 import { checkExit, type ExitCheck } from "./exit-checks";
 import { frozenVersion } from "./freeze";
 import { loadIdeas } from "./ideas-load";
@@ -106,7 +106,7 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
     return checkExit({ cardId: t.cardId, symbol: t.symbol, direction: t.direction, cardDate: t.cardDate, timeLimitDays: c.timeLimitDays, catalystDate: c.catalystDate, deadlineDate: t.deadlineDate, entryDate: t.entryDate, exitDate: t.exitDate, exitReason: t.exitReason }, today, lastSession);
   });
   const checkOf = new Map(checks.map((c) => [c.cardId, c]));
-  const repeats = repeatCards(cards, termByCard);
+  const repeats = repeatCards(cards, termByCard, tracks), conflicts = conflictCards(cards, tracks);
 
   const reportDates = await import("./earnings-gap").then(({ reportDatesFor }) => reportDatesFor([...new Set(cards.map((c) => c.primaryTicker))])).catch(() => new Map());
   const { earningsGap, earningsPlay } = await import("./earnings-gap");
@@ -115,7 +115,7 @@ export async function loadLedger(settings: BookSettings = {}): Promise<Ledger> {
     const t = trackOf.get(c.id), e = entryOf.get(c.id), r = roundOf.get(c.id);
     if (!t && !e) continue;
     const st = r ? status.get(c.id)! : null;
-    const why = st ? st.reason : (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: repeats.get(c.id) ?? null }) ?? "no result yet (no price since entry)");
+    const why = st ? st.reason : (notScoredBecause({ status: c.status, hasTrack: !!t, entered: !!t?.entryDate, excluded: !!t?.excluded, priceUnverified: !!t?.priceCheck, repeatOf: repeats.get(c.id) ?? null, conflictWith: conflicts.get(c.id) ?? null }) ?? "no result yet (no price since entry)");
     const p = position.get(c.id), s = skip.get(c.id), x = checkOf.get(c.id);
     const bookStatus = p ? `${p.closed ? "position, closed" : "position, open"}${p.note ? ` (${p.note})` : ""}` : s ? `not traded: ${s.reason}` : st?.scored ? "not traded" : "not offered to the book (not scored)";
     // Frozen: the frozen version's cards written from the moment of the freeze (the same version's earlier cards ran

@@ -101,7 +101,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   };
   const hideKeyOf = (c: store.CardLite) => { const pl = playerFor(c); return pl === "scout_filings" ? filingsPart(termOf.get(c.id)) : pl; };
   // A later card that repeats an earlier call by the same source is folded under the first one (and scored once).
-  const repeats = repeatCards(cards, termOf);
+  const repeats = repeatCards(cards, termOf, tracks);
   const angles = new Map<number, number[]>();
   for (const [dup, first] of repeats) angles.set(first, [...(angles.get(first) ?? []), dup]);
   const today = toEt(new Date()).date;
