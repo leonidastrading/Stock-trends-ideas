@@ -34,18 +34,20 @@ export async function handleImport(request: Request): Promise<Response> {
   const { mine, rest } = splitBatch(items);
   const env = process.env;
   const base = (env.DASHBOARD_URL?.trim() || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : new URL(request.url).origin)).replace(/\/$/, "");
+  // Ideas for a call of their own (which hands on again).
+  const handOn = (left: ImportItem[]) => env.CRON_SECRET
+    ? fetch(`${base}/api/cron/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.CRON_SECRET}` }, body: JSON.stringify({ text: JSON.stringify(left), label, ...(body.file ? { file: body.file } : {}) }) }).then((r) => r.ok, () => false)
+    : Promise.resolve(false);
   after(async () => {
-    // A file with more ideas than one call can research: the rest start in a call of their own (which hands on again).
+    // A file with more ideas than one call can research: the rest start in a call of their own.
     let run = mine;
     if (rest.length) {
-      const handed = env.CRON_SECRET
-        ? await fetch(`${base}/api/cron/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.CRON_SECRET}` }, body: JSON.stringify({ text: JSON.stringify(rest), label, ...(body.file ? { file: body.file } : {}) }) }).then((r) => r.ok, () => false)
-        : false;
+      const handed = await handOn(rest);
       console.log(`import ${label}: ${mine.length} idea(s) here, ${rest.length} ${handed ? "handed to the next call" : "could not be handed on, researched here too"}`);
       if (!handed) run = [...mine, ...rest];
     }
     try {
-      await runImportJob(run, label, undefined, undefined, sourceFile(body.file));
+      await runImportJob(run, label, undefined, undefined, sourceFile(body.file), handOn);
     } catch (err) {
       console.error(`import failed: ${err instanceof Error ? err.message : String(err)}`);
     }

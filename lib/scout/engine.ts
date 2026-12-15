@@ -157,11 +157,17 @@ async function driftResearch(deps: ResearchDeps): Promise<unknown> {
 }
 
 /** Import ideas from the daily stream file; recorded in Recent runs. */
-export async function runImportJob(items: import("./importer").ImportItem[], label: string, deps = defaultDeps(), from?: { label: string; url?: string | null }, file?: import("./importer").SourceFile | null) {
-  const { runImport } = await import("./importer");
+export async function runImportJob(items: import("./importer").ImportItem[], label: string, deps = defaultDeps(), from?: { label: string; url?: string | null }, file?: import("./importer").SourceFile | null, handOn?: (left: import("./importer").ImportItem[]) => Promise<boolean>) {
+  const { runImport, importTerm } = await import("./importer");
   const run = await store.startRun("import");
   try {
-    const results = await runImport(items, deps, label, 3, from, file);
+    // The function stops at five minutes: start no idea after two and a half, record what is done at four and a half.
+    const t0 = Date.now(), left: import("./importer").ImportItem[] = [];
+    const results = await runImport(items, deps, label, 3, from, file, { stopStarting: t0 + 150_000, giveUp: t0 + 270_000, left });
+    if (left.length) {
+      const handed = handOn ? await handOn(left).catch(() => false) : false;
+      for (const it of left) results.push({ term: importTerm(it), outcome: handed ? "handed on" : "error", reason: handed ? "not started before the call's time limit: researched in the next call" : "not started before the call's time limit and could not be handed on" });
+    }
     await store.finishRun(run, "ok", { label, ...(file ? { file } : {}), results });
     // Each idea's outcome, kept with its file for the inbox results (cards logged later from the queue join by their source).
     if (file?.path) await import("./inbox-ideas").then(({ recordOutcomes }) => recordOutcomes(file, results)).catch((err) => console.error(`inbox outcomes not stored: ${err instanceof Error ? err.message : String(err)}`));

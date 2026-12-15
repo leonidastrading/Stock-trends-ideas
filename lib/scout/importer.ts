@@ -214,14 +214,24 @@ export function importResearchInput(it: ImportItem, label: string, file?: Source
 export interface ImportResult { term: string; outcome: string; cardId?: number; reason?: string }
 
 /** Research the items, a few at a time. */
-export async function runImport(all: ImportItem[], deps: ResearchDeps, label: string, concurrency = 3, from?: { label: string; url?: string | null }, file?: SourceFile | null): Promise<ImportResult[]> {
+/**
+ * Time limits for one call (epoch ms): no new idea starts after `stopStarting`, and at `giveUp` the call records what it
+ * has and returns, with each idea still being researched marked as cut off. Ideas never started go into `left`, for
+ * the caller to hand on, so a slow call is never killed at the function's limit with nothing recorded.
+ */
+export interface ImportLimits { stopStarting?: number; giveUp?: number; left?: ImportItem[] }
+
+export async function runImport(all: ImportItem[], deps: ResearchDeps, label: string, concurrency = 3, from?: { label: string; url?: string | null }, file?: SourceFile | null, limits: ImportLimits = {}): Promise<ImportResult[]> {
   // Two angles on the same stock and direction from one document are one call, researched once.
   const items = mergeSameStock(all);
   const out: ImportResult[] = [];
-  let next = 0;
+  const busy = new Set<ImportItem>();
+  let next = 0, done = false;
   const worker = async () => {
-    while (next < items.length) {
+    while (next < items.length && !done) {
+      if (limits.stopStarting !== undefined && Date.now() > limits.stopStarting) break;
       const it = items[next++];
+      busy.add(it);
       const input = importResearchInput(it, label, file), tickers = input.tickersHint;
       let r: ResearchOutcome;
       try {
@@ -234,12 +244,23 @@ export async function runImport(all: ImportItem[], deps: ResearchDeps, label: st
           r = got!;
         } else r = await go();
       } catch (err) {
-        out.push({ term: importTerm(it), outcome: "error", reason: err instanceof Error ? err.message : String(err) });
+        busy.delete(it);
+        if (!done) out.push({ term: importTerm(it), outcome: "error", reason: err instanceof Error ? err.message : String(err) });
         continue;
       }
-      out.push(r.outcome === "card" ? { term: importTerm(it), outcome: `card: ${r.card.status}`, cardId: r.card.id } : { term: importTerm(it), outcome: r.outcome, reason: r.reason });
+      busy.delete(it);
+      if (!done) out.push(r.outcome === "card" ? { term: importTerm(it), outcome: `card: ${r.card.status}`, cardId: r.card.id } : { term: importTerm(it), outcome: r.outcome, reason: r.reason });
     }
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  const all3 = Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cut = limits.giveUp === undefined ? null : new Promise<"cut">((res) => { timer = setTimeout(() => res("cut"), Math.max(0, limits.giveUp! - Date.now())); });
+  const how = await (cut ? Promise.race([all3, cut]) : all3);
+  if (timer) clearTimeout(timer);
+  if (how === "cut") {
+    done = true;
+    for (const it of busy) out.push({ term: importTerm(it), outcome: "error", reason: "cut off: still being researched at the call's time limit (a card may still have been written)" });
+  }
+  limits.left?.push(...items.slice(next));
   return out;
 }
