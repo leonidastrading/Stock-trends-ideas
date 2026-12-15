@@ -34,7 +34,10 @@ export default async function InboxPage() {
   const rows = trackRecord(files, runs);
   // Uploads per New York day over the last 30 days (every file read from the inbox, not only the 100 listed below).
   const uploads = await store.inboxFilesPerDay(30).catch(() => [] as Array<{ date: string; n: number }>);
-  const uploadsByDay = perDay(uploads.flatMap((u) => Array.from({ length: u.n }, () => u.date)), toEt(new Date(Date.now() - 29 * 86400_000)).date, toEt(new Date()).date);
+  const from30 = toEt(new Date(Date.now() - 29 * 86400_000)).date, today30 = toEt(new Date()).date;
+  const uploadsByDay = perDay(uploads.flatMap((u) => Array.from({ length: u.n }, () => u.date)), from30, today30);
+  const ideaDays = await store.inboxIdeasPerDay(30).catch(() => [] as Array<{ date: string; n: number }>);
+  const ideasByDay = perDay(ideaDays.flatMap((u) => Array.from({ length: u.n }, () => u.date)), from30, today30);
   // When each document arrived, by its label, for the summary's time stamps.
   const received = new Map<string, string>();
   for (const f of files) if (!received.has(label(f.path))) received.set(label(f.path), f.readAt);
@@ -123,6 +126,7 @@ export default async function InboxPage() {
       </section>
 
       <PerDayBars days={uploadsByDay} title="Uploads per day, last 30 days" unit="file" />
+      <PerDayBars days={ideasByDay} title="Ideas per day, last 30 days" unit="idea" />
 
       <section className="card">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>

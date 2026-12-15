@@ -1017,6 +1017,12 @@ export async function inboxFilesPerDay(days = 30): Promise<Array<{ date: string;
     WHERE read_at > now() - make_interval(days => $1) AND coalesce(result->>'via', '') NOT LIKE 'twin of %' GROUP BY 1 ORDER BY 1`, [days + 1])).map((r) => ({ date: String(r.d), n: Number(r.n) }));
 }
 
+/** Ideas per New York day the inbox files held (every idea of every file read, merged angles included). */
+export async function inboxIdeasPerDay(days = 30): Promise<Array<{ date: string; n: number }>> {
+  return (await q(`SELECT (read_at AT TIME ZONE 'America/New_York')::date::text AS d, count(*) AS n FROM inbox_ideas
+    WHERE read_at > now() - make_interval(days => $1) GROUP BY 1 ORDER BY 1`, [days + 1])).map((r) => ({ date: String(r.d), n: Number(r.n) }));
+}
+
 export async function inboxSeen(): Promise<Set<string>> {
   return new Set((await q(`SELECT path, sha FROM inbox_files`)).map((r) => `${r.path}@${r.sha}`));
 }
