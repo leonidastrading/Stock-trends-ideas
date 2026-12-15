@@ -36,7 +36,7 @@ export function daytradeBoard(snaps: DtSnap[]): DtBoard {
     // The first reading may have had no price (before the first trade of the day): the first one with a price stands in.
     else { h.last = s; h.lastItem = i; h.best = Math.min(h.best, i.rank); h.reads++; h.firstPrice ??= i.price; }
   }
-  const rows = latest.items.map((i) => {
+  const rows = latest.items.filter((i) => seen.has(i.symbol)).map((i) => {
     const h = seen.get(i.symbol)!;
     return { ...i, rankBefore: before?.items.find((x) => x.symbol === i.symbol)?.rank ?? null, firstSeen: h.first.takenAt, firstPrice: h.firstPrice, bestRank: h.best, reads: h.reads };
   });

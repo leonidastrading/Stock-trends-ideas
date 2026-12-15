@@ -96,3 +96,12 @@ describe("the 9:29 fade, picked and settled", () => {
     expect(rows.map((r) => [r.symbol, r.side, r.entry, r.exit, r.retPct])).toEqual([["UP", "short", 12, 11, 8.33], ["DOWN", "long", 8, 8.8, 10], ["THIN", "short", 3.3, 3, 9.09]]);
   });
 });
+
+describe("crypto on the trending list", () => {
+  it("is left off the board without breaking it", async () => {
+    const { daytradeBoard } = await import("@/lib/scout/daytrade");
+    const it = (rank: number, symbol: string, exchange: string, name = symbol) => ({ rank, symbol, name, exchange, watchers: 1, score: null, summary: null, price: 1, prevClose: 1 });
+    const b = daytradeBoard([{ id: 1, takenAt: "2026-12-15T15:00:00Z", items: [it(1, "AAPL", "NASDAQ"), it(2, "ZBCN.X", "CRYPTO", "Zebec Network"), it(3, "NVDA.X", "CRYPTO", "NVIDIA Tokenized Stock (Robinhood)")] }]);
+    expect(b.rows.map((r) => r.symbol)).toEqual(["AAPL", "NVDA.X"]);
+  });
+});
