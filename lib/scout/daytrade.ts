@@ -7,6 +7,7 @@ import { query as q } from "../db";
 import { getJson } from "../http";
 import { ST_HOST, ST_UA, type StTrending } from "../sources/stocktwits";
 import { toEt } from "../time";
+import { listingOf } from "./company-match";
 import * as store from "./store";
 
 export const DAYTRADE = { size: 10, everyMin: 5, keepDays: 14 };
@@ -29,6 +30,7 @@ export function daytradeBoard(snaps: DtSnap[]): DtBoard {
   const before = sorted[sorted.length - 2] ?? null;
   const seen = new Map<string, { first: DtSnap; firstItem: DtItem; last: DtSnap; lastItem: DtItem; best: number; reads: number; firstPrice: number | null }>();
   for (const s of today) for (const i of s.items) {
+    if (listingOf(i.symbol, i.exchange).kind === "crypto" && !/tokeni[sz]ed/i.test(i.name ?? "")) continue; // crypto is not shown (a tokenized stock is)
     const h = seen.get(i.symbol);
     if (!h) seen.set(i.symbol, { first: s, firstItem: i, last: s, lastItem: i, best: i.rank, reads: 1, firstPrice: i.price });
     // The first reading may have had no price (before the first trade of the day): the first one with a price stands in.

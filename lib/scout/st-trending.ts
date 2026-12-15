@@ -20,6 +20,9 @@ export interface StSnapshot { id: number; date: string; slot: Slot; takenAt: str
 /** Pure: not a US-listed stock or ETF (a foreign listing such as AC.TSX, a currency pair, gold, crypto, an index): no scout chart or card. */
 export const notStock = (i: Pick<StItem, "symbol" | "exchange">) => listingOf(i.symbol, i.exchange).kind !== "us";
 
+/** Pure: crypto (ZBCN.X, BTC.X), left off the lists shown; a tokenized stock is its US stock by then (untokenize). */
+export const isCrypto = (i: Pick<StItem, "symbol" | "exchange">) => listingOf(i.symbol, i.exchange).kind === "crypto";
+
 /** Pure: the TradingView symbol for a foreign listing ("TSX:AC"), a currency pair, gold or silver, or a crypto pair; null when there is none to chart. */
 export const tvForNonStock = (i: Pick<StItem, "symbol" | "exchange">): string | null => listingOf(i.symbol, i.exchange).tv;
 
@@ -48,7 +51,7 @@ export function untokenize(i: StItem): StItem {
 
 const toSnap = (r: Record<string, unknown>): StSnapshot => ({
   id: Number(r.id), date: r.et_date instanceof Date ? r.et_date.toISOString().slice(0, 10) : String(r.et_date).slice(0, 10), slot: r.slot as Slot, takenAt: new Date(r.taken_at as string).toISOString(),
-  market: (r.market as StSnapshot["market"]) ?? [], items: ((r.items as StItem[]) ?? []).map(untokenize),
+  market: (r.market as StSnapshot["market"]) ?? [], items: ((r.items as StItem[]) ?? []).map(untokenize).filter((i) => !isCrypto(i)),
 });
 
 export async function stSnapshots(limit = 30): Promise<StSnapshot[]> {
