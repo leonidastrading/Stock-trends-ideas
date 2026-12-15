@@ -80,7 +80,8 @@ export async function runDaytrade(deps: { data: MarketData | null; fetchImpl?: t
 /**
  * Vadim, 15 Dec 2026: "checking top 5 tickers on stocktwits at like 9:29 am and recording day trades, so if the stock
  * is up we short it if its down we buy it and collect that data for a few weeks". The last reading from 9:24 to 9:29 AM
- * ET picks the first five US stocks on the list; each is faded against its pre-market move from the last close, in at
+ * ET picks the first five US stocks on the list; each is faded against its pre-market move from the last close (the latest IEX trade today, else the whole
+ * market's latest pre-market minute bar), in at
  * the official open and out at the official close, settled after 4:20 PM ET. A stock with no trade yet today has no
  * move, so it gets no trade (the next one on the list does not take its place). Paper only; no cards, never scored.
  */
@@ -129,7 +130,13 @@ export async function runFade(data: MarketData | null, items: DtItem[], now: Dat
     const stocks = items.filter((i) => !notStock(i)).slice(0, FADE.picks);
     const syms = stocks.map((i) => i.symbol);
     const snaps = (data.getSnapshots ? await data.getSnapshots(syms).catch(() => ({})) : {}) as Record<string, { price: number; at: string | null }>;
-    const pre = Object.fromEntries(syms.map((s) => [s, snaps[s]?.at && toEt(new Date(snaps[s].at!)).date === et.date ? snaps[s].price : null]));
+    const pre: Record<string, number | null> = Object.fromEntries(syms.map((s) => [s, snaps[s]?.at && toEt(new Date(snaps[s].at!)).date === et.date ? snaps[s].price : null]));
+    // No IEX trade yet today (IEX sees a few percent of trading; NVAX and VKTX on 15 Dec): the whole market's latest
+    // pre-market minute bar since 4 AM ET (free once 15 minutes old).
+    if (data.getMinuteBars) for (const s of syms.filter((x) => pre[x] === null)) {
+      const from = new Date(now.getTime() - (et.minutes - 4 * 60) * 60000);
+      pre[s] = (await data.getMinuteBars(s, from, new Date(now.getTime() - 15 * 60000), "sip").catch(() => [])).filter((b) => b.c > 0).at(-1)?.c ?? null;
+    }
     const bars = await data.getDailyBars(syms, addDays(et.date, -10), addDays(et.date, -1)).catch(() => []);
     const prev = Object.fromEntries(syms.map((s) => [s, bars.filter((b) => b.symbol === s && b.date < et.date).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.c ?? null]));
     const picks = fadePicks(stocks, pre, prev, () => true);

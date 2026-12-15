@@ -78,18 +78,20 @@ describe("the 9:29 fade, picked and settled", () => {
   const dbar = (symbol: string, date: string, o: number, c: number): DailyBar => ({ symbol, date, o, h: o, l: c, c, v: 1 });
   const data = {
     getSnapshots: async () => ({ UP: { price: 12, at: "2026-12-15T14:20:00Z" }, DOWN: { price: 8, at: "2026-12-15T14:10:00Z" }, OLD: { price: 5, at: "2026-12-14T20:59:00Z" } }),
+    // OLD has no IEX trade today and no pre-market minute bar either; SIP has one for THIN.
+    getMinuteBars: async (symbol: string) => (symbol === "THIN" ? [{ t: "2026-12-15T13:05:00Z", o: 3, h: 3, l: 3, c: 3.3, v: 100 }] : []),
     getDailyBars: async (symbols: readonly string[], start: string) => [
-      dbar("UP", "2026-12-14", 10, 10), dbar("DOWN", "2026-12-14", 10, 10), dbar("OLD", "2026-12-14", 5, 5),
+      dbar("UP", "2026-12-14", 10, 10), dbar("DOWN", "2026-12-14", 10, 10), dbar("OLD", "2026-12-14", 5, 5), dbar("THIN", "2026-12-14", 3, 3), dbar("THIN", "2026-12-15", 3.3, 3),
       dbar("UP", "2026-12-15", 12, 11), dbar("DOWN", "2026-12-15", 8, 8.8),
     ].filter((b) => symbols.includes(b.symbol) && b.date >= start),
   } as unknown as MarketData;
   const it3 = (rank: number, symbol: string) => ({ rank, symbol, name: null, exchange: "NASDAQ", watchers: 5, score: null, summary: null, price: null, prevClose: null });
 
   it("picks at 9:29, skips a stock with no trade today, and settles at the open and close after 4:20 PM", async () => {
-    expect(await runFade(data, [it3(1, "UP"), it3(2, "DOWN"), it3(3, "OLD")], new Date("2026-12-15T14:29:00Z"))).toMatch(/short UP \(\+20\.0% pre-market\), long DOWN \(-20\.0% pre-market\); no pre-market trade: OLD/);
+    expect(await runFade(data, [it3(1, "UP"), it3(2, "DOWN"), it3(3, "OLD"), it3(4, "THIN")], new Date("2026-12-15T14:29:00Z"))).toMatch(/short UP \(\+20\.0% pre-market\), long DOWN \(-20\.0% pre-market\), short THIN \(\+10\.0% pre-market\); no pre-market trade: OLD/);
     expect(await runFade(data, [], new Date("2026-12-15T18:00:00Z"))).toBe("");
-    expect(await runFade(data, [], new Date("2026-12-15T21:25:00Z"))).toBe(" · fade: 2 settled");
+    expect(await runFade(data, [], new Date("2026-12-15T21:25:00Z"))).toBe(" · fade: 3 settled");
     const rows = await fadeRows(3650);
-    expect(rows.map((r) => [r.symbol, r.side, r.entry, r.exit, r.retPct])).toEqual([["UP", "short", 12, 11, 8.33], ["DOWN", "long", 8, 8.8, 10]]);
+    expect(rows.map((r) => [r.symbol, r.side, r.entry, r.exit, r.retPct])).toEqual([["UP", "short", 12, 11, 8.33], ["DOWN", "long", 8, 8.8, 10], ["THIN", "short", 3.3, 3, 9.09]]);
   });
 });
