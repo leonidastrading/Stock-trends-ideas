@@ -179,7 +179,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <h1>Ideas</h1>
+      <h1>Cards</h1>
       <RememberFilters keys={["days", "sort", "rev", "status", "source", "hide", "conf", "cap", "short", "dir", ...SCORE_FILTERS.map((f) => f.param)]} />
       <TickerSearch />
       <details className="card notice small section">

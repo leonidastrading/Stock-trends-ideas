@@ -49,7 +49,7 @@ export default async function NoticePage() {
       {human.length > 0 && (
         <section className="card">
           <h2>Your recent cards</h2>
-          <p className="small muted">The full cards are on <a href="/ideas?source=you&amp;days=90&amp;sort=newest">Ideas</a> (filtered to yours).</p>
+          <p className="small muted">The full cards are on <a href="/ideas?source=you&amp;days=90&amp;sort=newest">Cards</a> (filtered to yours).</p>
           <ul className="notice-recent">
             {human.map((c) => {
               const tr = t.get(c.id);
