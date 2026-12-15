@@ -80,9 +80,10 @@ describe("the 9:29 fade, picked and settled", () => {
     getSnapshots: async () => ({ UP: { price: 12, at: "2026-12-15T14:20:00Z" }, DOWN: { price: 8, at: "2026-12-15T14:10:00Z" }, OLD: { price: 5, at: "2026-12-14T20:59:00Z" } }),
     // OLD has no IEX trade today and no pre-market minute bar either; SIP has one for THIN.
     getMinuteBars: async (symbol: string) => (symbol === "THIN" ? [{ t: "2026-12-15T13:05:00Z", o: 3, h: 3, l: 3, c: 3.3, v: 100 }] : []),
-    getDailyBars: async (symbols: readonly string[], start: string) => [
-      dbar("UP", "2026-12-14", 10, 10), dbar("DOWN", "2026-12-14", 10, 10), dbar("OLD", "2026-12-14", 5, 5), dbar("THIN", "2026-12-14", 3, 3), dbar("THIN", "2026-12-15", 3.3, 3),
-      dbar("UP", "2026-12-15", 12, 11), dbar("DOWN", "2026-12-15", 8, 8.8),
+    // Today's bars only from the whole market (SIP), whose open is the official 9:30 print.
+    getDailyBars: async (symbols: readonly string[], start: string, _end: string, opts?: { feed?: string }) => [
+      dbar("UP", "2026-12-14", 10, 10), dbar("DOWN", "2026-12-14", 10, 10), dbar("OLD", "2026-12-14", 5, 5), dbar("THIN", "2026-12-14", 3, 3),
+      ...(opts?.feed === "sip" ? [dbar("THIN", "2026-12-15", 3.3, 3), dbar("UP", "2026-12-15", 12, 11), dbar("DOWN", "2026-12-15", 8, 8.8)] : []),
     ].filter((b) => symbols.includes(b.symbol) && b.date >= start),
   } as unknown as MarketData;
   const it3 = (rank: number, symbol: string) => ({ rank, symbol, name: null, exchange: "NASDAQ", watchers: 5, score: null, summary: null, price: null, prevClose: null });

@@ -151,7 +151,9 @@ export async function runFade(data: MarketData | null, items: DtItem[], now: Dat
   let settled = 0;
   for (const day of [...new Set(open.map((r) => r.tradeDate))]) {
     const rows = open.filter((r) => r.tradeDate === day);
-    const bars = await data.getDailyBars(rows.map((r) => r.symbol), day, day).catch(() => null);
+    // The whole market's (SIP) daily bar: its open is the official 9:30 opening print. IEX's open is IEX's own
+    // first trade, which on thinner names lands minutes later.
+    const bars = await data.getDailyBars(rows.map((r) => r.symbol), day, day, { feed: "sip" }).catch(() => null);
     if (!bars) continue;
     for (const r of rows) {
       const b = bars.find((x) => x.symbol === r.symbol && x.date === day);

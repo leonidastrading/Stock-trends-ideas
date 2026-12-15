@@ -102,7 +102,7 @@ function FadeSection({ rows }: { rows: FadeRow[] }) {
   return (
     <section className="card" id="fade">
       <h2>9:29 fade: the top five, against the pre-market move</h2>
-      <p className="small secondary">At 9:29 AM ET (the last reading from 9:24) the first five US stocks on the list are each faded: up from the last close in pre-market, a short; down, a long. In at the official open, out at the official close; settled after 4:20 PM ET. A stock with no trade yet today gets no trade. Paper only, equal weight, before costs and borrow; no cards, never scored.</p>
+      <p className="small secondary">At 9:29 AM ET (the last reading from 9:24) the first five US stocks on the list are each faded: up from the last close in pre-market, a short; down, a long. In at the official 9:30 open, out at the official 4:00 close (whole-market prices); settled after 4:20 PM ET. Pre-market price: the latest IEX trade today, else the whole market's latest pre-market minute; a stock with neither gets no trade. Paper only, equal weight, before costs and borrow; no cards, never scored.</p>
       {settled.length > 0 && <div className="table-wrap"><table>
         <thead><tr><th></th><th className="num">Trades</th><th className="num">Mean</th><th className="num">Right</th><th className="num">Sum of returns</th></tr></thead>
         <tbody>{groups.map(([label, rs]) => { const s = fadeStats(rs); return (
