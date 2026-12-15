@@ -114,15 +114,17 @@ async function liveFades(rows: FadeRow[], data: ReturnType<typeof marketDataFrom
   await Promise.all(open.map(async (r) => {
     const [iex, sip] = await Promise.all([
       data.getMinuteBars!(r.symbol, at930, cut, "iex").catch(() => []),
-      data.getMinuteBars!(r.symbol, at930, new Date(at930.getTime() + 60000), "sip").catch(() => []),
+      r.entry !== null ? Promise.resolve([]) : data.getMinuteBars!(r.symbol, at930, new Date(at930.getTime() + 60000), "sip").catch(() => []),
     ]);
-    const entry = sip.find((b) => Date.parse(b.t) === at930.getTime())?.o ?? iex[0]?.o;
+    const entry = r.entry ?? sip.find((b) => Date.parse(b.t) === at930.getTime())?.o ?? iex[0]?.o;
     const px = (et.minutes < 16 * 60 ? snaps[r.symbol]?.price : undefined) ?? iex.at(-1)?.c;
     if (!entry || !px) return;
     out[r.symbol] = { entry, now: px, retPct: Math.round(fadeReturn(r.side, entry, px) * 100) / 100, closes: [entry, ...iex.map((b) => b.c)] };
   }));
   return out;
 }
+
+const lastRet = (r: FadeRow) => (r.entry && r.last ? Math.round(fadeReturn(r.side, r.entry, r.last) * 100) / 100 : null);
 
 function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, FadeLive> }) {
   const settled = rows.filter((r) => r.retPct !== null);
@@ -131,7 +133,7 @@ function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, Fad
   return (
     <section className="card" id="fade">
       <h2>9:29 fade: the top five, against the pre-market move</h2>
-      <p className="small secondary">At 9:29 AM ET (the last reading from 9:24) the first five US stocks on the list are each faded: up from the last close in pre-market, a short; down, a long. In at the official 9:30 open, out at the official 4:00 close (whole-market prices); settled after 4:20 PM ET. Pre-market price: the latest IEX trade today, else the whole market's latest pre-market minute; a stock with neither gets no trade. Paper only, equal weight, before costs and borrow; no cards, never scored.</p>
+      <p className="small secondary">At 9:29 AM ET (the last reading from 9:24) the first five US stocks on the list are each faded: up from the last close in pre-market, a short; down, a long. In at the 9:30 open (stored about 9:47 from the whole market's first minute; the official open if that is missing), out at the official 4:00 close; the price and the best and worst so far are stored with every reading, and the day settles after 4:20 PM ET. Pre-market price: the latest IEX trade today, else the whole market's latest pre-market minute; a stock with neither gets no trade. Paper only, equal weight, before costs and borrow; no cards, never scored.</p>
       {settled.length > 0 && <div className="table-wrap"><table>
         <thead><tr><th></th><th className="num">Trades</th><th className="num">Mean</th><th className="num">Right</th><th className="num">Sum of returns</th></tr></thead>
         <tbody>{groups.map(([label, rs]) => { const s = fadeStats(rs); return (
@@ -139,17 +141,19 @@ function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, Fad
         ); })}</tbody>
       </table></div>}
       {days.length ? <div className="table-wrap"><table>
-        <thead><tr><th>Day</th><th className="num">#</th><th>Trade</th><th className="num">Pre-market</th><th className="num">Open</th><th className="num">Close</th><th className="num">Result</th></tr></thead>
+        <thead><tr><th>Day</th><th className="num">#</th><th>Trade</th><th className="num">Pre-market</th><th className="num">Open</th><th className="num">Close</th><th className="num" title="the best and worst the trade has been since the open (minute highs and lows)">Best · worst</th><th className="num">Result</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={`${r.tradeDate}|${r.symbol}`}>
             <td className="small" style={{ whiteSpace: "nowrap" }}>{r.tradeDate}</td>
             <td className="num">{r.rank}</td>
             <td><b className={r.side === "long" ? "pos" : "neg"}>{r.side === "long" ? "▲ long" : "▼ short"}</b> <Ticker symbol={r.symbol} /></td>
             <td className={`num ${cls(r.gapPct)}`} title={`${usd(r.premarket)} against the last close ${usd(r.prevClose)}`}>{fmt(r.gapPct)}</td>
-            <td className="num">{r.entry ? usd(r.entry) : live[r.symbol] ? <span title="the 9:30 open as read now; the official one is recorded after the close">{usd(live[r.symbol].entry)}</span> : "—"}</td>
-            <td className="num">{r.exit ? usd(r.exit) : live[r.symbol] ? <span className="small muted" title="latest trade (IEX) when the page loaded">now {usd(live[r.symbol].now)}</span> : "—"}</td>
-            <td className={`num ${cls(r.retPct ?? live[r.symbol]?.retPct ?? null)}`} style={{ whiteSpace: "nowrap" }}>{r.retPct !== null ? fmt(r.retPct) : live[r.symbol] && !r.note
-              ? <span title="paper P&L so far, read when the page loaded (not stored; settled after 4:20 PM ET)">{fmt(live[r.symbol].retPct)} now<Sparkline closes={r.side === "short" ? live[r.symbol].closes.map((c) => -c) : live[r.symbol].closes} /></span>
+            <td className="num">{r.entry ? <span title={r.exit ? "entry: the 9:30 open" : "entry stored at the 9:30 open (the whole market's first minute)"}>{usd(r.entry)}</span> : live[r.symbol] ? <span className="muted" title="the 9:30 open as read now (IEX); the whole market's is stored about 9:47">{usd(live[r.symbol].entry)}</span> : "—"}</td>
+            <td className="num">{r.exit ? usd(r.exit) : live[r.symbol] ? <span className="small muted" title="latest trade (IEX) when the page loaded">now {usd(live[r.symbol].now)}</span> : r.last ? <span className="small muted" title={`last stored ${r.lastAt ? etLabel(r.lastAt) : ""}`}>last {usd(r.last)}</span> : "—"}</td>
+            <td className="num small" style={{ whiteSpace: "nowrap" }}>{r.best === null ? "—" : <><span className="pos">{fmt(r.best)}</span> · <span className="neg">{fmt(r.worst)}</span></>}</td>
+            <td className={`num ${cls(r.retPct ?? live[r.symbol]?.retPct ?? lastRet(r))}`} style={{ whiteSpace: "nowrap" }}>{r.retPct !== null ? fmt(r.retPct) : live[r.symbol] && !r.note
+              ? <span title="paper P&L so far at the price when the page loaded (settled after 4:20 PM ET)">{fmt(live[r.symbol].retPct)} now<Sparkline closes={r.side === "short" ? live[r.symbol].closes.map((c) => -c) : live[r.symbol].closes} /></span>
+              : lastRet(r) !== null ? <span title="at the last stored price (settled after 4:20 PM ET)">{fmt(lastRet(r))} so far</span>
               : <span className="small muted">{r.note ?? "after the close"}</span>}</td>
           </tr>
         ))}</tbody>

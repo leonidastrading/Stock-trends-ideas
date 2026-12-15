@@ -90,7 +90,7 @@ export async function runDaytrade(deps: { data: MarketData | null; fetchImpl?: t
 export const FADE = { picks: 5, pickFromMin: 9 * 60 + 24, pickToMin: 9 * 60 + 30, settleFromMin: 16 * 60 + 20, since: "2026-12-15" } as const;
 
 export interface FadePick { symbol: string; rank: number; side: "long" | "short"; premarket: number; prevClose: number; gapPct: number; watchers: number | null; summary: string | null }
-export interface FadeRow extends FadePick { tradeDate: string; pickedAt: string; entry: number | null; exit: number | null; retPct: number | null; note: string | null }
+export interface FadeRow extends FadePick { tradeDate: string; pickedAt: string; entry: number | null; exit: number | null; retPct: number | null; note: string | null; last: number | null; lastAt: string | null; best: number | null; worst: number | null }
 
 /** Pure: the picks from one reading: the first five US stocks, each with today's pre-market price and the last close. */
 export function fadePicks(items: DtItem[], pre: Record<string, number | null>, prevClose: Record<string, number | null>, isStock: (i: DtItem) => boolean): FadePick[] {
@@ -116,7 +116,16 @@ const toFade = (r: Record<string, unknown>): FadeRow => ({
   tradeDate: (r.trade_date instanceof Date ? r.trade_date.toISOString() : String(r.trade_date)).slice(0, 10), symbol: String(r.symbol), rank: Number(r.rank), side: r.side as "long" | "short",
   pickedAt: new Date(r.picked_at as string).toISOString(), premarket: Number(r.premarket_price), prevClose: Number(r.prev_close), gapPct: Number(r.gap_pct),
   watchers: num(r.watchers), summary: (r.summary as string) ?? null, entry: num(r.entry_price), exit: num(r.exit_price), retPct: num(r.ret_pct), note: (r.note as string) ?? null,
+  last: num(r.last_price), lastAt: r.last_at ? new Date(r.last_at as string).toISOString() : null, best: num(r.best_pct), worst: num(r.worst_pct),
 });
+
+/** Pure: the best and worst a fade has been from its entry, signed (a short gains when the stock falls), over minute highs and lows. */
+export function fadeRange(side: "long" | "short", entry: number, bars: Array<{ h: number; l: number }>): { best: number; worst: number } | null {
+  if (!bars.length) return null;
+  const hi = Math.max(...bars.map((b) => b.h)), lo = Math.min(...bars.map((b) => b.l));
+  const a = fadeReturn(side, entry, hi), b = fadeReturn(side, entry, lo);
+  return { best: Math.round(Math.max(a, b) * 100) / 100, worst: Math.round(Math.min(a, b) * 100) / 100 };
+}
 
 export async function fadeRows(days = 60): Promise<FadeRow[]> {
   return (await q(`SELECT * FROM daytrade_fades WHERE trade_date > now() - make_interval(days => $1) ORDER BY trade_date DESC, rank`, [days])).map(toFade);
@@ -147,6 +156,25 @@ export async function runFade(data: MarketData | null, items: DtItem[], now: Dat
     const none = syms.filter((s) => !picks.some((p) => p.symbol === s));
     return ` · fade: ${picks.map((p) => `${p.side} ${p.symbol} (${p.gapPct >= 0 ? "+" : ""}${p.gapPct.toFixed(1)}% pre-market)`).join(", ") || "no picks"}${none.length ? `; no pre-market trade: ${none.join(", ")}` : ""}`;
   }
+  // While today's fades run: the 9:30 entry once the whole market's first minute is free (15 minutes old), then each
+  // reading's latest price and the best and worst so far (IEX minutes, real time).
+  const at930 = new Date(Math.floor((now.getTime() - (et.minutes - (9 * 60 + 30)) * 60000) / 60000) * 60000);
+  if (data.getMinuteBars && et.minutes >= 9 * 60 + 30 && et.minutes < FADE.settleFromMin) {
+    const running = (await q(`SELECT * FROM daytrade_fades WHERE trade_date = $1 AND exit_price IS NULL AND note IS NULL`, [et.date])).map(toFade);
+    const cut = new Date(Math.min(now.getTime(), at930.getTime() + 390 * 60000));
+    for (const r of running) {
+      let entry = r.entry;
+      if (entry === null && et.minutes >= 9 * 60 + 47) {
+        const first = (await data.getMinuteBars(r.symbol, at930, new Date(at930.getTime() + 60000), "sip").catch(() => [])).find((b) => Date.parse(b.t) === at930.getTime());
+        if (first && first.o > 0) { entry = first.o; await q(`UPDATE daytrade_fades SET entry_price = $3, entered_at = $4 WHERE trade_date = $1 AND symbol = $2 AND entry_price IS NULL`, [et.date, r.symbol, entry, at930.toISOString()]); }
+      }
+      if (entry === null) continue;
+      const bars = (await data.getMinuteBars(r.symbol, at930, cut, "iex").catch(() => [])).filter((b) => b.c > 0);
+      const range = fadeRange(r.side, entry, bars);
+      if (!range) continue;
+      await q(`UPDATE daytrade_fades SET last_price = $3, last_at = $4, best_pct = $5, worst_pct = $6 WHERE trade_date = $1 AND symbol = $2`, [et.date, r.symbol, bars.at(-1)!.c, bars.at(-1)!.t, range.best, range.worst]);
+    }
+  }
   // Settle every unsettled day whose close is in (today after 4:20 PM, or an earlier day missed).
   const open = (await q(`SELECT * FROM daytrade_fades WHERE exit_price IS NULL AND note IS NULL AND (trade_date < $1 OR $2::boolean) ORDER BY trade_date`, [et.date, et.minutes >= FADE.settleFromMin])).map(toFade);
   if (!open.length) return "";
@@ -159,7 +187,15 @@ export async function runFade(data: MarketData | null, items: DtItem[], now: Dat
     if (!bars) continue;
     for (const r of rows) {
       const b = bars.find((x) => x.symbol === r.symbol && x.date === day);
-      if (b && b.o > 0 && b.c > 0) { await q(`UPDATE daytrade_fades SET entry_price = $3, exit_price = $4, ret_pct = $5 WHERE trade_date = $1 AND symbol = $2`, [day, r.symbol, b.o, b.c, Math.round(fadeReturn(r.side, b.o, b.c) * 100) / 100]); settled++; }
+      if (b && b.o > 0 && b.c > 0) {
+        // The entry stored at 9:30 stands; else the official open. Best and worst over the whole market's minutes.
+        const entry = r.entry ?? b.o;
+        const open930 = Date.parse(`${day}T14:30:00Z`) - (toEt(new Date(`${day}T14:30:00Z`)).minutes - 570) * 60000;
+        const mins = data.getMinuteBars ? await data.getMinuteBars(r.symbol, new Date(open930), new Date(open930 + 390 * 60000), "sip").catch(() => []) : [];
+        const range = fadeRange(r.side, entry, mins.filter((m) => m.c > 0)) ?? { best: r.best, worst: r.worst };
+        await q(`UPDATE daytrade_fades SET entry_price = $3, exit_price = $4, ret_pct = $5, last_price = $4, best_pct = $6, worst_pct = $7 WHERE trade_date = $1 AND symbol = $2`, [day, r.symbol, entry, b.c, Math.round(fadeReturn(r.side, entry, b.c) * 100) / 100, range.best, range.worst]);
+        settled++;
+      }
       else if (day < et.date) await q(`UPDATE daytrade_fades SET note = $3 WHERE trade_date = $1 AND symbol = $2`, [day, r.symbol, "no trades that day (halted or no session)"]);
     }
   }

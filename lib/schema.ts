@@ -1220,6 +1220,13 @@ CREATE TABLE IF NOT EXISTS daytrade_fades (
   note text,
   PRIMARY KEY (trade_date, symbol)
 );
+-- While a fade runs: the 9:30 entry as soon as it is known, and each reading's latest price with the best and worst the
+-- trade has been (signed like ret_pct; minute highs and lows, the whole market's once settled).
+ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS entered_at timestamptz;
+ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS last_price numeric;
+ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS last_at timestamptz;
+ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS best_pct numeric;
+ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS worst_pct numeric;
 
 -- Whose idea a note was: Vadim's own, or one he passed on (Reddit, Discord, YouTube, someone else). A label for
 -- the Scoreboard's source table only: it is never put in a prompt and changes no card.

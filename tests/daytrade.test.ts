@@ -62,8 +62,14 @@ describe("the 9:29 fade", () => {
   it("scores a short as gaining when the stock falls, and totals the settled rows", () => {
     expect(fadeReturn("short", 10, 9)).toBeCloseTo(10);
     expect(fadeReturn("long", 10, 9)).toBeCloseTo(-10);
-    const row = (retPct: number | null) => ({ tradeDate: "2026-12-15", symbol: "A", rank: 1, side: "short" as const, premarket: 1, prevClose: 1, gapPct: 1, watchers: null, summary: null, pickedAt: "", entry: 1, exit: 1, retPct, note: null });
+    const row = (retPct: number | null) => ({ tradeDate: "2026-12-15", symbol: "A", rank: 1, side: "short" as const, premarket: 1, prevClose: 1, gapPct: 1, watchers: null, summary: null, pickedAt: "", entry: 1, exit: 1, retPct, note: null, last: null, lastAt: null, best: null, worst: null });
     expect(fadeStats([row(2), row(-1), row(null)])).toEqual({ n: 2, mean: 0.5, right: 0.5, sum: 1 });
+  });
+  it("measures the best and worst a fade has been from minute highs and lows", async () => {
+    const { fadeRange } = await import("@/lib/scout/daytrade");
+    expect(fadeRange("short", 100, [{ h: 105, l: 98 }, { h: 101, l: 90 }])).toEqual({ best: 10, worst: -5 });
+    expect(fadeRange("long", 100, [{ h: 105, l: 98 }])).toEqual({ best: 5, worst: -2 });
+    expect(fadeRange("long", 100, [])).toBeNull();
   });
 });
 
@@ -73,13 +79,15 @@ describe("the 9:29 fade, picked and settled", () => {
     pg = new PGlite();
     setQuerierForTests({ query: async (text, params) => (await pg.query(text, params as unknown[])).rows as Record<string, unknown>[] });
     await pg.exec(SCHEMA_SQL.match(/CREATE TABLE IF NOT EXISTS daytrade_fades \([\s\S]*?\n\);/)![0]);
+    for (const alter of SCHEMA_SQL.match(/ALTER TABLE daytrade_fades [^;]*;/g) ?? []) await pg.exec(alter);
   });
   afterAll(() => setQuerierForTests(null));
   const dbar = (symbol: string, date: string, o: number, c: number): DailyBar => ({ symbol, date, o, h: o, l: c, c, v: 1 });
   const data = {
     getSnapshots: async () => ({ UP: { price: 12, at: "2026-12-15T14:20:00Z" }, DOWN: { price: 8, at: "2026-12-15T14:10:00Z" }, OLD: { price: 5, at: "2026-12-14T20:59:00Z" } }),
     // OLD has no IEX trade today and no pre-market minute bar either; SIP has one for THIN.
-    getMinuteBars: async (symbol: string) => (symbol === "THIN" ? [{ t: "2026-12-15T13:05:00Z", o: 3, h: 3, l: 3, c: 3.3, v: 100 }] : []),
+    // UP trades from 9:30 (12.5 high, 11 low): its entry is stored at 9:30 and tracked through the day.
+    getMinuteBars: async (symbol: string) => (symbol === "THIN" ? [{ t: "2026-12-15T13:05:00Z", o: 3, h: 3, l: 3, c: 3.3, v: 100 }] : symbol === "UP" ? [{ t: "2026-12-15T14:30:00Z", o: 12, h: 12.5, l: 11, c: 11.5, v: 100 }] : []),
     // Today's bars only from the whole market (SIP), whose open is the official 9:30 print.
     getDailyBars: async (symbols: readonly string[], start: string, _end: string, opts?: { feed?: string }) => [
       dbar("UP", "2026-12-14", 10, 10), dbar("DOWN", "2026-12-14", 10, 10), dbar("OLD", "2026-12-14", 5, 5), dbar("THIN", "2026-12-14", 3, 3),
@@ -91,6 +99,8 @@ describe("the 9:29 fade, picked and settled", () => {
   it("picks at 9:29, skips a stock with no trade today, and settles at the open and close after 4:20 PM", async () => {
     expect(await runFade(data, [it3(1, "UP"), it3(2, "DOWN"), it3(3, "OLD"), it3(4, "THIN")], new Date("2026-12-15T14:29:00Z"))).toMatch(/short UP \(\+20\.0% pre-market\), long DOWN \(-20\.0% pre-market\), short THIN \(\+10\.0% pre-market\); no pre-market trade: OLD/);
     expect(await runFade(data, [], new Date("2026-12-15T18:00:00Z"))).toBe("");
+    const up = (await fadeRows(3650)).find((r) => r.symbol === "UP")!;
+    expect([up.entry, up.last, up.best, up.worst, up.exit]).toEqual([12, 11.5, 8.33, -4.17, null]);
     expect(await runFade(data, [], new Date("2026-12-15T21:25:00Z"))).toBe(" · fade: 3 settled");
     const rows = await fadeRows(3650);
     expect(rows.map((r) => [r.symbol, r.side, r.entry, r.exit, r.retPct])).toEqual([["UP", "short", 12, 11, 8.33], ["DOWN", "long", 8, 8.8, 10], ["THIN", "short", 3.3, 3, 9.09]]);

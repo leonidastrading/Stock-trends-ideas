@@ -14,6 +14,9 @@ import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
 import { droppedRepeatCounts } from "@/lib/scout/scored";
 import { heldBackResult, heldBackStats } from "@/lib/scout/held-back";
+import { fadeReturn, fadeRows, fadeStats, type FadeRow } from "@/lib/scout/daytrade";
+
+const fmtPct = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}%`;
 import { repeatCards } from "@/lib/scout/dedupe";
 import { boardLines, byKind, byVerdict, calibration, LATE_REASONS, lateReason, MOVE_BANDS, moveBand, moveToward, PLAYER_LABEL, PLAYERS, playerOf, playerTerm, score, splitBy, splitMarked, STAKE, storiesOf, STORY_DAYS, STUDY_ONLY, studyReason, toRound, verdictGroup, type Line, type MarkedRow, type Round, type SplitRow } from "@/lib/scout/scoreboard";
 import { ruleRows } from "@/lib/scout/rule-books";
@@ -232,6 +235,10 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const heldBars = heldFrom ? await store.loadBars([...new Set(heldCards.map((c) => entryOfCall.get(c.id)!.symbol))], heldFrom, heldToday).catch(() => []) : [];
   const heldBarsOf = new Map<string, typeof heldBars>();
   for (const b of heldBars) heldBarsOf.set(b.symbol, [...(heldBarsOf.get(b.symbol) ?? []), b]);
+  // The Daytrade page's 9:29 fade: its own study, kept apart from the scout's scored calls.
+  const fades = await fadeRows(3650).catch(() => [] as FadeRow[]);
+  const fadeRunning = fades.filter((r) => r.retPct === null && !r.note && r.entry && r.last).map((r) => fadeReturn(r.side, r.entry!, r.last!));
+  const fadeGroups: Array<[string, FadeRow[]]> = [["All", fades], ["▼ Shorts (gapped up)", fades.filter((r) => r.side === "short")], ["▲ Longs (gapped down)", fades.filter((r) => r.side === "long")], ["$10 and up at the open", fades.filter((r) => (r.entry ?? 0) >= 10)], ["Under $10", fades.filter((r) => r.entry !== null && r.entry < 10)]];
   const heldStats = heldBackStats(heldCards.map((c) => { const e = entryOfCall.get(c.id)!; return { player: PLAYER_LABEL[playerOf(c.origin, termByCard.get(c.id))], direction: c.direction, r: heldBackResult(e, c.timeLimitDays, heldBarsOf.get(e.symbol) ?? [], heldToday) }; }));
   // Reports only (lib/scout/what-if.ts): the pass mark for the frozen batch, and what-if checks on the calls in view and on every call.
   const facts = callFacts ?? [];
@@ -499,6 +506,17 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
               <td className={`num ${(s.meanOpen ?? 0) >= 0 ? "pos" : "neg"}`}>{s.meanOpen === null ? "–" : `${(s.meanOpen * 100).toFixed(1)}%`}</td></tr>
           ))}</tbody>
         </table></div> : <p className="small muted">None with a price since entry yet.</p>}
+      </section>
+
+      <section className="card" id="daytrade-fade">
+        <h2>Daytrade: the 9:29 fade</h2>
+        <p className="small secondary">The first five US stocks on Stocktwits&apos; trending list at 9:29 AM ET, each faded against its pre-market move: in at the 9:30 open, out at the 4:00 close, before costs and borrow. Its own study: no cards, not in the book or the scout&apos;s scores. Best and worst are the most the trade was up and down during the day (minute highs and lows). Every trade is on <a href="/daytrade#fade">Daytrade</a>.{fadeRunning.length ? ` ${fadeRunning.length} running today, ${fmtPct(fadeRunning.reduce((a, b) => a + b, 0) / fadeRunning.length)} on average at the last stored price.` : ""}</p>
+        {fades.some((r) => r.retPct !== null) ? <div className="table-wrap"><table>
+          <thead><tr><th></th><th className="num">Trades</th><th className="num">Mean</th><th className="num">Right</th><th className="num">Sum of returns</th><th className="num">Median best</th><th className="num">Median worst</th></tr></thead>
+          <tbody>{fadeGroups.map(([label, rs]) => { const s = fadeStats(rs); const done = rs.filter((r) => r.retPct !== null); const med = (xs: number[]) => { const v = [...xs].sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; }; const best = med(done.flatMap((r) => (r.best === null ? [] : [r.best]))), worst = med(done.flatMap((r) => (r.worst === null ? [] : [r.worst]))); return (
+            <tr key={label}><td>{label}</td><td className="num">{s.n}</td><td className={`num ${cls(s.mean ?? 0)}`}>{s.mean === null ? "–" : fmtPct(s.mean)}</td><td className="num">{s.right === null ? "–" : `${Math.round(s.right * 100)}%`}</td><td className={`num ${cls(s.sum)}`}>{s.n ? fmtPct(s.sum) : "–"}</td><td className="num pos">{best === null ? "–" : fmtPct(best)}</td><td className="num neg">{worst === null ? "–" : fmtPct(worst)}</td></tr>
+          ); })}</tbody>
+        </table></div> : <p className="small muted">No settled day yet: the first settles after 4:20 PM ET.</p>}
       </section>
 
       <section className="card" id="never-exited">
