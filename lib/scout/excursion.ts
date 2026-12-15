@@ -175,3 +175,26 @@ export async function runExcursions(now = new Date(), deadline = Infinity): Prom
   for (const r of rows) await store.upsertExcursion(r);
   return `excursions: ${recorded} entr${recorded === 1 ? "y" : "ies"} recorded, ${measured} calls measured, ${skipped} not measured; ${fetched} bars fetched for held-back cards`;
 }
+
+export type FirstTouch = { hit: "gain" | "loss" | "both" | null; date: string | null };
+
+/**
+ * Pure: whether the trade was up `pct`% before it was down `pct`% (Vadim, 15 Dec 2026), from the entry through the
+ * latest close, ignoring every exit (like the best run-up and worst drawdown beside it). Daily highs and lows: a long
+ * gains at the high and loses at the low, a short the other way; on a mid-session entry day only the close counts.
+ * "both" is a day that reached both, which daily bars cannot order; null is neither yet.
+ */
+export function firstTouch(direction: "long" | "short", entry: { date: string; price: number }, symBars: DailyBarRow[], pct = 10): FirstTouch {
+  const bars = symBars.filter((b) => b.date >= entry.date).sort((a, b) => a.date.localeCompare(b.date));
+  if (!bars.length || !(entry.price > 0)) return { hit: null, date: null };
+  const midSession = bars[0].date === entry.date && intradayEntry(entry.price, bars[0]);
+  for (const b of bars) {
+    const sameDay = b.date === entry.date && midSession;
+    const hi = sameDay ? b.c : b.h, lo = sameDay ? b.c : b.l;
+    const best = signedReturn(direction, entry.price, direction === "long" ? hi : lo) * 100;
+    const worst = signedReturn(direction, entry.price, direction === "long" ? lo : hi) * 100;
+    const up = best >= pct, down = worst <= -pct;
+    if (up || down) return { hit: up && down ? "both" : up ? "gain" : "loss", date: b.date };
+  }
+  return { hit: null, date: null };
+}

@@ -585,9 +585,16 @@ async function PaperCurve() {
   const cards = (await store.allCards().catch(() => [] as store.StoredCard[])).filter((c) => ids.has(c.id));
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   const [profiles, excursions] = await Promise.all([profilesForCards(cards).catch(() => new Map()), store.callExcursions().catch(() => new Map<number, store.CallExcursion>())]);
+  // Up 10% before down 10%, from each trade's entry through the latest close (excursion.ts firstTouch).
+  const firstEntry = data.trades.map((t) => t.entryDate).sort()[0];
+  const touchBars = firstEntry ? await store.loadBars([...new Set(data.trades.map((t) => t.symbol))], firstEntry, today).catch(() => []) : [];
+  const touchBarsOf = new Map<string, typeof touchBars>();
+  for (const b of touchBars) touchBarsOf.set(b.symbol, [...(touchBarsOf.get(b.symbol) ?? []), b]);
+  const { firstTouch } = await import("@/lib/scout/excursion");
   const trades = data.trades.map((t0) => {
     const x = excursions.get(t0.cardId);
-    const t = { ...t0, maxGainPct: x?.x?.maxGainPct ?? null, maxGainDate: x?.x?.maxGainDate ?? null, maxLossPct: x?.x?.maxLossPct ?? null, maxLossDate: x?.x?.maxLossDate ?? null };
+    const t = { ...t0, maxGainPct: x?.x?.maxGainPct ?? null, maxGainDate: x?.x?.maxGainDate ?? null, maxLossPct: x?.x?.maxLossPct ?? null, maxLossDate: x?.x?.maxLossDate ?? null,
+      firstTen: firstTouch(t0.direction, { date: t0.entryDate, price: t0.entryPriceToday }, touchBarsOf.get(t0.symbol) ?? [], 10) };
     const c = cardOf.get(t.cardId);
     if (!c) return t;
     const pr = profiles.get(c.id);
