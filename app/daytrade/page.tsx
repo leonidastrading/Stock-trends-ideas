@@ -1,12 +1,13 @@
 import AutoRefresh from "@/components/AutoRefresh";
 import SetupNotice from "@/components/SetupNotice";
 import SortableTable from "@/components/SortableTable";
+import Sparkline from "@/components/Sparkline";
 import Ticker from "@/components/Ticker";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { hasDatabase } from "@/lib/db";
-import { DAYTRADE, daytradeBoard, daytradeSnaps, fadeRows, fadeStats, rankMove, runDaytrade, type DtSnap, type FadeRow } from "@/lib/scout/daytrade";
+import { DAYTRADE, daytradeBoard, daytradeSnaps, fadeReturn, fadeRows, fadeStats, rankMove, runDaytrade, type DtSnap, type FadeRow } from "@/lib/scout/daytrade";
 import { notStock } from "@/lib/scout/st-trending";
-import { etLabel, fmtEtAgo } from "@/lib/time";
+import { etLabel, fmtEtAgo, toEt } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,6 +36,7 @@ export default async function DaytradePage() {
   const syms = [...new Set([...board.rows, ...board.gone].filter((i) => !notStock(i)).map((i) => i.symbol))];
   const live = (syms.length && data?.getSnapshots ? await data.getSnapshots(syms).catch(() => ({})) : {}) as Record<string, { price: number; prevClose: number | null }>;
   const hasBefore = snaps.length > 1;
+  const fadeLive = await liveFades(fades, data, live).catch(() => ({} as Record<string, FadeLive>));
 
   return (
     <>
@@ -42,7 +44,7 @@ export default async function DaytradePage() {
       <h1>Daytrade</h1>
       <p className="small secondary">The top ten of <a href="https://stocktwits.com/sentiment" target="_blank" rel="noreferrer">Stocktwits&apos; trending list</a>, read every five minutes. Last read {fmtEtAgo(board.latest.takenAt)}; {board.readsToday} reading{board.readsToday === 1 ? "" : "s"} today. Prices refresh every minute while this page is open.</p>
 
-      <FadeSection rows={fades} />
+      <FadeSection rows={fades} live={fadeLive} />
 
       <section className="card">
         <h2>Trending now</h2>
@@ -95,7 +97,34 @@ export default async function DaytradePage() {
 }
 
 /** The 9:29 fade (lib/scout/daytrade.ts FADE): today's picks and every settled day, with totals. */
-function FadeSection({ rows }: { rows: FadeRow[] }) {
+type FadeLive = { entry: number; now: number; retPct: number; closes: number[] };
+
+/**
+ * Today's unsettled fades while they run, read only when the page loads (nothing stored): the 9:30 open from the whole
+ * market's first minute (once 15 minutes old; before that IEX's first minute), the latest IEX trade as the price now,
+ * and IEX's minute closes since 9:30 for the line.
+ */
+async function liveFades(rows: FadeRow[], data: ReturnType<typeof marketDataFromEnv>, snaps: Record<string, { price: number }>): Promise<Record<string, FadeLive>> {
+  const now = new Date(), et = toEt(now);
+  const open = rows.filter((r) => r.retPct === null && !r.note && r.tradeDate === et.date);
+  if (!open.length || !data?.getMinuteBars || et.minutes < 9 * 60 + 30) return {};
+  const at930 = new Date(Math.floor((now.getTime() - (et.minutes - (9 * 60 + 30)) * 60000) / 60000) * 60000);
+  const cut = et.minutes >= 16 * 60 ? new Date(at930.getTime() + 390 * 60000) : now;
+  const out: Record<string, FadeLive> = {};
+  await Promise.all(open.map(async (r) => {
+    const [iex, sip] = await Promise.all([
+      data.getMinuteBars!(r.symbol, at930, cut, "iex").catch(() => []),
+      data.getMinuteBars!(r.symbol, at930, new Date(at930.getTime() + 60000), "sip").catch(() => []),
+    ]);
+    const entry = sip.find((b) => Date.parse(b.t) === at930.getTime())?.o ?? iex[0]?.o;
+    const px = (et.minutes < 16 * 60 ? snaps[r.symbol]?.price : undefined) ?? iex.at(-1)?.c;
+    if (!entry || !px) return;
+    out[r.symbol] = { entry, now: px, retPct: Math.round(fadeReturn(r.side, entry, px) * 100) / 100, closes: [entry, ...iex.map((b) => b.c)] };
+  }));
+  return out;
+}
+
+function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, FadeLive> }) {
   const settled = rows.filter((r) => r.retPct !== null);
   const groups: Array<[string, FadeRow[]]> = [["All", settled], ["▼ Shorts (gapped up)", settled.filter((r) => r.side === "short")], ["▲ Longs (gapped down)", settled.filter((r) => r.side === "long")], ["$10 and up at the open", settled.filter((r) => (r.entry ?? 0) >= 10)], ["Under $10", settled.filter((r) => (r.entry ?? 0) < 10)]];
   const days = [...new Set(rows.map((r) => r.tradeDate))];
@@ -117,9 +146,11 @@ function FadeSection({ rows }: { rows: FadeRow[] }) {
             <td className="num">{r.rank}</td>
             <td><b className={r.side === "long" ? "pos" : "neg"}>{r.side === "long" ? "▲ long" : "▼ short"}</b> <Ticker symbol={r.symbol} /></td>
             <td className={`num ${cls(r.gapPct)}`} title={`${usd(r.premarket)} against the last close ${usd(r.prevClose)}`}>{fmt(r.gapPct)}</td>
-            <td className="num">{usd(r.entry)}</td>
-            <td className="num">{usd(r.exit)}</td>
-            <td className={`num ${cls(r.retPct)}`}>{r.retPct !== null ? fmt(r.retPct) : <span className="small muted">{r.note ?? "after the close"}</span>}</td>
+            <td className="num">{r.entry ? usd(r.entry) : live[r.symbol] ? <span title="the 9:30 open as read now; the official one is recorded after the close">{usd(live[r.symbol].entry)}</span> : "—"}</td>
+            <td className="num">{r.exit ? usd(r.exit) : live[r.symbol] ? <span className="small muted" title="latest trade (IEX) when the page loaded">now {usd(live[r.symbol].now)}</span> : "—"}</td>
+            <td className={`num ${cls(r.retPct ?? live[r.symbol]?.retPct ?? null)}`} style={{ whiteSpace: "nowrap" }}>{r.retPct !== null ? fmt(r.retPct) : live[r.symbol] && !r.note
+              ? <span title="paper P&L so far, read when the page loaded (not stored; settled after 4:20 PM ET)">{fmt(live[r.symbol].retPct)} now<Sparkline closes={r.side === "short" ? live[r.symbol].closes.map((c) => -c) : live[r.symbol].closes} /></span>
+              : <span className="small muted">{r.note ?? "after the close"}</span>}</td>
           </tr>
         ))}</tbody>
       </table></div> : <p className="small muted">The first picks are made at 9:29 AM ET on the next trading day.</p>}
