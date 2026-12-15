@@ -60,7 +60,7 @@ export async function daytradeSnaps(hours = 30): Promise<DtSnap[]> {
 }
 
 /** Read the trending ten and keep it, unless a reading was kept in the last three minutes. */
-export async function runDaytrade(deps: { data: MarketData | null; fetchImpl?: typeof fetch }): Promise<string> {
+export async function runDaytrade(deps: { data: MarketData | null; fetchImpl?: typeof fetch; now?: Date }): Promise<string> {
   if (!(await store.tryLock("lock:daytrade:read", 3))) return "daytrade: read in the last 3 minutes";
   const trending = ((await getJson<{ symbols?: Array<StTrending & { exchange?: string }> }>(`${ST_HOST}/trending/symbols/equities.json`, { headers: ST_UA, fetchImpl: deps.fetchImpl, cacheMs: 0 })).symbols ?? []).slice(0, DAYTRADE.size);
   if (!trending.length) return "daytrade failed: Stocktwits' trending list came back empty";
@@ -71,5 +71,86 @@ export async function runDaytrade(deps: { data: MarketData | null; fetchImpl?: t
   }));
   await q(`INSERT INTO daytrade_snaps (items) VALUES ($1)`, [JSON.stringify(items)]);
   await q(`DELETE FROM daytrade_snaps WHERE taken_at < now() - make_interval(days => $1)`, [DAYTRADE.keepDays]);
-  return `daytrade: ${items.map((i) => i.symbol).join(", ")}`;
+  const fade = await runFade(deps.data, items, deps.now ?? new Date()).catch((err) => ` · fade failed: ${err instanceof Error ? err.message : String(err)}`);
+  return `daytrade: ${items.map((i) => i.symbol).join(", ")}${fade}`;
+}
+
+// ------------------------------------------------------------ the 9:29 fade (paper study)
+
+/**
+ * Vadim, 15 Dec 2026: "checking top 5 tickers on stocktwits at like 9:29 am and recording day trades, so if the stock
+ * is up we short it if its down we buy it and collect that data for a few weeks". The last reading from 9:24 to 9:29 AM
+ * ET picks the first five US stocks on the list; each is faded against its pre-market move from the last close, in at
+ * the official open and out at the official close, settled after 4:20 PM ET. A stock with no trade yet today has no
+ * move, so it gets no trade (the next one on the list does not take its place). Paper only; no cards, never scored.
+ */
+export const FADE = { picks: 5, pickFromMin: 9 * 60 + 24, pickToMin: 9 * 60 + 30, settleFromMin: 16 * 60 + 20, since: "2026-12-15" } as const;
+
+export interface FadePick { symbol: string; rank: number; side: "long" | "short"; premarket: number; prevClose: number; gapPct: number; watchers: number | null; summary: string | null }
+export interface FadeRow extends FadePick { tradeDate: string; pickedAt: string; entry: number | null; exit: number | null; retPct: number | null; note: string | null }
+
+/** Pure: the picks from one reading: the first five US stocks, each with today's pre-market price and the last close. */
+export function fadePicks(items: DtItem[], pre: Record<string, number | null>, prevClose: Record<string, number | null>, isStock: (i: DtItem) => boolean): FadePick[] {
+  return items.filter(isStock).slice(0, FADE.picks).flatMap((i) => {
+    const p = pre[i.symbol], c = prevClose[i.symbol];
+    if (!p || !c || p === c) return [];
+    const gapPct = (p / c - 1) * 100;
+    return [{ symbol: i.symbol, rank: i.rank, side: gapPct > 0 ? "short" as const : "long" as const, premarket: p, prevClose: c, gapPct, watchers: i.watchers, summary: i.summary }];
+  });
+}
+
+/** Pure: a fade's result, signed (a short gains when the stock falls), in %. */
+export const fadeReturn = (side: "long" | "short", open: number, close: number): number => (side === "long" ? 1 : -1) * (close / open - 1) * 100;
+
+/** Pure: count, mean, share right, and the total of the per-trade returns, for the settled rows. */
+export function fadeStats(rows: FadeRow[]): { n: number; mean: number | null; right: number | null; sum: number } {
+  const r = rows.filter((x) => x.retPct !== null).map((x) => x.retPct!);
+  return { n: r.length, mean: r.length ? r.reduce((a, b) => a + b, 0) / r.length : null, right: r.length ? r.filter((x) => x > 0).length / r.length : null, sum: r.reduce((a, b) => a + b, 0) };
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const toFade = (r: Record<string, unknown>): FadeRow => ({
+  tradeDate: (r.trade_date instanceof Date ? r.trade_date.toISOString() : String(r.trade_date)).slice(0, 10), symbol: String(r.symbol), rank: Number(r.rank), side: r.side as "long" | "short",
+  pickedAt: new Date(r.picked_at as string).toISOString(), premarket: Number(r.premarket_price), prevClose: Number(r.prev_close), gapPct: Number(r.gap_pct),
+  watchers: num(r.watchers), summary: (r.summary as string) ?? null, entry: num(r.entry_price), exit: num(r.exit_price), retPct: num(r.ret_pct), note: (r.note as string) ?? null,
+});
+
+export async function fadeRows(days = 60): Promise<FadeRow[]> {
+  return (await q(`SELECT * FROM daytrade_fades WHERE trade_date > now() - make_interval(days => $1) ORDER BY trade_date DESC, rank`, [days])).map(toFade);
+}
+
+/** The fade's two steps, run with each reading: pick from 9:24 to 9:29 AM ET (a later reading replaces an earlier one), settle after 4:20 PM. */
+export async function runFade(data: MarketData | null, items: DtItem[], now: Date): Promise<string> {
+  const et = toEt(now);
+  if (!data || et.weekday < 1 || et.weekday > 5) return "";
+  const { addDays } = await import("../time");
+  const { notStock } = await import("./st-trending");
+  if (et.minutes >= FADE.pickFromMin && et.minutes < FADE.pickToMin) {
+    const stocks = items.filter((i) => !notStock(i)).slice(0, FADE.picks);
+    const syms = stocks.map((i) => i.symbol);
+    const snaps = (data.getSnapshots ? await data.getSnapshots(syms).catch(() => ({})) : {}) as Record<string, { price: number; at: string | null }>;
+    const pre = Object.fromEntries(syms.map((s) => [s, snaps[s]?.at && toEt(new Date(snaps[s].at!)).date === et.date ? snaps[s].price : null]));
+    const bars = await data.getDailyBars(syms, addDays(et.date, -10), addDays(et.date, -1)).catch(() => []);
+    const prev = Object.fromEntries(syms.map((s) => [s, bars.filter((b) => b.symbol === s && b.date < et.date).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.c ?? null]));
+    const picks = fadePicks(stocks, pre, prev, () => true);
+    await q(`DELETE FROM daytrade_fades WHERE trade_date = $1 AND entry_price IS NULL`, [et.date]);
+    for (const p of picks) await q(`INSERT INTO daytrade_fades (trade_date, symbol, rank, side, premarket_price, prev_close, gap_pct, watchers, summary) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (trade_date, symbol) DO NOTHING`, [et.date, p.symbol, p.rank, p.side, p.premarket, p.prevClose, Math.round(p.gapPct * 100) / 100, p.watchers, p.summary]);
+    const none = syms.filter((s) => !picks.some((p) => p.symbol === s));
+    return ` · fade: ${picks.map((p) => `${p.side} ${p.symbol} (${p.gapPct >= 0 ? "+" : ""}${p.gapPct.toFixed(1)}% pre-market)`).join(", ") || "no picks"}${none.length ? `; no pre-market trade: ${none.join(", ")}` : ""}`;
+  }
+  // Settle every unsettled day whose close is in (today after 4:20 PM, or an earlier day missed).
+  const open = (await q(`SELECT * FROM daytrade_fades WHERE exit_price IS NULL AND note IS NULL AND (trade_date < $1 OR $2::boolean) ORDER BY trade_date`, [et.date, et.minutes >= FADE.settleFromMin])).map(toFade);
+  if (!open.length) return "";
+  let settled = 0;
+  for (const day of [...new Set(open.map((r) => r.tradeDate))]) {
+    const rows = open.filter((r) => r.tradeDate === day);
+    const bars = await data.getDailyBars(rows.map((r) => r.symbol), day, day).catch(() => null);
+    if (!bars) continue;
+    for (const r of rows) {
+      const b = bars.find((x) => x.symbol === r.symbol && x.date === day);
+      if (b && b.o > 0 && b.c > 0) { await q(`UPDATE daytrade_fades SET entry_price = $3, exit_price = $4, ret_pct = $5 WHERE trade_date = $1 AND symbol = $2`, [day, r.symbol, b.o, b.c, Math.round(fadeReturn(r.side, b.o, b.c) * 100) / 100]); settled++; }
+      else if (day < et.date) await q(`UPDATE daytrade_fades SET note = $3 WHERE trade_date = $1 AND symbol = $2`, [day, r.symbol, "no trades that day (halted or no session)"]);
+    }
+  }
+  return settled ? ` · fade: ${settled} settled` : "";
 }

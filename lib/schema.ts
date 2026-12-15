@@ -1201,6 +1201,26 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Daytrade fade study (Vadim, 15 Dec 2026): at 9:29 AM ET the first five US stocks on Stocktwits' trending list, each
+-- against its pre-market move (up: short, down: long), in at the open and out at the close. Paper only; kept for good.
+CREATE TABLE IF NOT EXISTS daytrade_fades (
+  trade_date date NOT NULL,
+  symbol text NOT NULL,
+  rank int NOT NULL,
+  side text NOT NULL,                 -- long | short
+  picked_at timestamptz NOT NULL DEFAULT now(),
+  premarket_price numeric NOT NULL,   -- the latest trade before the pick (IEX)
+  prev_close numeric NOT NULL,
+  gap_pct numeric NOT NULL,
+  watchers int,
+  summary text,
+  entry_price numeric,                -- the day's official open
+  exit_price numeric,                 -- the day's official close
+  ret_pct numeric,                    -- signed: a short gains when the stock falls
+  note text,
+  PRIMARY KEY (trade_date, symbol)
+);
+
 -- Whose idea a note was: Vadim's own, or one he passed on (Reddit, Discord, YouTube, someone else). A label for
 -- the Scoreboard's source table only: it is never put in a prompt and changes no card.
 CREATE TABLE IF NOT EXISTS note_tags (
