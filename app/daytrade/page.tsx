@@ -134,11 +134,14 @@ function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, Fad
     <section className="card" id="fade">
       <h2>9:29 fade: the top five, against the pre-market move</h2>
       <p className="small secondary">At 9:29 AM ET (the last reading from 9:24) the first five US stocks on the list are each faded: up from the last close in pre-market, a short; down, a long. In at the 9:30 open (stored about 9:47 from the whole market's first minute; the official open if that is missing), out at the official 4:00 close; the price and the best and worst so far are stored with every reading, and the day settles after 4:20 PM ET. Pre-market price: the latest IEX trade today, else the whole market's latest pre-market minute; a stock with neither gets no trade. Paper only, equal weight, before costs and borrow; no cards, never scored.</p>
-      {settled.length > 0 && <div className="table-wrap"><table>
+      {rows.some((r) => r.retPct !== null || r.entry !== null) && <div className="table-wrap"><table>
         <thead><tr><th></th><th className="num">Trades</th><th className="num">Mean</th><th className="num">Right</th><th className="num">Sum of returns</th></tr></thead>
         <tbody>{groups.map(([label, rs]) => { const s = fadeStats(rs); return (
           <tr key={label}><td>{label}</td><td className="num">{s.n}</td><td className={`num ${cls(s.mean)}`}>{fmt(s.mean)}</td><td className="num">{s.right === null ? "—" : `${Math.round(s.right * 100)}%`}</td><td className={`num ${cls(s.n ? s.sum : null)}`}>{s.n ? fmt(s.sum) : "—"}</td></tr>
-        ); })}</tbody>
+        ); })}
+        {(() => { const run = rows.filter((r) => r.retPct === null && !r.note).map((r) => live[r.symbol]?.retPct ?? lastRet(r)).filter((x): x is number => x !== null); if (!run.length) return null; const sum = run.reduce((a, b) => a + b, 0); return (
+          <tr title="today's trades still open, at the price when the page loaded (not in the rows above until they settle after 4:20 PM ET)"><td><i>Today, running</i></td><td className="num">{run.length}</td><td className={`num ${cls(sum / run.length)}`}>{fmt(sum / run.length)} now</td><td className="num">{Math.round((run.filter((x) => x > 0).length / run.length) * 100)}%</td><td className={`num ${cls(sum)}`}>{fmt(sum)}</td></tr>
+        ); })()}</tbody>
       </table></div>}
       {days.length ? <div className="table-wrap"><table>
         <thead><tr><th>Day</th><th className="num">#</th><th>Trade</th><th className="num">Pre-market</th><th className="num">Open</th><th className="num">Close</th><th className="num" title="the best and worst the trade has been since the open (minute highs and lows)">Best · worst</th><th className="num">Result</th></tr></thead>
