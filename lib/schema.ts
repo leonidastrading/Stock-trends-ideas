@@ -1256,7 +1256,8 @@ CREATE INDEX IF NOT EXISTS convert_deals_cik ON convert_deals (cik, filed);
 ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS ret5 numeric;
 ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS ret10 numeric;
 ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS ret30 numeric;
-ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS adv_usd numeric;  -- dollar volume a day, 20 sessions before the filing (as traded)
+-- adv_usd: dollar volume a day, 20 sessions before the filing (as traded).
+ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS adv_usd numeric;
 CREATE TABLE IF NOT EXISTS convert_deal_scans (month text PRIMARY KEY, done_at timestamptz NOT NULL DEFAULT now());
 
 -- Whose idea a note was: Vadim's own, or one he passed on (Reddit, Discord, YouTube, someone else). A label for

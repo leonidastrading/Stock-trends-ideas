@@ -27,3 +27,12 @@ describe("convertible deals study", () => {
     expect(dealStats([row(10), row(-2), row(4), row(null)])).toMatchObject({ n: 3, mean: 4, median: 4, right: 2 / 3 });
   });
 });
+
+describe("the schema", () => {
+  it("ends every statement at a line ending in ';' (a trailing comment would glue two statements together)", async () => {
+    const { schemaStatements } = await import("@/lib/schema");
+    const { SCHEMA_SQL } = await import("@/lib/schema");
+    expect(SCHEMA_SQL.split("\n").filter((l) => /;\s*--/.test(l))).toEqual([]);
+    expect(schemaStatements().some((s) => s.includes("convert_deal_scans"))).toBe(true);
+  });
+});
