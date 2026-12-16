@@ -4,7 +4,7 @@
  * their own limit). The story desk cards a story again when it reaches a new stage; short of that (a story that is
  * only building, or read again), it may not repeat the same side of the same stock within a few days.
  */
-import { normalizeTicker } from "./tickers";
+import { companyKey, normalizeTicker } from "./tickers";
 import { toEt } from "@/lib/time";
 import { PLAYER_LABEL, playerOf, playerTerm, STORY_DAYS, type Player } from "./scoreboard";
 import type { Candidate, StoredCard, Track } from "./store";
@@ -40,7 +40,8 @@ export function duplicateOf(existing: Existing[], call: { origin: "scout" | "hum
   if (!call.symbol) return null;
   const player = playerOf(call.origin, call.term);
   const sym = normalizeTicker(call.symbol) ?? call.symbol.toUpperCase();
-  const covered = (e: Existing) => e.symbol === sym && (!call.direction || e.direction === call.direction);
+  // One company is one stock whatever the share class (HEI #1134 and HEI.A #1135, 46 seconds apart: a bug, 16 Dec 2026).
+  const covered = (e: Existing) => companyKey(e.symbol) === companyKey(sym) && (!call.direction || e.direction === call.direction);
   // A call still held on paper on the same side blocks every desk, Vadim's own button included (13 Dec 2026).
   const held = call.direction ? existing.find((e) => e.open && covered(e)) : undefined;
   if (held) return held;
@@ -111,7 +112,7 @@ export function repeatCards(cards: Array<{ id: number; createdAt: string; origin
   for (const c of cards.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)) {
     if (trackOf.get(c.id)?.excluded) continue;
     const at = Date.parse(c.createdAt), day = toEt(new Date(c.createdAt)).date;
-    const first = kept.find((k) => k.symbol === c.primaryTicker && k.direction === c.direction && (at - k.at <= DUPLICATE_DAYS * 86400_000 || openOn(trackOf.get(k.id), day)));
+    const first = kept.find((k) => companyKey(k.symbol) === companyKey(c.primaryTicker) && k.direction === c.direction && (at - k.at <= DUPLICATE_DAYS * 86400_000 || openOn(trackOf.get(k.id), day)));
     if (first) out.set(c.id, first.id);
     else kept.push({ id: c.id, at, symbol: c.primaryTicker, direction: c.direction });
   }
@@ -134,7 +135,7 @@ export function conflictCards(cards: Array<{ id: number; createdAt: string; prim
   sorted.forEach((c, i) => {
     if (!trackOf.has(c.id) || trackOf.get(c.id)?.excluded) return;
     const day = toEt(new Date(c.createdAt)).date;
-    const other = sorted.slice(0, i).find((k) => k.primaryTicker === c.primaryTicker && k.direction !== c.direction && !out.has(k.id) && openOn(trackOf.get(k.id), day));
+    const other = sorted.slice(0, i).find((k) => companyKey(k.primaryTicker) === companyKey(c.primaryTicker) && k.direction !== c.direction && !out.has(k.id) && openOn(trackOf.get(k.id), day));
     if (other) out.set(c.id, other.id);
   });
   return out;

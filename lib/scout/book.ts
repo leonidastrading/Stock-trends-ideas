@@ -8,6 +8,7 @@
  */
 import { BOOK } from "@/config/book";
 import { NOT_SHORTABLE_SINCE } from "./version";
+import { companyKey } from "./tickers";
 
 export interface BookCall {
   cardId: number;
@@ -87,7 +88,7 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
     const since = rules.notShortableSince === undefined ? NOT_SHORTABLE_SINCE : rules.notShortableSince;
     const unborrowable = c.direction === "short" && c.borrow === "not shortable";
     if (unborrowable && since && c.entryDate >= since) { skip("not shortable"); continue; }
-    const held = open.get(c.symbol);
+    const held = open.get(companyKey(c.symbol)); // one company whatever the share class
     if (held) {
       if (held.direction === c.direction) { held.joined.push(c.cardId); skip("already held the same way", held.cardId); }
       else { held.conflicts.push(c.cardId); skip("conflict: opposite an open position", held.cardId); }
@@ -110,7 +111,7 @@ export function buildBook(calls: BookCall[], rules: BookRules = BOOK): Book {
       joined: [], conflicts: [], note: unborrowable ? "opened before the not-shortable rule" : null,
     };
     positions.push(p);
-    open.set(c.symbol, p);
+    open.set(companyKey(c.symbol), p);
     openedOn.set(c.entryDate, (openedOn.get(c.entryDate) ?? 0) + 1);
     maxGrossPct = Math.max(maxGrossPct, (gross + dollars) / value);
   }

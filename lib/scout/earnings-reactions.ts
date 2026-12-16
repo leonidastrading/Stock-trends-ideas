@@ -23,6 +23,7 @@ import type { DailyBar, MarketData, MinuteBar, NewsItem } from "../alpaca";
 import { calendarDay, finnhubRevenueFor, pressRelease, type EarningsReport, type Timing } from "../sources/earnings-data";
 import { addDays, etToIso, toEt, type Session } from "../time";
 import { guidanceFromText } from "./earnings";
+import { companyKey } from "./tickers";
 
 export const REACT = {
   /** Companies worth at least this (no upper limit). */
@@ -101,8 +102,12 @@ export function reactionOf(symbol: string, daily: DailyBar[], minute: MinuteBar[
 }
 
 /** Pure: the reports to research, largest moves first, from those that moved enough. */
-export function pickReactions<T extends { pct: number }>(rows: T[], slots = Infinity): T[] {
-  return rows.filter((r) => Math.abs(r.pct) >= REACT.minMovePct).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct)).slice(0, Math.max(0, slots));
+export function pickReactions<T extends { pct: number; symbol?: string }>(rows: T[], slots = Infinity): T[] {
+  // One company once, whatever the share class (HEI and HEI.A were both carded on 16 Dec 2026): its biggest move.
+  const seen = new Set<string>();
+  return rows.filter((r) => Math.abs(r.pct) >= REACT.minMovePct).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
+    .filter((r) => { if (!r.symbol) return true; const k = companyKey(r.symbol); if (seen.has(k)) return false; seen.add(k); return true; })
+    .slice(0, Math.max(0, slots));
 }
 
 const signed = (x: number, d = 1) => `${x > 0 ? "+" : ""}${x.toFixed(d)}%`;
