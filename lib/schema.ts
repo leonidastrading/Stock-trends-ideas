@@ -1228,6 +1228,37 @@ ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS last_at timestamptz;
 ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS best_pct numeric;
 ALTER TABLE daytrade_fades ADD COLUMN IF NOT EXISTS worst_pct numeric;
 
+-- Variable-price financing study (lib/scout/convert-deals.ts): each deal found in SEC full-text search, shorted on paper
+-- at the next open and bought back at the close 20 sessions later. Prices split-adjusted; entry_raw is the open as traded.
+CREATE TABLE IF NOT EXISTS convert_deals (
+  adsh text PRIMARY KEY,
+  cik text NOT NULL,
+  symbol text NOT NULL,
+  company text,
+  form text,
+  filed date NOT NULL,
+  url text NOT NULL,
+  phrase text,
+  found_at timestamptz NOT NULL DEFAULT now(),
+  entry_date date,
+  entry_price numeric,
+  entry_raw numeric,
+  exit_date date,
+  exit_price numeric,
+  ret_pct numeric,                    -- signed: a short gains when the stock falls
+  best_pct numeric,
+  worst_pct numeric,
+  last_price numeric,
+  last_date date,
+  note text
+);
+CREATE INDEX IF NOT EXISTS convert_deals_cik ON convert_deals (cik, filed);
+ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS ret5 numeric;
+ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS ret10 numeric;
+ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS ret30 numeric;
+ALTER TABLE convert_deals ADD COLUMN IF NOT EXISTS adv_usd numeric;  -- dollar volume a day, 20 sessions before the filing (as traded)
+CREATE TABLE IF NOT EXISTS convert_deal_scans (month text PRIMARY KEY, done_at timestamptz NOT NULL DEFAULT now());
+
 -- Whose idea a note was: Vadim's own, or one he passed on (Reddit, Discord, YouTube, someone else). A label for
 -- the Scoreboard's source table only: it is never put in a prompt and changes no card.
 CREATE TABLE IF NOT EXISTS note_tags (
