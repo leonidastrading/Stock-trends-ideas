@@ -166,7 +166,9 @@ export async function runImportJob(items: import("./importer").ImportItem[], lab
     const results = await runImport(items, deps, label, 3, from, file, { stopStarting: t0 + 150_000, giveUp: t0 + 270_000, left });
     if (left.length) {
       const handed = handOn ? await handOn(left).catch(() => false) : false;
-      for (const it of left) results.push({ term: importTerm(it), outcome: handed ? "handed on" : "error", reason: handed ? "not started before the call's time limit: researched in the next call" : "not started before the call's time limit and could not be handed on" });
+      // Not handed on: no outcome is stored, so the inbox resend sends them again (a file's unresearched ideas, daily).
+      if (handed) for (const it of left) results.push({ term: importTerm(it), outcome: "handed on", reason: "not started before the call's time limit: researched in the next call" });
+      else console.log(`import ${label}: ${left.length} idea(s) not started before the time limit and not handed on; left for the resend`);
     }
     await store.finishRun(run, "ok", { label, ...(file ? { file } : {}), results });
     // Each idea's outcome, kept with its file for the inbox results (cards logged later from the queue join by their source).

@@ -20,3 +20,11 @@ describe("an import call's time limits", () => {
     expect(left.length).toBeGreaterThan(0);
   });
 });
+
+describe("a big file's batches", () => {
+  it("are cut into pieces of twelve, all sent from the first call", async () => {
+    const { chunks } = await import("@/lib/scout/import-route");
+    expect(chunks(Array.from({ length: 30 }, (_, i) => i), 12).map((c) => c.length)).toEqual([12, 12, 6]);
+    expect(chunks([], 12)).toEqual([]);
+  });
+});

@@ -377,7 +377,7 @@ export async function inboxOutcomeFiles(): Promise<Set<string>> {
 /** Inbox ideas read in the last `days` days (and at least half an hour ago) that have no card and no recorded outcome: never researched. */
 export async function inboxIdeasNeverResearched(days = 2): Promise<Row[]> {
   return q(`SELECT file_path, file_sha, repo, idea_no, term, kind, tickers, direction, catalyst_date, horizon_days, company, confirmed, invalidation, observation, sources, source_url, author, source_type, published_at
-    FROM inbox_idea_results WHERE file_kind = 'inbox' AND read_at > now() - make_interval(days => $1) AND read_at < now() - interval '30 minutes' AND card_id IS NULL AND last_outcome IS NULL
+    FROM inbox_idea_results WHERE file_kind = 'inbox' AND read_at > now() - make_interval(days => $1) AND read_at < now() - interval '30 minutes' AND card_id IS NULL AND (last_outcome IS NULL OR (last_outcome = 'error' AND last_reason LIKE 'not started before the call''s time limit%'))
     ORDER BY read_at, file_path, idea_no`, [days]);
 }
 
