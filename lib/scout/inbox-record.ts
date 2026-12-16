@@ -26,6 +26,19 @@ export interface RecordRow {
 export const labelOf = (path: string) => (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "").slice(0, 40);
 
 /** Pure: join inbox files with the import runs they started (by label, the run starting after the file was read). */
+/** Pure: each idea's latest result across a file's runs (an idea sent again, or handed on, shows what came of it last). */
+export function latestPerIdea(runs: ImportRun[]): IdeaOutcome[] {
+  const by = new Map<string, IdeaOutcome>();
+  for (const x of [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    for (const r of (x.detail as { results?: IdeaOutcome[] } | null)?.results ?? []) {
+      const k = String(r.term ?? "").toLowerCase();
+      by.delete(k); // the later result, in its own place in the order
+      by.set(k, r);
+    }
+  }
+  return [...by.values()];
+}
+
 export function trackRecord(files: InboxFileRow[], runs: ImportRun[]): RecordRow[] {
   const used = new Set<number>();
   const rows: RecordRow[] = [];
@@ -41,7 +54,7 @@ export function trackRecord(files: InboxFileRow[], runs: ImportRun[]): RecordRow
     const mine = first ? [first, ...runs.filter((x) => x !== first && !used.has(x.id) && fileOf(x)?.path === f.path && fileOf(first)?.path === f.path && (fileOf(x)?.sha ?? null) === (fileOf(first)?.sha ?? null))] : [];
     for (const x of mine) used.add(x.id);
     const open = mine.find((x) => !x.finishedAt);
-    const run = first ? { finishedAt: open ? null : mine.map((x) => x.finishedAt!).sort().pop()!, status: open ? open.status : mine.find((x) => x.status !== "ok")?.status ?? first.status, results: mine.flatMap((x) => (x.detail as { results?: IdeaOutcome[] } | null)?.results ?? []) } : null;
+    const run = first ? { finishedAt: open ? null : mine.map((x) => x.finishedAt!).sort().pop()!, status: open ? open.status : mine.find((x) => x.status !== "ok")?.status ?? first.status, results: latestPerIdea(mine) } : null;
     rows.push({
       receivedAt: f.readAt, how: "github", file: f.path, label,
       read: r.error ? "could not be read" : r.via === "block" ? "JSON ideas read directly" : r.via === "model" ? "ideas extracted by the model from the text" : String(r.via ?? "—"),

@@ -28,3 +28,15 @@ describe("a big file's batches", () => {
     expect(chunks([], 12)).toEqual([]);
   });
 });
+
+describe("the Inbox track record", () => {
+  it("shows each idea's latest result when it was sent again", async () => {
+    const { latestPerIdea } = await import("@/lib/scout/inbox-record");
+    const run = (id: number, startedAt: string, results: Array<{ term: string; outcome: string; reason?: string }>) => ({ id, startedAt, finishedAt: startedAt, status: "ok", detail: { results } }) as never;
+    const got = latestPerIdea([
+      run(2, "2026-12-16T11:00:00Z", [{ term: "inbox: A", outcome: "rejected", reason: "duplicate" }]),
+      run(1, "2026-12-16T04:41:00Z", [{ term: "inbox: A", outcome: "error", reason: "not started" }, { term: "inbox: B", outcome: "card: promoted" }]),
+    ]);
+    expect(got.map((r) => [r.term, r.outcome])).toEqual([["inbox: B", "card: promoted"], ["inbox: A", "rejected"]]);
+  });
+});
