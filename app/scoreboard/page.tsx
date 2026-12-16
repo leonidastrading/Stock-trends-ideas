@@ -14,6 +14,7 @@ import { loadIdeas } from "@/lib/scout/ideas-load";
 import { botOf } from "@/lib/scout/card-files";
 import { droppedRepeatCounts } from "@/lib/scout/scored";
 import { heldBackResult, heldBackStats } from "@/lib/scout/held-back";
+import { dealKey } from "@/lib/scout/deal-filter";
 import { fadeReturn, fadeRows, fadeStats, type FadeRow } from "@/lib/scout/daytrade";
 
 const fmtPct = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}%`;
@@ -617,7 +618,7 @@ async function PaperCurve() {
     if (!c) return t;
     const pr = profiles.get(c.id);
     return { ...t, keys: {
-      card: c.status, sector: c.sector || "unknown", kind: c.kind,
+      card: c.status, sector: c.sector || "unknown", kind: c.kind, deal: dealKey(c),
       // When it was published (ET), its own time limit, and how far off its catalyst was then: all known at publish.
       ...(() => { const e = toEt(new Date(c.createdAt)); const d = e.date; const away = c.catalystDate ? Math.round((Date.parse(`${c.catalystDate}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 86400_000) : null;
         return { pub: e.weekday === 0 || e.weekday === 6 ? "weekend" : e.minutes < 570 ? "pre" : e.minutes < 960 ? "market" : "after", wd: String(e.weekday),

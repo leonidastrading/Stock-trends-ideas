@@ -4,6 +4,7 @@
  * and the equity curve of whatever the filters keep. Pure and free of server imports, so the page filters and redraws
  * in the browser as each choice is ticked.
  */
+import { DEAL_OPTIONS } from "./deal-filter";
 
 export interface TradeRow {
   cardId: number; title: string;
@@ -85,6 +86,7 @@ export function tradeGroups(rows: TradeRow[], bands: { conf: Array<{ key: string
     fixed("conf", "conf", "Confidence", [...bands.conf.map((b) => [b.key, b.label.replace(/^Confidence /, "")] as [string, string]), ["unknown", "unknown"]]),
     fixed("cap", "cap", "Size", [...bands.cap.map((b) => [b.key, b.label] as [string, string]), ["unknown", "unknown"]]),
     fixed("short", "short", "Short interest", bands.short.map((b) => [b.key, b.label.replace(/^Short /, "")] as [string, string])),
+    fixed("deal", "deal", "Takeover", DEAL_OPTIONS.map((o) => [o.value, o.label] as [string, string])),
     seen("desk", "desk", "Desk", (v) => v.replace(/^Scout · /, "")),
     seen("hdesk", "desk", "Hide desk", (v) => v.replace(/^Scout · /, ""), { exclude: true }),
     seen("channel", "channel", "Channel"),
