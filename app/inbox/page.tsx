@@ -7,7 +7,7 @@ import { hasDatabase } from "@/lib/db";
 import { trackRecord } from "@/lib/scout/inbox-record";
 import { botPrompt, INBOX_EXAMPLE, INBOX_FIELDS } from "@/lib/scout/inbox-spec";
 import * as store from "@/lib/scout/store";
-import { DIGEST_DAYS, itemMeta, label, rank, shortSource, type Digest } from "@/lib/scout/inbox-digest";
+import { DIGEST_DAYS, itemMeta, label, isBreaking, rank, shortSource, type Digest } from "@/lib/scout/inbox-digest";
 import { etLabelAgo, fmtEtAgo, toEt } from "@/lib/time";
 import ImportForm from "../notice/ImportForm";
 import CopyBox from "./CopyBox";
@@ -82,14 +82,14 @@ export default async function InboxPage() {
       {digest && (
         <div className="panels-grid digest-grid">
           <section className="card panel">
-            <div className="panel-head"><span>Top ideas</span><span className="small muted">breaking, important and recent first · <a href="/inbox/top-ideas">track record →</a></span></div>
+            <div className="panel-head"><span>Top ideas</span><span className="small muted">newest first, then breaking and important · <a href="/inbox/top-ideas">track record →</a></span></div>
             {ideas.length === 0 && <p className="small muted">No ideas in these documents.</p>}
             {ideas.map((x, i) => {
               const c = x.card_id ? cardById.get(x.card_id) : undefined;
               return (
                 <div key={i} className="digest-item">
                   <div>
-                    {x.breaking && <span className="tag not_promoted">breaking</span>}
+                    {isBreaking(x, today) && <span className="tag not_promoted">breaking</span>}
                     <b className={x.direction === "long" ? "pos" : x.direction === "short" ? "neg" : ""}>{x.direction === "long" ? "▲ " : x.direction === "short" ? "▼ " : ""}</b>{x.tickers.slice(0, 4).map((tk, j) => <span key={tk}>{j ? ", " : ""}<Ticker symbol={tk} className={x.direction === "long" ? "pos" : x.direction === "short" ? "neg" : "accent"} /></span>)} <b>{x.title}</b>
                   </div>
                   <div className="small">{x.summary}</div>
@@ -103,11 +103,11 @@ export default async function InboxPage() {
             })}
           </section>
           <section className="card panel">
-            <div className="panel-head"><span>News</span><span className="small muted">breaking, important and recent first</span></div>
+            <div className="panel-head"><span>News</span><span className="small muted">newest first, then breaking and important</span></div>
             {news.length === 0 && <p className="small muted">No news in these documents.</p>}
             {news.map((x, i) => (
               <div key={i} className="digest-item">
-                <div>{x.breaking && <span className="tag not_promoted">breaking</span>}<b>{x.headline}</b>{x.tickers.length ? <span className="small"> · {x.tickers.slice(0, 4).map((tk, j) => <span key={tk}>{j ? ", " : ""}<Ticker symbol={tk} /></span>)}</span> : null}</div>
+                <div>{isBreaking(x, today) && <span className="tag not_promoted">breaking</span>}<b>{x.headline}</b>{x.tickers.length ? <span className="small"> · {x.tickers.slice(0, 4).map((tk, j) => <span key={tk}>{j ? ", " : ""}<Ticker symbol={tk} /></span>)}</span> : null}</div>
                 <div className="small">{x.summary}</div>
                 <div className="small muted">{itemMeta(x, received)}</div>
                 {cardsOn(x.tickers).length > 0 && <div className="small">Scout cards on {x.tickers.slice(0, 4).join(", ")}: <CardChips cards={cardsOn(x.tickers)} max={6} /></div>}

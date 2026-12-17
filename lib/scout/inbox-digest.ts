@@ -12,6 +12,8 @@ export const DIGEST_DAYS = 3;
 
 export const INBOX_DIGEST_PROMPT = `You summarise the documents Vadim's research bots sent the scout in the last few days: trade ideas and market news, often video transcripts or PDFs turned into plain text. Write two separate lists.
 
+Newest first: every idea and news item from today's documents comes before older ones; take an item from an earlier day only when it is still the latest word on that stock. Documents are listed newest first.
+
 ideas: the most interesting tradeable ideas, at most 12, merging the same idea across documents. For each: a title (12 words or fewer, in plain English a non-expert gets at a glance: what happened and what it means for which company (e.g. 'FBI warns of a new AI hacking tool; could lift demand for CrowdStrike'). No trader jargon (read-through, print, beat-and-raise, TAM) and no unexplained acronyms or code names); tickers (US-listed symbols the documents name or plainly expose); direction (long, short or none); a summary of one or two sentences with the documents' key facts and numbers; source (the document label or labels); date (YYYY-MM-DD the information is from, else the document's date); importance 1-5 (5 = large, concrete and near-term: a dated catalyst, a big number, a likely price mover); breaking (true only for something from the last 24 hours that is new and likely to move a stock); card_id (the scout's card number when one of the outcomes listed matches the idea, else 0).
 
 news: the most important news and facts that are not themselves trade ideas, at most 12: headline (14 words or fewer, in plain English with no jargon or unexplained acronyms), tickers (may be empty), summary, source, date, importance, breaking.
@@ -35,11 +37,14 @@ export interface DigestIdea { title: string; tickers: string[]; direction: "long
 export interface DigestNews { headline: string; tickers: string[]; summary: string; source: string; date: string; importance: number; breaking: boolean }
 export interface Digest { ideas: DigestIdea[]; news: DigestNews[] }
 
-/** Pure: breaking and important first, then recent; an old "breaking" item stops counting as breaking. */
+/** Pure: breaking only on the day itself (a "breaking" item from yesterday is old news by the next morning). */
+export const isBreaking = (x: { breaking: boolean; date: string }, today: string) => x.breaking && x.date === today;
+
+/** Pure: newest day first (Vadim, 17 Dec 2026: "all old news here"); within a day, breaking, then important. */
 export function rank<T extends { importance: number; breaking: boolean; date: string }>(items: T[], today: string): T[] {
-  const age = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? Math.max(0, daysBetween(d, today)) : 3);
-  const score = (x: T) => Math.max(1, Math.min(5, x.importance)) * 2 + (x.breaking && age(x.date) <= 1 ? 4 : 0) - Math.min(age(x.date), 10) * 0.7;
-  return items.slice().sort((a, b) => score(b) - score(a) || b.date.localeCompare(a.date));
+  const day = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d : "");
+  const score = (x: T) => Math.max(1, Math.min(5, x.importance)) * 2 + (isBreaking(x, today) ? 4 : 0);
+  return items.slice().sort((a, b) => day(b.date).localeCompare(day(a.date)) || score(b) - score(a));
 }
 
 /** Pure: the reply, checked and trimmed. */
@@ -139,7 +144,7 @@ export async function refreshInboxDigest(deps: ResearchDeps, fetchImpl: typeof f
   const user = [
     `Today is ${today} (US Eastern).`,
     `The scout's outcomes for ideas taken from these documents:\n${outcomes.join("\n") || "(none yet)"}`,
-    ...withText.map((d) => `=== Document "${label(d.path)}" (received ${d.readAt.slice(0, 16).replace("T", " ")} UTC) ===\n${d.text!.slice(0, per)}${d.text!.length > per ? "\n[cut]" : ""}`),
+    ...withText.slice().sort((a, b) => b.readAt.localeCompare(a.readAt)).map((d) => `=== Document "${label(d.path)}" (received ${d.readAt.slice(0, 16).replace("T", " ")} UTC) ===\n${d.text!.slice(0, per)}${d.text!.length > per ? "\n[cut]" : ""}`),
     "Reply with the JSON object.",
   ].join("\n\n");
   // A summary of documents is bulk reading: the cheaper model does it (and it is not part of the scored version).

@@ -6,10 +6,12 @@ import type { CallModel } from "@/lib/scout/llm";
 import * as store from "@/lib/scout/store";
 
 describe("inbox summary ranking", () => {
-  it("breaking and important first, then recent; stale 'breaking' does not jump the queue", () => {
+  it("newest day first, then breaking and important; yesterday's 'breaking' is not breaking today", async () => {
     const x = (id: string, importance: number, breaking: boolean, date: string) => ({ id, importance, breaking, date });
     const r = rank([x("old-big", 5, false, "2026-11-05"), x("fresh-mid", 3, false, "2026-11-15"), x("breaking", 4, true, "2026-11-15"), x("stale-breaking", 4, true, "2026-11-09"), x("fresh-big", 5, false, "2026-11-14")], "2026-11-15");
-    expect(r.map((i) => i.id)).toEqual(["breaking", "fresh-big", "fresh-mid", "stale-breaking", "old-big"]);
+    expect(r.map((i) => i.id)).toEqual(["breaking", "fresh-mid", "fresh-big", "stale-breaking", "old-big"]);
+    const { isBreaking } = await import("@/lib/scout/inbox-digest");
+    expect([isBreaking({ breaking: true, date: "2026-11-15" }, "2026-11-15"), isBreaking({ breaking: true, date: "2026-11-14" }, "2026-11-15")]).toEqual([true, false]);
   });
 
   it("parses the reply and drops malformed items", () => {
