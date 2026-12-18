@@ -115,3 +115,41 @@ describe("crypto on the trending list", () => {
     expect(b.rows.map((r) => r.symbol)).toEqual(["AAPL", "NVDA.X"]);
   });
 });
+
+describe("the join study: held to the close, and whether the move carried on", () => {
+  let pg: PGlite;
+  beforeAll(async () => {
+    pg = new PGlite();
+    setQuerierForTests({ query: async (text, params) => (await pg.query(text, params as unknown[])).rows as Record<string, unknown>[] });
+    for (const name of ["daytrade_snaps", "daytrade_joins"]) await pg.exec(SCHEMA_SQL.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${name} \\([\\s\\S]*?\\n\\);`))![0]);
+  });
+  afterAll(() => setQuerierForTests(null));
+
+  it("signs the result by the move at join, and totals it", async () => {
+    const { withMove, joinStats } = await import("@/lib/scout/daytrade");
+    expect([withMove({ moveAtJoin: 5, retClose: 2 }), withMove({ moveAtJoin: -5, retClose: 2 }), withMove({ moveAtJoin: 0, retClose: 2 })]).toEqual([2, -2, null]);
+    const r = (moveAtJoin: number, retClose: number | null) => ({ moveAtJoin, retClose }) as never;
+    expect(joinStats([r(5, 2), r(-4, 3), r(3, null)])).toEqual({ n: 2, meanLong: 2.5, meanWith: -0.5, carried: 0.5 });
+  });
+
+  it("settles each stock that joined, from the whole market's minute at the reading to the close", async () => {
+    const { settleJoins, joinRows } = await import("@/lib/scout/daytrade");
+    const read = (at: string, items: DtItem[]) => pg.query(`INSERT INTO daytrade_snaps (taken_at, items) VALUES ($1, $2)`, [at, JSON.stringify(items)]);
+    await read("2026-12-18T14:00:00Z", [item(1, "UP")]); // 9:00 AM ET, pre-market
+    await read("2026-12-18T16:00:00Z", [item(1, "UP"), item(2, "DN")]); // 11:00 AM ET
+    await read("2026-12-18T22:00:00Z", [item(1, "LATE")]); // 5:00 PM ET, after the close
+    const day = (symbol: string, date: string, c: number): DailyBar => ({ symbol, date, o: c, h: c, l: c, c, v: 1 });
+    const data = {
+      getDailyBars: async () => [day("UP", "2026-12-17", 10), day("UP", "2026-12-18", 12.1), day("DN", "2026-12-17", 20), day("DN", "2026-12-18", 19), day("LATE", "2026-12-17", 5), day("LATE", "2026-12-18", 5)],
+      getMinuteBars: async (symbol: string) => symbol === "UP" ? [{ t: "2026-12-18T13:58:00Z", o: 11, h: 11, l: 11, c: 11, v: 1 }, { t: "2026-12-18T15:00:00Z", o: 12, h: 12, l: 12, c: 12, v: 1 }]
+        : [{ t: "2026-12-18T15:58:00Z", o: 18, h: 18, l: 18, c: 18, v: 1 }],
+    } as unknown as MarketData;
+    expect(await settleJoins(data, new Date("2026-12-18T20:00:00Z"))).toBe(""); // 3 PM ET: not yet
+    expect(await settleJoins(data, new Date("2026-12-18T21:25:00Z"))).toBe(" · joins: 3 settled");
+    const rows = new Map((await joinRows(3650)).map((r) => [r.symbol, r]));
+    expect([rows.get("UP")!.joinPrice, rows.get("UP")!.moveAtJoin, rows.get("UP")!.retClose, rows.get("UP")!.readings]).toEqual([11, 10, 10, 2]);
+    expect([rows.get("DN")!.joinPrice, rows.get("DN")!.moveAtJoin, rows.get("DN")!.retClose]).toEqual([18, -10, 5.56]);
+    expect([rows.get("LATE")!.retClose, rows.get("LATE")!.note]).toEqual([null, "joined after the close: no hold that day"]);
+    expect(await settleJoins(data, new Date("2026-12-18T21:30:00Z"))).toBe("");
+  });
+});

@@ -1201,6 +1201,26 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Daytrade join study (Vadim, 18 Dec 2026): every US stock that joins Stocktwits' trending ten in a day, at the price when
+-- it joined (whole-market minute), with the day's move at that moment (the way the crowd is pushing it) and the result
+-- if bought then and sold at the 4:00 close. Settled after 4:20 PM ET from the kept readings. Paper only; kept for good.
+CREATE TABLE IF NOT EXISTS daytrade_joins (
+  trade_date date NOT NULL,
+  symbol text NOT NULL,
+  joined_at timestamptz NOT NULL,
+  rank int NOT NULL,
+  best_rank int NOT NULL,
+  readings int NOT NULL,
+  last_seen timestamptz NOT NULL,
+  prev_close numeric,
+  join_price numeric,
+  move_at_join_pct numeric,
+  close_price numeric,
+  ret_close_pct numeric,
+  note text,
+  PRIMARY KEY (trade_date, symbol)
+);
+
 -- Daytrade fade study (Vadim, 15 Dec 2026): at 9:29 AM ET the first five US stocks on Stocktwits' trending list, each
 -- against its pre-market move (up: short, down: long), in at the open and out at the close. Paper only; kept for good.
 CREATE TABLE IF NOT EXISTS daytrade_fades (

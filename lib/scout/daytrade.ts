@@ -15,9 +15,9 @@ export const DAYTRADE = { size: 10, everyMin: 5, keepDays: 14 };
 export interface DtItem { rank: number; symbol: string; name: string | null; exchange: string | null; watchers: number | null; score: number | null; summary: string | null; price: number | null; prevClose: number | null }
 export interface DtSnap { id: number; takenAt: string; items: DtItem[] }
 /** A name on the list now, with its history today. `rankBefore` is its place in the reading before this one (null: it was not on it). */
-export interface DtRow extends DtItem { rankBefore: number | null; firstSeen: string; firstPrice: number | null; bestRank: number; reads: number }
+export interface DtRow extends DtItem { rankBefore: number | null; firstSeen: string; firstPrice: number | null; firstPrev: number | null; bestRank: number; reads: number }
 /** A name that was on today's list and is not on it now. */
-export interface DtGone { symbol: string; name: string | null; exchange: string | null; firstSeen: string; lastSeen: string; firstPrice: number | null; bestRank: number; reads: number }
+export interface DtGone { symbol: string; name: string | null; exchange: string | null; firstSeen: string; lastSeen: string; firstPrice: number | null; firstPrev: number | null; bestRank: number; reads: number }
 export interface DtBoard { latest: DtSnap | null; readsToday: number; rows: DtRow[]; gone: DtGone[] }
 
 /** Pure: the board from the kept readings: the latest list, and for each name its history on the latest reading's New York day. */
@@ -28,20 +28,20 @@ export function daytradeBoard(snaps: DtSnap[]): DtBoard {
   const day = toEt(new Date(latest.takenAt)).date;
   const today = sorted.filter((s) => toEt(new Date(s.takenAt)).date === day);
   const before = sorted[sorted.length - 2] ?? null;
-  const seen = new Map<string, { first: DtSnap; firstItem: DtItem; last: DtSnap; lastItem: DtItem; best: number; reads: number; firstPrice: number | null }>();
+  const seen = new Map<string, { first: DtSnap; firstItem: DtItem; last: DtSnap; lastItem: DtItem; best: number; reads: number; firstPrice: number | null; firstPrev: number | null }>();
   for (const s of today) for (const i of s.items) {
     if (listingOf(i.symbol, i.exchange).kind === "crypto" && !/tokeni[sz]ed/i.test(i.name ?? "")) continue; // crypto is not shown (a tokenized stock is)
     const h = seen.get(i.symbol);
-    if (!h) seen.set(i.symbol, { first: s, firstItem: i, last: s, lastItem: i, best: i.rank, reads: 1, firstPrice: i.price });
+    if (!h) seen.set(i.symbol, { first: s, firstItem: i, last: s, lastItem: i, best: i.rank, reads: 1, firstPrice: i.price, firstPrev: i.prevClose });
     // The first reading may have had no price (before the first trade of the day): the first one with a price stands in.
-    else { h.last = s; h.lastItem = i; h.best = Math.min(h.best, i.rank); h.reads++; h.firstPrice ??= i.price; }
+    else { h.last = s; h.lastItem = i; h.best = Math.min(h.best, i.rank); h.reads++; h.firstPrice ??= i.price; h.firstPrev ??= i.prevClose; }
   }
   const rows = latest.items.filter((i) => seen.has(i.symbol)).map((i) => {
     const h = seen.get(i.symbol)!;
-    return { ...i, rankBefore: before?.items.find((x) => x.symbol === i.symbol)?.rank ?? null, firstSeen: h.first.takenAt, firstPrice: h.firstPrice, bestRank: h.best, reads: h.reads };
+    return { ...i, rankBefore: before?.items.find((x) => x.symbol === i.symbol)?.rank ?? null, firstSeen: h.first.takenAt, firstPrice: h.firstPrice, firstPrev: h.firstPrev, bestRank: h.best, reads: h.reads };
   });
   const on = new Set(latest.items.map((i) => i.symbol));
-  const gone = [...seen].filter(([sym]) => !on.has(sym)).map(([symbol, h]) => ({ symbol, name: h.lastItem.name, exchange: h.lastItem.exchange, firstSeen: h.first.takenAt, lastSeen: h.last.takenAt, firstPrice: h.firstPrice, bestRank: h.best, reads: h.reads }))
+  const gone = [...seen].filter(([sym]) => !on.has(sym)).map(([symbol, h]) => ({ symbol, name: h.lastItem.name, exchange: h.lastItem.exchange, firstSeen: h.first.takenAt, lastSeen: h.last.takenAt, firstPrice: h.firstPrice, firstPrev: h.firstPrev, bestRank: h.best, reads: h.reads }))
     .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen) || a.bestRank - b.bestRank);
   return { latest, readsToday: today.length, rows, gone };
 }
@@ -74,7 +74,8 @@ export async function runDaytrade(deps: { data: MarketData | null; fetchImpl?: t
   await q(`INSERT INTO daytrade_snaps (items) VALUES ($1)`, [JSON.stringify(items)]);
   await q(`DELETE FROM daytrade_snaps WHERE taken_at < now() - make_interval(days => $1)`, [DAYTRADE.keepDays]);
   const fade = await runFade(deps.data, items, deps.now ?? new Date()).catch((err) => ` · fade failed: ${err instanceof Error ? err.message : String(err)}`);
-  return `daytrade: ${items.map((i) => i.symbol).join(", ")}${fade}`;
+  const joins = await settleJoins(deps.data, deps.now ?? new Date()).catch((err) => ` · joins failed: ${err instanceof Error ? err.message : String(err)}`);
+  return `daytrade: ${items.map((i) => i.symbol).join(", ")}${fade}${joins}`;
 }
 
 // ------------------------------------------------------------ the 9:29 fade (paper study)
@@ -200,4 +201,99 @@ export async function runFade(data: MarketData | null, items: DtItem[], now: Dat
     }
   }
   return settled ? ` · fade: ${settled} settled` : "";
+}
+
+// ------------------------------------------------------------ the join study (paper study)
+
+/**
+ * Vadim, 18 Dec 2026: "would be nice to know what happens if held to end of day, so you exit at the close but also
+ * figuring out in which direction stocktwits is taking it". For every US stock that joined the trending ten on a day:
+ * the price when it joined (the whole market's last minute at or before that reading, pre-market included), the day's
+ * move at that moment against the last close (the way the crowd is pushing it), and the result if bought then and sold
+ * at the 4:00 close. "With the move" signs that result by the move at join: above zero, the stock kept going the way it
+ * was going when it joined. Settled after 4:20 PM ET from the kept readings; a stock that joined after the close has no
+ * hold that day. Paper only; no cards, never scored.
+ */
+export const JOINS = { settleFromMin: 16 * 60 + 20 } as const;
+
+export interface JoinRow { tradeDate: string; symbol: string; joinedAt: string; rank: number; bestRank: number; readings: number; lastSeen: string; prevClose: number | null; joinPrice: number | null; moveAtJoin: number | null; close: number | null; retClose: number | null; note: string | null }
+
+/** Pure: a held-to-the-close result signed by the move at join (above zero: the move carried on). Null without a move. */
+export const withMove = (r: Pick<JoinRow, "moveAtJoin" | "retClose">): number | null =>
+  r.moveAtJoin === null || r.retClose === null || r.moveAtJoin === 0 ? null : Math.sign(r.moveAtJoin) * r.retClose;
+
+/** Pure: count, mean held to the close (bought), mean and share with the move, for the settled rows. */
+export function joinStats(rows: JoinRow[]): { n: number; meanLong: number | null; meanWith: number | null; carried: number | null } {
+  const s = rows.filter((r) => r.retClose !== null);
+  const w = s.map(withMove).filter((x): x is number => x !== null);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  return { n: s.length, meanLong: avg(s.map((r) => r.retClose!)), meanWith: avg(w), carried: w.length ? w.filter((x) => x > 0).length / w.length : null };
+}
+
+/** Pure: each US stock's first appearance on one New York day's readings, with its best rank, readings and last sighting. */
+export function joinsOfDay(snaps: DtSnap[], day: string, isStock: (i: DtItem) => boolean): Array<{ symbol: string; joinedAt: string; rank: number; bestRank: number; readings: number; lastSeen: string; price: number | null; prevClose: number | null }> {
+  const by = new Map<string, { symbol: string; joinedAt: string; rank: number; bestRank: number; readings: number; lastSeen: string; price: number | null; prevClose: number | null }>();
+  for (const s of [...snaps].sort((a, b) => a.takenAt.localeCompare(b.takenAt))) {
+    if (toEt(new Date(s.takenAt)).date !== day) continue;
+    for (const i of s.items) {
+      if (!isStock(i)) continue;
+      const h = by.get(i.symbol);
+      if (!h) by.set(i.symbol, { symbol: i.symbol, joinedAt: s.takenAt, rank: i.rank, bestRank: i.rank, readings: 1, lastSeen: s.takenAt, price: i.price, prevClose: i.prevClose });
+      else { h.bestRank = Math.min(h.bestRank, i.rank); h.readings++; h.lastSeen = s.takenAt; h.price ??= i.price; h.prevClose ??= i.prevClose; }
+    }
+  }
+  return [...by.values()];
+}
+
+export async function joinRows(days = 90): Promise<JoinRow[]> {
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return (await q(`SELECT * FROM daytrade_joins WHERE trade_date > now() - make_interval(days => $1) ORDER BY trade_date DESC, joined_at`, [days])).map((r) => ({
+    tradeDate: (r.trade_date instanceof Date ? r.trade_date.toISOString() : String(r.trade_date)).slice(0, 10), symbol: String(r.symbol), joinedAt: new Date(r.joined_at as string).toISOString(),
+    rank: Number(r.rank), bestRank: Number(r.best_rank), readings: Number(r.readings), lastSeen: new Date(r.last_seen as string).toISOString(),
+    prevClose: n(r.prev_close), joinPrice: n(r.join_price), moveAtJoin: n(r.move_at_join_pct), close: n(r.close_price), retClose: n(r.ret_close_pct), note: (r.note as string) ?? null,
+  }));
+}
+
+/** Settle each kept day not settled yet (today only after 4:20 PM ET), a minute bar per stock, until the deadline. */
+export async function settleJoins(data: MarketData | null, now: Date, deadline = Date.now() + 90_000): Promise<string> {
+  const et = toEt(now);
+  if (!data?.getMinuteBars) return "";
+  const { addDays, etToIso } = await import("../time");
+  const { notStock } = await import("./st-trending");
+  const isStock = (i: DtItem) => !notStock(i) && !(listingOf(i.symbol, i.exchange).kind === "crypto");
+  const snaps = await daytradeSnaps(DAYTRADE.keepDays * 24);
+  const days = [...new Set(snaps.map((s) => toEt(new Date(s.takenAt)).date))].filter((d) => d < et.date || et.minutes >= JOINS.settleFromMin).sort();
+  let settled = 0;
+  for (const day of days) {
+    const done = new Set((await q(`SELECT symbol FROM daytrade_joins WHERE trade_date = $1`, [day])).map((r) => String(r.symbol)));
+    const todo = joinsOfDay(snaps, day, isStock).filter((j) => !done.has(j.symbol));
+    if (!todo.length) continue;
+    const bars = await data.getDailyBars(todo.map((j) => j.symbol), addDays(day, -10), day, { feed: "sip", adjustment: "raw" }).catch(() => null);
+    if (!bars) continue;
+    const from = new Date(etToIso(day, "04:00")), close = new Date(etToIso(day, "16:00"));
+    for (const j of todo) {
+      if (Date.now() > deadline) return settled ? ` · joins: ${settled} settled (more next run)` : "";
+      const mine = bars.filter((b) => b.symbol === j.symbol).sort((a, b) => a.date.localeCompare(b.date));
+      const dayBar = mine.find((b) => b.date === day);
+      const prev = mine.filter((b) => b.date < day).at(-1)?.c ?? j.prevClose;
+      const after = Date.parse(j.joinedAt) >= close.getTime();
+      let joinPrice: number | null = null, note: string | null = null;
+      if (after) note = "joined after the close: no hold that day";
+      else if (!dayBar) note = "no trades that day";
+      else {
+        // The whole market's last minute at or before the reading (pre-market included); else the first one after it.
+        const mins = (await data.getMinuteBars(j.symbol, from, close, "sip").catch(() => [])).filter((b) => b.c > 0);
+        const at = Date.parse(j.joinedAt);
+        joinPrice = mins.filter((b) => Date.parse(b.t) + 60_000 <= at).at(-1)?.c ?? mins.find((b) => Date.parse(b.t) >= at - 60_000)?.o ?? j.price;
+      }
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      const move = joinPrice && prev ? r2((joinPrice / prev - 1) * 100) : null;
+      const ret = joinPrice && dayBar ? r2((dayBar.c / joinPrice - 1) * 100) : null;
+      await q(`INSERT INTO daytrade_joins (trade_date, symbol, joined_at, rank, best_rank, readings, last_seen, prev_close, join_price, move_at_join_pct, close_price, ret_close_pct, note)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (trade_date, symbol) DO NOTHING`,
+        [day, j.symbol, j.joinedAt, j.rank, j.bestRank, j.readings, j.lastSeen, prev ?? null, joinPrice, move, after ? null : dayBar?.c ?? null, ret, note]);
+      settled++;
+    }
+  }
+  return settled ? ` · joins: ${settled} settled` : "";
 }

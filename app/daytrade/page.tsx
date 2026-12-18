@@ -5,7 +5,7 @@ import Sparkline from "@/components/Sparkline";
 import Ticker from "@/components/Ticker";
 import { marketDataFromEnv } from "@/lib/alpaca";
 import { hasDatabase } from "@/lib/db";
-import { DAYTRADE, daytradeBoard, daytradeSnaps, fadeReturn, fadeRows, fadeStats, rankMove, runDaytrade, type DtSnap, type FadeRow } from "@/lib/scout/daytrade";
+import { DAYTRADE, daytradeBoard, daytradeSnaps, fadeReturn, fadeRows, fadeStats, joinRows, joinStats, rankMove, withMove, type JoinRow, runDaytrade, type DtSnap, type FadeRow } from "@/lib/scout/daytrade";
 import { notStock } from "@/lib/scout/st-trending";
 import { etLabel, fmtEtAgo, toEt } from "@/lib/time";
 
@@ -37,6 +37,17 @@ export default async function DaytradePage() {
   const live = (syms.length && data?.getSnapshots ? await data.getSnapshots(syms).catch(() => ({})) : {}) as Record<string, { price: number; prevClose: number | null }>;
   const hasBefore = snaps.length > 1;
   const fadeLive = await liveFades(fades, data, live).catch(() => ({} as Record<string, FadeLive>));
+  const joins = await joinRows(90).catch(() => [] as JoinRow[]);
+  const today = toEt(new Date(board.latest.takenAt)).date;
+  const joinedToday = new Map(joins.filter((j) => j.tradeDate === today).map((j) => [j.symbol, j]));
+  // The day's move when it joined: the settled figure (whole-market price at the reading), else the reading's own prices.
+  const moveAt = (s: { symbol: string; firstPrice: number | null; firstPrev: number | null }) => joinedToday.get(s.symbol)?.moveAtJoin ?? pct(s.firstPrev, s.firstPrice);
+  const heldCell = (symbol: string, firstSeen: string) => {
+    const j = joinedToday.get(symbol);
+    if (j?.retClose != null) return { node: <span title={`bought at $${j.joinPrice} when it joined, sold at the $${j.close} close`}>{fmt(j.retClose)}</span>, sort: j.retClose, className: `num ${cls(j.retClose)}` };
+    const e = toEt(new Date(firstSeen));
+    return { node: <span className="small muted">{j?.note ?? (e.minutes >= 16 * 60 ? "joined after the close" : "after 4:20 PM")}</span>, sort: null, className: "num" };
+  };
 
   return (
     <>
@@ -46,10 +57,12 @@ export default async function DaytradePage() {
 
       <FadeSection rows={fades} live={fadeLive} />
 
+      <JoinSection rows={joins} />
+
       <section className="card">
         <h2>Trending now</h2>
         <SortableTable
-          headers={[{ label: "#", num: true }, { label: "Move", title: "Against the reading five minutes earlier; click to sort" }, { label: "Stock" }, { label: "Price", num: true }, { label: "Today", num: true }, { label: "Since it joined", num: true }, { label: "On the list since" }, { label: "Watchers", num: true }, { label: "Why it is trending (Stocktwits)" }]}
+          headers={[{ label: "#", num: true }, { label: "Move", title: "Against the reading five minutes earlier; click to sort" }, { label: "Stock" }, { label: "Price", num: true }, { label: "Today", num: true }, { label: "Since it joined", num: true }, { label: "Move when it joined", num: true, title: "The day's move (against the last close) when it joined the list: the way the crowd was pushing it" }, { label: "Held to close", num: true, title: "Bought when it joined, sold at the 4:00 close (settled after 4:20 PM ET)" }, { label: "On the list since" }, { label: "Watchers", num: true }, { label: "Why it is trending (Stocktwits)" }]}
           rows={board.rows.map((r) => {
             const m = rankMove(r.rank, r.rankBefore, hasBefore);
             const foreign = notStock(r);
@@ -63,6 +76,8 @@ export default async function DaytradePage() {
               { node: usd(now), sort: now, className: "num" },
               { node: fmt(today), sort: today, className: `num ${cls(today)}` },
               { node: fmt(since), sort: since, className: `num ${cls(since)}`, title: r.firstPrice ? `From ${usd(r.firstPrice)} when it joined the list` : "No price when it joined the list" },
+              { node: fmt(moveAt(r)), sort: moveAt(r), className: `num ${cls(moveAt(r))}` },
+              heldCell(r.symbol, r.firstSeen),
               { node: <>{etLabel(r.firstSeen, true)}<div className="muted">{r.reads} of {board.readsToday} readings · best #{r.bestRank}</div></>, sort: r.firstSeen, className: "small", style: { whiteSpace: "nowrap" } },
               { node: k(r.watchers), sort: r.watchers, className: "num" },
               { node: r.summary ?? <span className="muted">no summary</span>, sort: r.summary, className: "small", style: { minWidth: 260 } },
@@ -76,7 +91,7 @@ export default async function DaytradePage() {
           <h2>Dropped off today</h2>
           <p className="small muted">On the top ten earlier today and not on it now, latest first.</p>
           <SortableTable
-            headers={[{ label: "Stock" }, { label: "On the list" }, { label: "Best", num: true }, { label: "Price", num: true }, { label: "Since it joined", num: true }]}
+            headers={[{ label: "Stock" }, { label: "On the list" }, { label: "Best", num: true }, { label: "Move when it joined", num: true, title: "The day's move (against the last close) when it joined the list: the way the crowd was pushing it" }, { label: "Price", num: true }, { label: "Since it joined", num: true }, { label: "Held to close", num: true, title: "Bought when it joined, sold at the 4:00 close (whole-market prices; settled after 4:20 PM ET)" }]}
             rows={board.gone.map((g) => {
               const now = live[g.symbol]?.price ?? null;
               const since = pct(g.firstPrice, now);
@@ -84,15 +99,59 @@ export default async function DaytradePage() {
                 { node: <>{notStock(g) ? g.symbol : <Ticker symbol={g.symbol} />} <span className="small muted">{g.name}</span></>, sort: g.symbol },
                 { node: <>{etLabel(g.firstSeen, true)} to {etLabel(g.lastSeen, true)} <span className="muted">· {g.reads} reading{g.reads === 1 ? "" : "s"}</span></>, sort: g.lastSeen, className: "small", style: { whiteSpace: "nowrap" } },
                 { node: `#${g.bestRank}`, sort: g.bestRank, className: "num" },
+                { node: fmt(moveAt(g)), sort: moveAt(g), className: `num ${cls(moveAt(g))}` },
                 { node: usd(now), sort: now, className: "num" },
                 { node: fmt(since), sort: since, className: `num ${cls(since)}` },
+                heldCell(g.symbol, g.firstSeen),
               ] };
             })}
           />
         </section>
       )}
-      <p className="small muted">Trending list and summaries: Stocktwits. Prices: Alpaca (IEX). &quot;Since it joined&quot; is from the price at the first reading today that had the stock in the top ten. Not investment advice.</p>
+      <p className="small muted">Trending list and summaries: Stocktwits. Prices: Alpaca (IEX). &quot;Since it joined&quot; is from the price at the first reading today that had the stock in the top ten. &quot;Move when it joined&quot; is the day's move then, against the last close (the whole market's price once the day is settled); &quot;Held to close&quot; is bought then and sold at the 4:00 close. Not investment advice.</p>
     </>
+  );
+}
+
+/** Every stock that joined the list: bought when it joined, sold at the close, and whether the day's move carried on. */
+function JoinSection({ rows }: { rows: JoinRow[] }) {
+  const done = rows.filter((r) => r.retClose !== null);
+  const at = (r: JoinRow) => toEt(new Date(r.joinedAt)).minutes;
+  const groups: Array<[string, JoinRow[]]> = [
+    ["All", done], ["Joined while up on the day", done.filter((r) => (r.moveAtJoin ?? 0) > 0)], ["Joined while down on the day", done.filter((r) => (r.moveAtJoin ?? 0) < 0)],
+    ["Joined up 5%+", done.filter((r) => (r.moveAtJoin ?? 0) >= 5)], ["Joined down 5%+", done.filter((r) => (r.moveAtJoin ?? 0) <= -5)],
+    ["Joined before the open", done.filter((r) => at(r) < 570)], ["Joined in market hours", done.filter((r) => at(r) >= 570)],
+    ["Reached the top three", done.filter((r) => r.bestRank <= 3)], ["$10 and up when it joined", done.filter((r) => (r.joinPrice ?? 0) >= 10)], ["Under $10", done.filter((r) => r.joinPrice !== null && r.joinPrice < 10)],
+  ];
+  const days = new Set(done.map((r) => r.tradeDate)).size;
+  return (
+    <section className="card" id="joins">
+      <h2>Joined the list: held to the close</h2>
+      <p className="small secondary">Every US stock that joins the trending ten, bought at the price when it joined (the whole market&apos;s last minute at that reading, pre-market included) and sold at the 4:00 close. &quot;With the move&quot; is the same result signed by the day&apos;s move when it joined: above zero, the stock kept going the way the crowd was pushing it; below, it turned. Settled after 4:20 PM ET; a stock that joined after the close has no hold that day. Paper only, before costs; no cards, never scored. {done.length} stocks over {days} day{days === 1 ? "" : "s"}.</p>
+      {done.length ? <div className="table-wrap"><table>
+        <thead><tr><th></th><th className="num">Stocks</th><th className="num" title="Bought when it joined, sold at the close">Held to close</th><th className="num" title="The result signed by the day's move when it joined">With the move</th><th className="num">Kept going</th></tr></thead>
+        <tbody>{groups.map(([label, rs]) => { const s = joinStats(rs); return (
+          <tr key={label}><td>{label}</td><td className="num">{s.n}</td><td className={`num ${cls(s.meanLong)}`}>{fmt(s.meanLong)}</td><td className={`num ${cls(s.meanWith)}`}>{fmt(s.meanWith)}</td><td className="num">{s.carried === null ? "—" : `${Math.round(s.carried * 100)}%`}</td></tr>
+        ); })}</tbody>
+      </table></div> : <p className="small muted">The first day settles after 4:20 PM ET; days still in the kept readings (two weeks) are filled in as well.</p>}
+      {done.length > 0 && <details style={{ marginTop: 8 }}><summary className="small">Every stock ({done.length})</summary>
+        <SortableTable
+          headers={[{ label: "Day" }, { label: "Stock" }, { label: "Joined" }, { label: "Best", num: true }, { label: "Readings", num: true }, { label: "Price when it joined", num: true }, { label: "Move when it joined", num: true }, { label: "Close", num: true }, { label: "Held to close", num: true }, { label: "With the move", num: true }]}
+          rows={done.map((r) => { const w = withMove(r); return { key: `${r.tradeDate}|${r.symbol}`, cells: [
+            { node: r.tradeDate, sort: r.tradeDate, className: "small", style: { whiteSpace: "nowrap" } },
+            { node: <Ticker symbol={r.symbol} />, sort: r.symbol },
+            { node: etLabel(r.joinedAt, true), sort: r.joinedAt, className: "small", style: { whiteSpace: "nowrap" } },
+            { node: `#${r.bestRank}`, sort: r.bestRank, className: "num" },
+            { node: r.readings, sort: r.readings, className: "num" },
+            { node: usd(r.joinPrice), sort: r.joinPrice, className: "num" },
+            { node: fmt(r.moveAtJoin), sort: r.moveAtJoin, className: `num ${cls(r.moveAtJoin)}` },
+            { node: usd(r.close), sort: r.close, className: "num" },
+            { node: fmt(r.retClose), sort: r.retClose, className: `num ${cls(r.retClose)}` },
+            { node: fmt(w), sort: w, className: `num ${cls(w)}` },
+          ] }; })}
+        />
+      </details>}
+    </section>
   );
 }
 
