@@ -58,8 +58,29 @@ export async function listInbox(cfg: InboxConfig, fetchImpl: typeof fetch = fetc
     throw new Error(`GitHub: cannot read ${cfg.repo}${cfg.token ? " with GITHUB_INBOX_TOKEN (check it has read-only Contents on this repo)" : " (private repo: set GITHUB_INBOX_TOKEN)"}`);
   }
   if (!res.ok) throw new Error(`GitHub ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const list = (await res.json()) as Array<{ type: string; name: string; path: string; sha: string; size: number }>;
+  let list = (await res.json()) as Array<{ type: string; name: string; path: string; sha: string; size: number }>;
+  // The contents API lists at most 1,000 files a folder, by name, so once the inbox passed 1,000 the newest were cut
+  // (17 Dec 2026: a YouTube file never read). From 1,000 on, the folder is read through the Git trees API instead.
+  if (Array.isArray(list) && list.length >= CONTENTS_LIMIT) list = await listByTree(cfg, fetchImpl);
   return (Array.isArray(list) ? list : []).filter((f) => f.type === "file" && readable.test(f.name) && f.size <= MAX_BYTES).map((f) => ({ name: f.name, path: f.path, sha: f.sha, size: f.size }));
+}
+
+/** The contents API's cap on one folder's listing. */
+export const CONTENTS_LIMIT = 1000;
+
+/** Every file in the inbox folder from the Git trees API (up to 100,000 entries), walking down from the branch's root. */
+async function listByTree(cfg: InboxConfig, fetchImpl: typeof fetch): Promise<Array<{ type: string; name: string; path: string; sha: string; size: number }>> {
+  const api = `https://api.github.com/repos/${cfg.repo}`;
+  const json = async (url: string) => { const r = await gh(cfg, url, "application/vnd.github+json", fetchImpl); if (!r.ok) throw new Error(`GitHub ${r.status} listing ${cfg.path} by tree`); return r.json(); };
+  let ref = cfg.branch ?? ((await json(api)) as { default_branch?: string }).default_branch ?? "HEAD";
+  for (const part of cfg.path.split("/").filter(Boolean)) {
+    const tree = (await json(`${api}/git/trees/${encodeURIComponent(ref)}`)) as { tree?: Array<{ path: string; type: string; sha: string }> };
+    const sub = tree.tree?.find((e) => e.type === "tree" && e.path === part);
+    if (!sub) return [];
+    ref = sub.sha;
+  }
+  const tree = (await json(`${api}/git/trees/${ref}`)) as { tree?: Array<{ path: string; type: string; sha: string; size?: number }>; truncated?: boolean };
+  return (tree.tree ?? []).map((e) => ({ type: e.type === "blob" ? "file" : e.type, name: e.path, path: `${cfg.path.replace(/\/$/, "")}/${e.path}`, sha: e.sha, size: e.size ?? 0 }));
 }
 
 export async function downloadFile(cfg: InboxConfig, f: InboxFile, fetchImpl: typeof fetch = fetch): Promise<Uint8Array> {

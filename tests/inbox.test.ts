@@ -259,3 +259,21 @@ describe("a long document is read in full", () => {
     expect(readParts("short")).toEqual(["short"]);
   });
 });
+
+describe("an inbox of more than 1,000 files", () => {
+  it("is read in full through the Git trees API (the contents API stops at 1,000)", async () => {
+    const { listInbox, CONTENTS_LIMIT } = await import("@/lib/scout/inbox");
+    const cfg = { repo: "o/r", path: "inbox", branch: null, token: "t" };
+    const file = (i: number) => ({ type: "file", name: `2026-12-${String(i).padStart(4, "0")}.json`, path: `inbox/2026-12-${String(i).padStart(4, "0")}.json`, sha: `s${i}`, size: 10 });
+    const fetchImpl = (async (url: string) => {
+      if (url.endsWith("/contents/inbox")) return new Response(JSON.stringify(Array.from({ length: CONTENTS_LIMIT }, (_, i) => file(i))));
+      if (url.endsWith("/repos/o/r")) return new Response(JSON.stringify({ default_branch: "main" }));
+      if (url.endsWith("/git/trees/main")) return new Response(JSON.stringify({ tree: [{ path: "inbox", type: "tree", sha: "T1" }, { path: "README.md", type: "blob", sha: "x" }] }));
+      if (url.endsWith("/git/trees/T1")) return new Response(JSON.stringify({ tree: [...Array.from({ length: 1005 }, (_, i) => ({ path: file(i).name, type: "blob", sha: `s${i}`, size: 10 })), { path: "old", type: "tree", sha: "d" }] }));
+      return new Response("{}", { status: 404 });
+    }) as unknown as typeof fetch;
+    const got = await listInbox(cfg, fetchImpl);
+    expect(got).toHaveLength(1005);
+    expect(got.at(-1)).toEqual({ name: "2026-12-1004.json", path: "inbox/2026-12-1004.json", sha: "s1004", size: 10 });
+  });
+});
