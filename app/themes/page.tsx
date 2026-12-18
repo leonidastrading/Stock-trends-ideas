@@ -62,7 +62,7 @@ export default async function ThemesPage() {
     for (const t of latest.themes) for (const x of t.quotes) if (!x.url) x.url = guessQuoteLink(x, before, articles);
   }
   // The exchange of each idea's main ticker, so the chart opens the right listing.
-  const info = latest ? await store.symbolInfo(latest.themes.map((t) => t.tickers[0]).filter(Boolean)).catch(() => new Map<string, store.SymbolInfo>()) : new Map<string, store.SymbolInfo>();
+  const info = latest ? await store.symbolInfo([...new Set(latest.themes.flatMap((t) => t.tickers))].filter(Boolean)).catch(() => new Map<string, store.SymbolInfo>()) : new Map<string, store.SymbolInfo>();
   return (
     <>
       <h1>Themes</h1>
@@ -103,7 +103,8 @@ export default async function ThemesPage() {
             <div className="warn" style={{ marginTop: 8 }}><b>Crowding:</b> {t.crowding}</div>
             <div style={{ marginTop: 8 }}><b>What would break it:</b> {t.breaks_it}</div>
             {s.each.some((e) => e.move !== null) && <div className="muted" style={{ marginTop: 8 }}>Since published: {s.each.map((e) => `${e.s} ${pct(e.move)}${t.prices?.[e.s] ? ` (from $${t.prices[e.s].toFixed(2)})` : ""}`).join(" · ")}</div>}
-            {t.tickers[0] && <div style={{ marginTop: 10 }}><StockChart symbol={t.tickers[0]} tvSymbol={tvSymbol(t.tickers[0], info.get(t.tickers[0])?.exchange)} height={520} entry={{ date: latest.etDate, price: t.prices?.[t.tickers[0]] ?? null, direction: t.direction, label: "theme published" }} /></div>}
+            {/* Every stock the idea names gets its own chart (MU and AAPL), the first one taller. */}
+            {t.tickers.map((x, k) => <div key={x} style={{ marginTop: 10 }}><StockChart symbol={x} tvSymbol={tvSymbol(x, info.get(x)?.exchange)} height={k ? 380 : 520} entry={{ date: latest.etDate, price: t.prices?.[x] ?? null, direction: t.direction, label: "theme published" }} /></div>)}
             <div className="small rumor-actions" style={{ marginTop: 8 }}>
               <ThemeSend run={latest.id} index={i} ticker={t.tickers[0]} side={t.direction} sent={sends.has(`${latest.id}:${i}`)} configured={sw} />
               <ThemeResearch run={latest.id} index={i} />
