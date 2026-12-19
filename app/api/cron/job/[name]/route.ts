@@ -27,6 +27,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "evidence": result = await import("@/lib/scout/evidence-archive").then(({ runEvidenceArchive }) => runEvidenceArchive()); break;
       case "topnews": result = await import("@/lib/scout/top-news").then(({ runTopNews }) => runTopNews(deps)); break;
       case "sttrending": result = await import("@/lib/scout/st-trending").then(({ runStTrending }) => runStTrending({ data: deps.data ?? null, now: deps.now })); break;
+      case "marketcall": result = await Promise.all([import("@/lib/scout/market-call"), import("@/lib/scout/llm")]).then(([{ runMarketCall }, { callResearchModel }]) => runMarketCall({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now })); break;
       case "convertdeals": result = await import("@/lib/scout/convert-deals").then(({ runConvertDeals }) => runConvertDeals({ data: deps.data ?? null, env: deps.env, now: deps.now })); break;
       case "daytrade": result = await import("@/lib/scout/daytrade").then(({ runDaytrade }) => runDaytrade({ data: deps.data ?? null })); break;
       case "listings": result = await import("@/lib/scout/listing-wait").then(({ runListingWatch }) => runListingWatch(deps.data ?? null, deps.now)); break;

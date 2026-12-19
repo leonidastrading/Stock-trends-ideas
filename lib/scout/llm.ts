@@ -7,6 +7,7 @@ import { EARN_PROMPT, EARN_SCHEMA } from "./earnings";
 import { RUMOR_CHECK_PROMPT, RUMOR_CHECK_SCHEMA } from "./rumor-check";
 import { INVALIDATION_PROMPT, INVALIDATION_SCHEMA } from "./invalidation";
 import { THEMES_PROMPT, THEMES_SCHEMA } from "./themes";
+import { MARKET_CALL_PROMPT, MARKET_CALL_SCHEMA } from "./market-call";
 import { DOTS_PROMPT, DOTS_SCAN_PROMPT, DOTS_SCAN_SCHEMA, DOTS_SCHEMA } from "./dots";
 import { IMAGE_PROMPT, IMAGE_SCHEMA } from "./image-read";
 import { FILING_DIFF_PROMPT, FILING_DIFF_SCHEMA } from "./filing-diff";
@@ -44,7 +45,7 @@ export interface ModelReply {
   costUsd: number | null;
 }
 
-export type Purpose = "research" | "mgmt_doubt" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_filing" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink";
+export type Purpose = "research" | "mgmt_doubt" | "triage" | "stories" | "review" | "inbox" | "inbox_digest" | "truth" | "rumors" | "investigate_plan" | "investigate_filing" | "investigate_leads" | "investigate_report" | "filing_diff" | "readthrough" | "site_digest" | "earnings_card" | "rumor_check" | "invalidation" | "themes" | "image_read" | "dots" | "dots_scan" | "recheck" | "bubbles" | "old_news" | "site_change" | "top_news" | "loss_review" | "missed_review" | "lessons" | "second_opinion" | "thesis_check" | "fact_check" | "rethink" | "market_call";
 export type CallModel = (args: { model: string; effort: Effort; user: string; purpose?: Purpose; images?: Array<{ mediaType: string; data: string }> }) => Promise<ModelReply>;
 
 const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown> }> = {
@@ -68,6 +69,7 @@ const PROMPTS: Record<Purpose, { system: string; schema: Record<string, unknown>
   dots_scan: { system: DOTS_SCAN_PROMPT, schema: DOTS_SCAN_SCHEMA as unknown as Record<string, unknown> },
   dots: { system: DOTS_PROMPT, schema: DOTS_SCHEMA as unknown as Record<string, unknown> },
   themes: { system: THEMES_PROMPT, schema: THEMES_SCHEMA as unknown as Record<string, unknown> },
+  market_call: { system: MARKET_CALL_PROMPT, schema: MARKET_CALL_SCHEMA as unknown as Record<string, unknown> },
   site_change: { system: SITE_CHANGE_PROMPT, schema: SITE_CHANGE_SCHEMA as unknown as Record<string, unknown> },
   top_news: { system: TOP_NEWS_PROMPT, schema: TOP_NEWS_SCHEMA as unknown as Record<string, unknown> },
   mgmt_doubt: { system: MGMT_DOUBT_PROMPT, schema: MGMT_DOUBT_SCHEMA as unknown as Record<string, unknown> },

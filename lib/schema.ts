@@ -1201,6 +1201,26 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Market call (lib/scout/market-call.ts): about 10 AM ET each trading day the AI calls whether SPY closes above or below
+-- its price then, from the news and the intraday and daily charts; scored on the official close. A study only.
+CREATE TABLE IF NOT EXISTS market_calls (
+  trade_date date PRIMARY KEY,
+  called_at timestamptz NOT NULL,
+  price numeric NOT NULL,
+  call text NOT NULL,
+  confidence int NOT NULL,
+  summary text,
+  reasons jsonb,
+  risks text,
+  events_today jsonb,
+  model text,
+  briefing text,
+  cost_usd numeric,
+  close_price numeric,
+  move_pct numeric,
+  right_call boolean
+);
+
 -- Daytrade join study (Vadim, 18 Dec 2026): every US stock that joins Stocktwits' trending ten in a day, at the price when
 -- it joined (whole-market minute), with the day's move at that moment (the way the crowd is pushing it) and the result
 -- if bought then and sold at the 4:00 close. Settled after 4:20 PM ET from the kept readings. Paper only; kept for good.
