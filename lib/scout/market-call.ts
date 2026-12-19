@@ -16,21 +16,37 @@ export const MARKET_CALL_PROMPT = `You make one call a day on the US stock marke
 
 Weigh: the overnight and morning news (macro data, the Fed, earnings of index heavyweights, geopolitics) and whether it is already in the price; the gap and the first half hour (gap and go, gap fill, opening range); the trend and where SPY sits against its moving averages and recent highs and lows; known events still to come today (a 2 PM Fed decision, a speech, an auction, options expiry); and how often the market drifts from its 10 AM price into the close. Do not hedge: pick above or below, and say how sure you are (50 = a coin flip, 70 = clearly more likely than not; above 80 only with a strong reason).
 
+What the price data says (SPX, May 2022 to Dec 2026, 1,154 days), to judge your own call:
+- You are calling the close against the price right now, not against yesterday's close or the open. From 10 AM, simply guessing that the day keeps the side it is on gets the rest of the day right only about 51% of the time: price alone says almost nothing about what is still to come. Anything reliably above about 54% is new information.
+- Momentum inside the day is weak: the move still to come follows the move so far only 48-54% of the time. One mild exception: when SPX is already up or down 1% or more around noon to 1 PM, the rest of the day continued 59-63% of the time.
+- The size of the move matters more than the time of day. On flat days (within about 0.15% of yesterday's close) price is close to a coin flip, so the news matters most there.
+- With a true 55% hit rate it takes a few hundred calls to tell it from 50%, so do not overstate your confidence: most days should sit between 50 and 65.
+
 Write in plain English for a non-expert. No trader jargon without a short explanation.`;
 
 export const MARKET_CALL_SCHEMA = {
-  type: "object", additionalProperties: false, required: ["call", "confidence", "summary", "reasons", "risks", "events_today"],
+  type: "object", additionalProperties: false, required: ["call", "confidence", "summary", "reasons", "key_news", "risks", "events_today"],
   properties: {
     call: { type: "string", enum: ["above", "below"] },
-    confidence: { type: "integer", description: "50 to 90" },
+    confidence: { type: "integer", description: "50 to 100" },
     summary: { type: "string", description: "one sentence: the call and the main reason" },
     reasons: { type: "array", items: { type: "string" }, description: "2 to 5 reasons, each with the fact or number behind it" },
+    key_news: { type: "array", items: { type: "string" }, description: "the one or two news items the call rests on most (headlines as given); empty if it rests on price alone" },
     risks: { type: "string", description: "what would make the call wrong" },
     events_today: { type: "array", items: { type: "string" }, description: "scheduled events later today that matter, with times ET; empty if none" },
   },
 } as const;
 
-export interface MarketCall { tradeDate: string; calledAt: string; price: number; call: "above" | "below"; confidence: number; summary: string; reasons: string[]; risks: string; eventsToday: string[]; model: string; close: number | null; movePct: number | null; right: boolean | null }
+export interface MarketCall { tradeDate: string; calledAt: string; price: number; call: "above" | "below"; confidence: number; summary: string; reasons: string[]; keyNews: string[]; risks: string; eventsToday: string[]; model: string;
+  /** Yesterday's close, the day's move at the call, and what price alone said: the side the day is on (null on an unchanged day). */
+  prevClose: number | null; moveAtCall: number | null; priceCall: "above" | "below" | null;
+  close: number | null; movePct: number | null; right: boolean | null; priceRight: boolean | null }
+
+/** A day within this much of yesterday's close at the call is flat: price says little, so the news should matter most. */
+export const FLAT_PCT = 0.15;
+
+/** Pure: what price alone says at the call: the close stays on the side of yesterday's close the day is on now. */
+export const priceOnly = (price: number, prevClose: number): "above" | "below" | null => (price > prevClose ? "above" : price < prevClose ? "below" : null);
 
 const fmt = (x: number) => x.toFixed(2);
 const pctS = (a: number, b: number) => `${b >= a ? "+" : ""}${((b / a - 1) * 100).toFixed(2)}%`;
@@ -49,7 +65,8 @@ export function scoreCall(call: "above" | "below", price: number, close: number)
 
 const toCall = (r: Record<string, unknown>): MarketCall => ({
   tradeDate: (r.trade_date instanceof Date ? r.trade_date.toISOString() : String(r.trade_date)).slice(0, 10), calledAt: new Date(r.called_at as string).toISOString(),
-  price: Number(r.price), call: r.call as "above" | "below", confidence: Number(r.confidence), summary: String(r.summary ?? ""), reasons: (r.reasons as string[]) ?? [], risks: String(r.risks ?? ""),
+  price: Number(r.price), call: r.call as "above" | "below", confidence: Number(r.confidence), summary: String(r.summary ?? ""), reasons: (r.reasons as string[]) ?? [], keyNews: (r.key_news as string[]) ?? [], risks: String(r.risks ?? ""),
+  prevClose: r.prev_close === null || r.prev_close === undefined ? null : Number(r.prev_close), moveAtCall: r.move_at_call_pct === null || r.move_at_call_pct === undefined ? null : Number(r.move_at_call_pct), priceCall: (r.price_call as "above" | "below" | null) ?? null, priceRight: (r.price_right as boolean | null) ?? null,
   eventsToday: (r.events_today as string[]) ?? [], model: String(r.model ?? ""), close: r.close_price === null ? null : Number(r.close_price), movePct: r.move_pct === null ? null : Number(r.move_pct), right: (r.right_call as boolean | null) ?? null,
 });
 
@@ -58,7 +75,7 @@ export async function marketCalls(days = 365): Promise<MarketCall[]> {
 }
 
 /** What the model reads: the intraday and daily charts as numbers, and the news. */
-async function briefing(data: MarketData, now: Date, fetchImpl?: typeof fetch): Promise<{ text: string; price: number } | null> {
+async function briefing(data: MarketData, now: Date, fetchImpl?: typeof fetch): Promise<{ text: string; price: number; prev: number } | null> {
   const day = toEt(now).date;
   const sym = MARKET_CALL.symbol;
   const mins = data.getMinuteBars ? (await data.getMinuteBars(sym, new Date(etToIso(day, "04:00")), now, "iex").catch(() => [])).filter((b) => b.c > 0) : [];
@@ -91,7 +108,7 @@ async function briefing(data: MarketData, now: Date, fetchImpl?: typeof fetch): 
     .filter((n) => { const k = n.headline.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; })
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
   lines.push(`\nNEWS since yesterday's open, newest first (ET time, source, headline):\n${news.map((n) => `${toEt(new Date(n.at)).date.slice(5)} ${toEt(new Date(n.at)).hhmm} [${n.source}] ${n.headline}`).join("\n") || "(none)"}`);
-  return { text: lines.join("\n"), price };
+  return { text: lines.join("\n"), price, prev };
 }
 
 /** The job: the call once in its window on a trading day, and the score after the close. */
@@ -105,7 +122,8 @@ export async function runMarketCall(deps: { data: MarketData | null; callModel: 
     const bar = (await deps.data.getDailyBars([MARKET_CALL.symbol], c.tradeDate, c.tradeDate, { feed: "sip" }).catch(() => [])).find((b) => b.date === c.tradeDate);
     if (!bar) continue;
     const s = scoreCall(c.call, c.price, bar.c);
-    await q(`UPDATE market_calls SET close_price = $2, move_pct = $3, right_call = $4 WHERE trade_date = $1`, [c.tradeDate, bar.c, s.movePct, s.right]);
+    const p = c.priceCall ? scoreCall(c.priceCall, c.price, bar.c).right : null;
+    await q(`UPDATE market_calls SET close_price = $2, move_pct = $3, right_call = $4, price_right = $5 WHERE trade_date = $1`, [c.tradeDate, bar.c, s.movePct, s.right, p]);
     out.push(`${c.tradeDate} ${c.call} ${s.right ? "right" : "wrong"} (${s.movePct >= 0 ? "+" : ""}${s.movePct}%)`);
   }
   if (et.weekday >= 1 && et.weekday <= 5 && et.minutes >= MARKET_CALL.fromMin && et.minutes < MARKET_CALL.toMin) {
@@ -117,9 +135,12 @@ export async function runMarketCall(deps: { data: MarketData | null; callModel: 
         const settings = await store.loadSettings();
         const r = await deps.callModel({ model: settings.model, effort: "medium", purpose: "market_call", user: `${b.text}\n\nReply with the JSON object.` });
         await store.logLlmCall({ etDate: et.date, model: settings.model, purpose: "market_call", usage: r.usage, costUsd: r.costUsd, ok: true });
-        const j = JSON.parse(r.text) as { call: "above" | "below"; confidence: number; summary: string; reasons: string[]; risks: string; events_today: string[] };
-        await q(`INSERT INTO market_calls (trade_date, called_at, price, call, confidence, summary, reasons, risks, events_today, model, briefing, cost_usd) VALUES ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (trade_date) DO NOTHING`,
-          [et.date, b.price, j.call, Math.max(50, Math.min(90, Math.round(j.confidence))), j.summary, JSON.stringify(j.reasons ?? []), j.risks ?? "", JSON.stringify(j.events_today ?? []), r.modelServed || settings.model, b.text, r.costUsd]);
+        const j = JSON.parse(r.text) as { call: "above" | "below"; confidence: number; summary: string; reasons: string[]; key_news?: string[]; risks: string; events_today: string[] };
+        const move = Math.round((b.price / b.prev - 1) * 10000) / 100;
+        await q(`INSERT INTO market_calls (trade_date, called_at, price, call, confidence, summary, reasons, risks, events_today, model, briefing, cost_usd, key_news, prev_close, move_at_call_pct, price_call, definition)
+          VALUES ($1, now(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'close vs the price at the call') ON CONFLICT (trade_date) DO NOTHING`,
+          [et.date, b.price, j.call, Math.max(50, Math.min(100, Math.round(j.confidence))), j.summary, JSON.stringify(j.reasons ?? []), j.risks ?? "", JSON.stringify(j.events_today ?? []), r.modelServed || settings.model, b.text, r.costUsd,
+            JSON.stringify(j.key_news ?? []), b.prev, move, priceOnly(b.price, b.prev)]);
         out.push(`called ${j.call} from ${fmt(b.price)} (${j.confidence})`);
       }
     }

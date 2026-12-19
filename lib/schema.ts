@@ -1220,6 +1220,13 @@ CREATE TABLE IF NOT EXISTS market_calls (
   move_pct numeric,
   right_call boolean
 );
+-- What the call rests on and what price alone said (the day's side of yesterday's close at the call), scored the same way.
+ALTER TABLE market_calls ADD COLUMN IF NOT EXISTS definition text;
+ALTER TABLE market_calls ADD COLUMN IF NOT EXISTS key_news jsonb;
+ALTER TABLE market_calls ADD COLUMN IF NOT EXISTS prev_close numeric;
+ALTER TABLE market_calls ADD COLUMN IF NOT EXISTS move_at_call_pct numeric;
+ALTER TABLE market_calls ADD COLUMN IF NOT EXISTS price_call text;
+ALTER TABLE market_calls ADD COLUMN IF NOT EXISTS price_right boolean;
 
 -- Daytrade join study (Vadim, 18 Dec 2026): every US stock that joins Stocktwits' trending ten in a day, at the price when
 -- it joined (whole-market minute), with the day's move at that moment (the way the crowd is pushing it) and the result
