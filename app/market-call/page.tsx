@@ -1,5 +1,5 @@
 import SetupNotice from "@/components/SetupNotice";
-import StockChart from "@/components/StockChart";
+import CallCharts from "@/components/CallCharts";
 import { hasDatabase } from "@/lib/db";
 import { FLAT_PCT, MARKET_CALL, marketCalls, type MarketCall } from "@/lib/scout/market-call";
 import { etLabel, toEt } from "@/lib/time";
@@ -43,7 +43,8 @@ export default async function MarketCallPage() {
             {now.close !== null ? <p><b className={now.right ? "pos" : "neg"}>{now.right ? "Right" : "Wrong"}</b>: SPY closed at ${now.close.toFixed(2)}, {fmt(now.movePct)} from the call.</p> : <p className="small muted">Scored after 4:20 PM ET on the official close.</p>}
           </>
         ) : <p className="small muted">{toEt(new Date()).weekday === 0 || toEt(new Date()).weekday === 6 ? "No session today." : `No call yet today: it is made between ${Math.floor(MARKET_CALL.fromMin / 60)}:00 and ${Math.floor(MARKET_CALL.toMin / 60)}:${String(MARKET_CALL.toMin % 60).padStart(2, "0")} AM ET.`}</p>}
-        <div style={{ marginTop: 10 }}><StockChart symbol="SPY" tvSymbol="AMEX:SPY" height={480} entry={now ? { date: now.tradeDate, price: now.price, direction: now.call === "above" ? "long" : "short", label: `10 AM call: ${now.call}` } : undefined} /></div>
+        <CallCharts symbol="SPY" tvSymbol="AMEX:SPY" date={now?.tradeDate ?? today} mark={now ? { at: now.calledAt, price: now.price, text: `call: ${now.call} $${now.price.toFixed(2)}`, up: now.call === "above" } : undefined}
+          entry={now ? { date: now.tradeDate, price: now.price, direction: now.call === "above" ? "long" : "short", label: `10 AM call: ${now.call}` } : undefined} />
       </section>
 
       <section className="card">
