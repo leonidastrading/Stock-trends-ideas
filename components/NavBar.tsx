@@ -13,7 +13,7 @@ const GROUPS: Array<{ title: string; links: NavLink[] }> = [
   { title: "News", links: [{ href: "/news", label: "News", badge: "news" }, { href: "/prs", label: "Press releases" }, { href: "/calendar", label: "Calendar" }, { href: "/rumors", label: "Rumors", badge: "rumors" }, { href: "/stocktwits", label: "Stocktwits", badge: "stocktwits" }] },
   { title: "Desks", links: [{ href: "/drift", label: "Drift", badge: "drift", also: ["earnings"] }, { href: "/filings", label: "Filings", badge: "filings" }, { href: "/congress", label: "Congress", badge: "congress" }, { href: "/themes", label: "Themes", badge: "themes" }, { href: "/bubbles", label: "Bubbles", badge: "bubbles" }, { href: "/dots", label: "Dots" }, { href: "/pharma", label: "Pharma" }, { href: "/court", label: "Court" }, { href: "/market-call", label: "Market call" }, { href: "/daytrade", label: "Daytrade" }, { href: "/deals", label: "Convertible deals" }] },
   { title: "Stocks", links: [{ href: "/chart", label: "Chart" }, { href: "/positioning", label: "Positioning" }] },
-  { title: "Results", links: [{ href: "/scoreboard", label: "Scoreboard" }, { href: "/book", label: "Book" }, { href: "/scoring", label: "Scoring" }, { href: "/signals", label: "Signal studies" }, { href: "/chatter", label: "Chatter test" }] },
+  { title: "Results", links: [{ href: "/scoreboard", label: "Scoreboard" }, { href: "/book", label: "Book" }, { href: "/scoring", label: "Scoring" }, { href: "/signals", label: "Signal studies" }, { href: "/chatter", label: "Chatter test" }, { href: "/downloads", label: "Downloads" }] },
   { title: "Setup", links: [{ href: "/settings", label: "Settings" }] },
 ];
 const LINKS: NavLink[] = GROUPS.flatMap((g) => g.links);
