@@ -28,6 +28,28 @@ export interface Excursion {
   recoveredDate?: string | null; daysUnderwater?: number;
   /** The call's signed return at the close 10, 30, 60 and 90 calendar days after entry (the last session on or before that day), %; null until that day has passed. */
   ret10?: number | null; ret30?: number | null; ret60?: number | null; ret90?: number | null;
+  /**
+   * The side rule (Vadim, 23 Dec 2026), kept beside the scored result for every card: a long is held with no stop,
+   * target or catalyst exit (its result is the latest close); a short is covered at a 10% profit, filled at that
+   * price, or at the open when the stock gaps past it (a 50% gap down is a 50% gain, not 10%), else marked at the
+   * latest close. `sideDate` is the cover date (null: still open), `sideGap` whether it filled at a gap open.
+   */
+  sidePct?: number; sideDate?: string | null; sideFill?: number | null; sideGap?: boolean;
+}
+
+/** The side rule's short profit target, %. */
+export const SIDE_SHORT_TARGET = 10;
+
+/** Pure: a short covered at the target, or at the open when it gaps past it; null when the target was never reached. */
+export function shortTarget(entry: { date: string; price: number }, bars: DailyBarRow[], midSession: boolean, targetPct = SIDE_SHORT_TARGET): { date: string; fill: number; gap: boolean } | null {
+  const target = entry.price * (1 - targetPct / 100);
+  for (const b of bars) {
+    // On a mid-session entry day only the close came after the entry.
+    if (b.date === entry.date && midSession) { if (b.c <= target) return { date: b.date, fill: b.c, gap: false }; continue; }
+    if (b.date > entry.date && b.o <= target) return { date: b.date, fill: b.o, gap: true };
+    if (b.l <= target) return { date: b.date, fill: target, gap: false };
+  }
+  return null;
 }
 
 /** Calendar days after entry at which the never-exit study reads the call's return. */
@@ -79,7 +101,10 @@ export function excursion(direction: "long" | "short", entry: { date: string; pr
     const b = bars.filter((x) => x.date <= day).at(-1);
     return b ? r2(signedReturn(direction, entry.price, b.c)) : null;
   };
+  const hit = direction === "short" ? shortTarget(entry, bars, midSession) : null;
+  const side = hit ? { sidePct: r2(signedReturn("short", entry.price, hit.fill)), sideDate: hit.date, sideFill: hit.fill, sideGap: hit.gap } : { sidePct: r2(signedReturn(direction, entry.price, last.c)), sideDate: null, sideFill: null, sideGap: false };
   return {
+    ...side,
     recoveredDate: recovered?.date ?? null, daysUnderwater, ret10: at(10), ret30: at(30), ret60: at(60), ret90: at(90),
     throughDate: last.date, lastClose: last.c, heldPct: r2(signedReturn(direction, entry.price, last.c)),
     maxGainPct: r2(gain.pct), maxGainDate: gain.date, maxGainPrice: gain.price, maxLossPct: r2(loss.pct), maxLossDate: loss.date, maxLossPrice: loss.price,

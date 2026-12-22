@@ -220,14 +220,15 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   // Every call as if it never exited (held-back cards too, on their shadow entry): by player, and the latest calls.
   const entryOfCall = new Map(callEntries.map((e) => [e.cardId, e]));
   const neverRows = cards.filter((c) => excursions.get(c.id)?.x).map((c) => ({ c, x: excursions.get(c.id)!.x!, e: entryOfCall.get(c.id), player: playerOf(c.origin, termByCard.get(c.id)) }));
-  const neverBy = (rows: typeof neverRows) => {
+  const neverBy = (rows: typeof neverRows, keyOf: (r: (typeof neverRows)[number]) => string = (r) => `${PLAYER_LABEL[r.player]}${r.c.status === "not_promoted" ? " · held back" : ""}`) => {
     const by = new Map<string, typeof neverRows>();
-    for (const r of rows) { const k = `${PLAYER_LABEL[r.player]}${r.c.status === "not_promoted" ? " · held back" : ""}`; by.set(k, [...(by.get(k) ?? []), r]); }
+    for (const r of rows) { const k = keyOf(r); by.set(k, [...(by.get(k) ?? []), r]); }
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const median = (xs: number[]) => { const s2 = xs.slice().sort((a, b) => a - b), m = Math.floor(s2.length / 2); return s2.length % 2 ? s2[m] : (s2[m - 1] + s2[m]) / 2; };
-    return [...by.entries()].map(([key, rs]) => ({ key, n: rs.length, gain: median(rs.map((r) => r.x.maxGainPct)), loss: median(rs.map((r) => r.x.maxLossPct)), held: mean(rs.map((r) => r.x.heldPct)), up10: rs.filter((r) => r.x.maxGainPct >= 10).length / rs.length, down10: rs.filter((r) => r.x.maxLossPct <= -10).length / rs.length })).sort((a, b) => b.n - a.n);
+    return [...by.entries()].map(([key, rs]) => ({ key, n: rs.length, gain: median(rs.map((r) => r.x.maxGainPct)), loss: median(rs.map((r) => r.x.maxLossPct)), held: mean(rs.map((r) => r.x.heldPct)), side: mean(rs.map((r) => r.x.sidePct ?? r.x.heldPct)), up10: rs.filter((r) => r.x.maxGainPct >= 10).length / rs.length, down10: rs.filter((r) => r.x.maxLossPct <= -10).length / rs.length })).sort((a, b) => b.n - a.n);
   };
-  const neverSummary = neverBy(neverRows);
+  // Every call by side first (the side rule differs: longs held, shorts covered at 10%), then by player.
+  const neverSummary = [...neverBy(neverRows, (r) => (r.c.direction === "long" ? "All ▲ longs" : "All ▼ shorts")), ...neverBy(neverRows)];
   const neverLatest = neverRows.slice().sort((a, b) => b.c.id - a.c.id).slice(0, 60);
   // Held-back cards (no paper track) on their recorded entry, read at their time limit like a track: never scored, not in the book.
   const heldCards = cards.filter((c) => c.status === "not_promoted" && !tracks.some((t) => t.cardId === c.id) && entryOfCall.has(c.id));
@@ -522,12 +523,12 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
 
       <section className="card" id="never-exited">
         <h2>If no call had ever exited: the most each was up and down</h2>
-        <p className="small secondary">Every call&apos;s entry is recorded once (the paper track&apos;s entry; for a card held back by the gates, a shadow entry at the open after it was written, never scored). From it the best and worst the trade reached on any day since, through the latest close, ignoring the time limit, invalidation and every other exit. Medians per player; &quot;held&quot; is the mean return if still held today. Daily highs and lows, before costs and borrow. {neverRows.length} of {cards.length} calls measured; the rest have no prices since entry yet, or a price series that cannot be compared (a split or a reused ticker).</p>
+        <p className="small secondary">Every call&apos;s entry is recorded once (the paper track&apos;s entry; for a card held back by the gates, a shadow entry at the open after it was written, never scored). From it the best and worst the trade reached on any day since, through the latest close, ignoring the time limit, invalidation and every other exit. Medians by side and per player; &quot;held&quot; is the mean return if still held today. &quot;Side rule&quot; (kept beside the scored result for every card, past and future): a long held with no stop, target or catalyst exit; a short covered at a 10% profit, at the open when it gaps past it (a 50% gap down counts as 50%). Daily highs and lows, before costs and borrow. {neverRows.length} of {cards.length} calls measured; the rest have no prices since entry yet, or a price series that cannot be compared (a split or a reused ticker).</p>
         <div className="table-wrap"><table>
-          <thead><tr><th>Player</th><th className="num">Calls</th><th className="num">Median best</th><th className="num">Median worst</th><th className="num">Ever up 10%+</th><th className="num">Ever down 10%+</th><th className="num">Mean if held today</th></tr></thead>
+          <thead><tr><th>Player</th><th className="num">Calls</th><th className="num">Median best</th><th className="num">Median worst</th><th className="num">Ever up 10%+</th><th className="num">Ever down 10%+</th><th className="num">Mean if held today</th><th className="num" title="Longs held with no exits; shorts covered at a 10% profit (at the open when it gaps past)">Mean, side rule</th></tr></thead>
           <tbody>
-            {neverSummary.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.n}</td><td className={`num ${cls(r.gain)}`}>{r.gain.toFixed(1)}%</td><td className={`num ${cls(r.loss)}`}>{r.loss.toFixed(1)}%</td><td className="num">{pc(r.up10)}</td><td className="num">{pc(r.down10)}</td><td className={`num ${cls(r.held)}`}>{r.held > 0 ? "+" : ""}{r.held.toFixed(1)}%</td></tr>)}
-            {neverSummary.length === 0 && <tr><td colSpan={7} className="muted small">Not measured yet: the hourly job records entries and fills this in.</td></tr>}
+            {neverSummary.map((r) => <tr key={r.key}><td>{r.key}</td><td className="num">{r.n}</td><td className={`num ${cls(r.gain)}`}>{r.gain.toFixed(1)}%</td><td className={`num ${cls(r.loss)}`}>{r.loss.toFixed(1)}%</td><td className="num">{pc(r.up10)}</td><td className="num">{pc(r.down10)}</td><td className={`num ${cls(r.held)}`}>{r.held > 0 ? "+" : ""}{r.held.toFixed(1)}%</td><td className={`num ${cls(r.side)}`}>{r.side > 0 ? "+" : ""}{r.side.toFixed(1)}%</td></tr>)}
+            {neverSummary.length === 0 && <tr><td colSpan={8} className="muted small">Not measured yet: the hourly job records entries and fills this in.</td></tr>}
           </tbody>
         </table></div>
         <h3 style={{ marginTop: "1rem" }}>Latest calls</h3>

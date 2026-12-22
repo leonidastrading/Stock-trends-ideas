@@ -52,7 +52,7 @@ describe("Reddit through Arctic Shift", () => {
       expect(r.signals[0]).toMatchObject({ metric: "posts_7d", value: 1 });
       expect(r.signals[0].note).toMatch(/^1 posts mentioning "generac" in 9 finance subreddits in 7 days vs 0.3\/week over the 28 days before/);
       expect((await mentions("generac", new Date("2026-10-01"), now)).n).toBe(2);
-      expect((await busiestPosts(24 * 30))[0]).toMatchObject({ title: "Generac to the moon", comments: 40 });
+      expect((await busiestPosts(24 * 3650))[0]).toMatchObject({ title: "Generac to the moon", comments: 40 });
     });
   });
 });

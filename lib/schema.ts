@@ -1461,6 +1461,13 @@ LEFT JOIN LATERAL (SELECT outcome, reason, at FROM inbox_idea_outcomes WHERE fil
 LEFT JOIN call_entries ce ON ce.card_id = s.card_id
 LEFT JOIN call_excursions x ON x.card_id = s.card_id;
 
+-- The side rule on every call (lib/scout/excursion.ts): longs held with no exits, shorts covered at a 10% profit (at
+-- the open when it gaps past). Reporting only: the scored result and the book are unchanged.
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS side_pct double precision;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS side_date date;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS side_fill double precision;
+ALTER TABLE call_excursions ADD COLUMN IF NOT EXISTS side_gap boolean;
+
 CREATE TABLE IF NOT EXISTS emails_sent (
   key text PRIMARY KEY,
   subject text NOT NULL,
