@@ -15,6 +15,9 @@ export function csvCell(v: unknown): string {
   // Numbers go out as numbers (a negative return must stay -57, not '-57); the formula guard is for text.
   if (typeof v === "number") return Number.isFinite(v) ? String(v) : "";
   let s = v === null || v === undefined ? "" : String(v);
+  // The database returns numeric columns as text ("-5.3"): a plain number stays a number, so a loss is not quoted into
+  // text that spreadsheets and pandas read as blank (every losing row's % column, 23 Dec 2026).
+  if (/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(s)) return s;
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
