@@ -55,14 +55,19 @@
  * Re-frozen from 14 Dec 2026 (5:35 PM New York), at Vadim's instruction ("turn off gemini for now"): the fact check is
  * switched off (fact-check.ts FACT_CHECK_ON); Gemini's prepaid credits ran out on 13 Dec, so every card since #1066 failed
  * the check and every one since #1069 was held back for it. No card is checked or held back for it until it is back on.
+ * Re-frozen from 21 Dec 2026 (10:35 PM New York), at Vadim's instruction ("Block scout long cards ... on any stock that
+ * filed a variable-price convertible in the last 30-60 days"; "Moving loss reviews, invalidation checks and filing diffs
+ * to Haiku or Sonnet"): a scout long on a stock that filed a variable-price convertible or equity line in the last 60
+ * days is not promoted (card.ts TOXIC_LONG, from the convertible-deals study), and the invalidation checks and
+ * missed-move reviews run on the review model (config/scout.ts REVIEW_PURPOSES; loss reviews already did).
  * From then on, no rule change without asking Vadim first; a bug fix that changes no recorded
  * result is not a rule change (say so when making one). Changing the model or effort in Settings also makes a new
  * version, which the Scoreboard shows as a trial.
  */
 export const FREEZE = {
-  from: "2026-12-14",
-  /** The moment this freeze starts: the one from 14 Dec (01:45 UTC, no shorts under $10) has ended. */
-  at: "2026-12-14T22:35:00Z",
-  codeHash: "135700bba49634626cd54449cb02b7395ee7a42c4f51605f0864386b1294434f",
-  note: "Frozen again on 14 Dec 2026 (5:35 PM New York), at Vadim's instruction (\"turn off gemini for now\"). One change: the fact check by Google's Gemini before a card is logged is switched off. Gemini's prepaid credits ran out on 13 Dec, so the check failed on every card from #1066 and, under the 13 Dec rule that a failed check holds the card back, every card from #1069 was not promoted. Until it is switched back on, no card is checked and none is held back for it. Carries the $10 floor for shorts, the management-doubt desk and the 13 Dec rules. Cards already written stay as they are.",
+  from: "2026-12-21",
+  /** The moment this freeze starts: the one from 14 Dec (22:35 UTC, Gemini off) has ended. */
+  at: "2026-12-22T03:35:00Z",
+  codeHash: "02ce4488354b843858e805d68a01956e35617d846cb05f652fa0eaab315acf13",
+  note: "Frozen again on 21 Dec 2026 (10:35 PM New York), at Vadim's instruction. Two changes: a scout long on a stock that filed a variable-price convertible or equity line in the last 60 days is logged but not promoted (the investor converts at a discount to the lowest recent price and sells, so such stocks tend to fall for weeks); and the invalidation checks and missed-move reviews run on the cheaper review model, as the loss reviews already did. Carries the 14 Dec rules (fact check off, $10 short floor, management-doubt desk, deal rules). Cards already written stay as they are.",
 } as const;

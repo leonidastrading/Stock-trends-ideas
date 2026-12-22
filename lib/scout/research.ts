@@ -368,7 +368,9 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
   const measured = await measureLateness(deps.data, card.tickers[0].symbol, deps.now);
   let gated;
   try {
-    gated = applyGates(card, measured, { wholeCompany: !!input.context, reactionPct: input.reactionPct });
+    // A scout long on a company that filed a variable-price financing in the last 60 days (card.ts TOXIC_LONG).
+    const toxicDeal = card.direction === "long" && card.origin === "scout" ? await import("./convert-deals").then((m) => m.recentDeal(card.tickers[0].symbol, deps.now)).catch(() => null) : null;
+    gated = applyGates(card, measured, { wholeCompany: !!input.context, reactionPct: input.reactionPct, toxicDeal });
   } catch (err) {
     if (!(err instanceof NoEvidenceError)) throw err;
     // In plain words: what was missing, and for an idea typed in, what to try instead.

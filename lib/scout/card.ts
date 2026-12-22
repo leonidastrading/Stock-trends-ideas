@@ -187,7 +187,17 @@ export class NoEvidenceError extends Error {}
  *  3. lateness: measured 30-day move above 30% or more than 20 stories in 30 days = already obvious = "late".
  * The card's lateness block is replaced with the measured numbers where they exist.
  */
+/**
+ * The rule (21 Dec 2026, at Vadim's instruction): no scout long on a stock that filed a variable-price convertible or
+ * equity line in the last TOXIC_LONG_DAYS days (the convertible-deals study, convert_deals): the investor converts at a
+ * discount to the lowest recent price and sells, so the stock tends to fall for weeks. Logged, not promoted.
+ */
+export const TOXIC_LONG = { since: "2026-12-21", days: 60, origin: "scout", rule: "a scout long on a stock that filed a variable-price convertible or equity line (SEC 8-K or 6-K) in the last 60 days is not promoted" } as const;
+export const TOXIC_LONG_NOTE = "not promoted: the company filed a variable-price financing";
+
 export interface GateOptions {
+  /** The latest variable-price financing the company filed within TOXIC_LONG.days (scout longs only), if any. */
+  toxicDeal?: { filed: string; form: string; url: string } | null;
   /** Story trades: the thesis is about the whole company, so a missing revenue share means 100%, not "unknown". */
   wholeCompany?: boolean;
   /**
@@ -326,6 +336,10 @@ export function applyGates(input: Card, measured: MeasuredLateness, opts: GateOp
       status = "not_promoted";
       notes.push(`short not promoted: ${why}; defined-risk puts or no trade`);
     }
+  }
+  if (input.direction === "long" && input.origin === TOXIC_LONG.origin && opts.toxicDeal) {
+    status = "not_promoted";
+    notes.push(`${TOXIC_LONG_NOTE} (${opts.toxicDeal.form} filed ${opts.toxicDeal.filed}: a convertible or equity line priced off the lowest recent price; ${opts.toxicDeal.url})`);
   }
   if (primary.revenue_share_pct !== null && primary.share_is_estimate) notes.push(`revenue share for ${primary.symbol} is the model's estimate`);
 

@@ -13,7 +13,7 @@ export const BOOK = {
   positionPct: 0.01,
   /**
    * Gross exposure limit, longs plus shorts as a share of the account (1.5 = 150%): a call that would take the book past
-   * it is turned away ("no room under the gross cap"). From 23 Dec 2026 (Vadim): with no cap the book reached 4.86x gross
+   * it is turned away ("no room under the gross cap"). From 21 Dec 2026 (Vadim): with no cap the book reached 4.86x gross
    * and 2x net long, so its result said more about leverage than skill. ?cap=none on the Book page shows it uncapped.
    */
   grossCap: 1.5 as number | null,

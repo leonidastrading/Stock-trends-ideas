@@ -9,6 +9,7 @@ import { query as q } from "../db";
 import { getJson } from "../http";
 import { relayRoute } from "../sources/edgar";
 import { addDays, toEt } from "../time";
+import { companyKey } from "./tickers";
 
 export const DEALS = {
   holdDays: 20,
@@ -186,4 +187,13 @@ export function dealStats(rows: DealRow[], pick: (r: DealRow) => number | null =
   const r = c.map((x) => pick(x)!).sort((a, b) => a - b);
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   return { n: r.length, mean: avg(r), median: r.length ? (r.length % 2 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2) : null, right: r.length ? r.filter((x) => x > 0).length / r.length : null, best: avg(c.flatMap((x) => (x.best === null ? [] : [x.best]))), worst: avg(c.flatMap((x) => (x.worst === null ? [] : [x.worst]))) };
+}
+
+/** The company's latest variable-price financing filed within `days` (any share class), for the long gate (card.ts TOXIC_LONG). */
+export async function recentDeal(symbol: string, now: Date, days = 60): Promise<{ filed: string; form: string; url: string } | null> {
+  const key = companyKey(symbol);
+  const since = addDays(toEt(now).date, -days);
+  const rows = await q(`SELECT symbol, filed::text AS filed, form, url FROM convert_deals WHERE filed >= $1 ORDER BY filed DESC`, [since]);
+  const r = rows.find((x) => companyKey(String(x.symbol)) === key);
+  return r ? { filed: String(r.filed).slice(0, 10), form: String(r.form), url: String(r.url) } : null;
 }

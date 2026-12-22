@@ -84,11 +84,11 @@ export const LIGHT_MODEL = "claude-haiku-5-5";
 export const LIGHT_PURPOSES: readonly string[] = ["triage", "stories", "review", "inbox", "inbox_digest", "truth", "rumors", "rumor_check", "image_read", "filing_diff", "site_digest", "readthrough", "investigate_plan", "investigate_leads", "dots_scan", "themes", "mgmt_doubt"];
 
 /**
- * The loss reviews run on a model at half the scout's price, from 11 Dec 2026 (Vadim, to cut the AI bill). The
- * missed-move reviews and the lessons stay on the scout's own model.
+ * The loss reviews run on a model at half the scout's price, from 11 Dec 2026 (Vadim, to cut the AI bill); the
+ * invalidation checks and the missed-move reviews too, from 21 Dec 2026. The lessons stay on the scout's own model.
  */
 export const REVIEW_MODEL = "claude-sonnet-5-5";
-export const REVIEW_PURPOSES: readonly string[] = ["loss_review"];
+export const REVIEW_PURPOSES: readonly string[] = ["loss_review", "invalidation", "missed_review"];
 
 /** The model a call for this purpose actually uses. */
 export const modelFor = (purpose: string | undefined, model: string) => (purpose && LIGHT_PURPOSES.includes(purpose) ? LIGHT_MODEL : purpose && REVIEW_PURPOSES.includes(purpose) ? REVIEW_MODEL : model);

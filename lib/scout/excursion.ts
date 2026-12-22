@@ -29,7 +29,7 @@ export interface Excursion {
   /** The call's signed return at the close 10, 30, 60 and 90 calendar days after entry (the last session on or before that day), %; null until that day has passed. */
   ret10?: number | null; ret30?: number | null; ret60?: number | null; ret90?: number | null;
   /**
-   * The side rule (Vadim, 23 Dec 2026), kept beside the scored result for every card: a long is held with no stop,
+   * The side rule (Vadim, 21 Dec 2026), kept beside the scored result for every card: a long is held with no stop,
    * target or catalyst exit (its result is the latest close); a short is covered at a 10% profit, filled at that
    * price, or at the open when the stock gaps past it (a 50% gap down is a 50% gain, not 10%), else marked at the
    * latest close. `sideDate` is the cover date (null: still open), `sideGap` whether it filled at a gap open.
