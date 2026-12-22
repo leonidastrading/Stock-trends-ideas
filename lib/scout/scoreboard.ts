@@ -29,7 +29,7 @@ export const PLAYER_LABEL: Record<Player, string> = {
   scout_dots: "Scout · Dots desk",
   scout_earnings: "Scout · earnings reactions",
   scout_mgmt: "Scout · management doubt",
-  you: "You",
+  you: "Hand-picked / forwarded",
   stream_host: "Stream file · host",
   stream_agent: "Stream file · agent",
   inbox_bot: "Your bot (GitHub inbox)",
