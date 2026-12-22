@@ -29,6 +29,7 @@ export const GROUPS: Array<{ title: string; items: Item[] }> = [
   ] },
   { title: "Desks and studies", items: [
     [S("convert_deals"), "Convertible deals (CSV)", "Variable-price financings from SEC filings, shorted on paper for 20 sessions, with 5, 10 and 30-session marks."],
+    [S("desk_marks"), "Desk marks (CSV)", "Analyst-change, drift, insider and Congress entries marked at 5, 10, 20 and 60 sessions against SPY."],
     [S("themes"), "Themes (CSV)", "Every Themes read: the ideas, who agreed and the prices then."],
     [S("earnings_reactions"), "Earnings reactions (CSV)", "Each report's price reaction and what the desk made of it."],
     [S("drift_list"), "Drift list (CSV)", "Every drift setup the list shorted by rule."],

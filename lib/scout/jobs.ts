@@ -13,6 +13,7 @@ export const JOBS = {
   sitewatch: { everyMin: 30, about: "quiet edits to the websites of open-card companies" },
   evidence: { everyMin: 10, about: "saving cited web pages to the Wayback Machine" },
   topnews: { everyMin: 30, about: "News tab: the ten most important stories of the last 24 hours" },
+  deskmarks: { everyMin: 60, about: "Desk marks: analyst-change, drift, insider and Congress entries marked at 5, 10, 20 and 60 sessions against SPY" },
   marketcall: { everyMin: 5, about: "Market call: about 10 AM ET, will SPY close above or below its price then (scored after the close)" },
   convertdeals: { everyMin: 30, about: "Convertible deals: variable-price financings from SEC filings, shorted on paper for 20 sessions" },
   daytrade: { everyMin: 4, about: "Daytrade: Stocktwits' trending ten, read and kept every five minutes" },

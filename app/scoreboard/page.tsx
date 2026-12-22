@@ -16,6 +16,7 @@ import { droppedRepeatCounts } from "@/lib/scout/scored";
 import { heldBackResult, heldBackStats } from "@/lib/scout/held-back";
 import { dealKey } from "@/lib/scout/deal-filter";
 import { fadeReturn, fadeRows, fadeStats, type FadeRow } from "@/lib/scout/daytrade";
+import { DESK_LABEL, MARKS, deskMarks, markStats, type MarkRow } from "@/lib/scout/desk-marks";
 
 const fmtPct = (x: number) => `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(1)}%`;
 import { repeatCards } from "@/lib/scout/dedupe";
@@ -237,6 +238,7 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
   const heldBars = heldFrom ? await store.loadBars([...new Set(heldCards.map((c) => entryOfCall.get(c.id)!.symbol))], heldFrom, heldToday).catch(() => []) : [];
   const heldBarsOf = new Map<string, typeof heldBars>();
   for (const b of heldBars) heldBarsOf.set(b.symbol, [...(heldBarsOf.get(b.symbol) ?? []), b]);
+  const deskStats = markStats(await deskMarks().catch(() => [] as MarkRow[]));
   // The Daytrade page's 9:29 fade: its own study, kept apart from the scout's scored calls.
   const fades = await fadeRows(3650).catch(() => [] as FadeRow[]);
   const fadeRunning = fades.filter((r) => r.retPct === null && !r.note && r.entry && r.last).map((r) => fadeReturn(r.side, r.entry!, r.last!));
@@ -519,6 +521,17 @@ export default async function ScoreboardPage({ searchParams }: { searchParams: P
             <tr key={label}><td>{label}</td><td className="num">{s.n}</td><td className={`num ${cls(s.mean ?? 0)}`}>{s.mean === null ? "–" : fmtPct(s.mean)}</td><td className="num">{s.right === null ? "–" : `${Math.round(s.right * 100)}%`}</td><td className={`num ${cls(s.sum)}`}>{s.n ? fmtPct(s.sum) : "–"}</td><td className="num pos">{best === null ? "–" : fmtPct(best)}</td><td className="num neg">{worst === null ? "–" : fmtPct(worst)}</td></tr>
           ); })}</tbody>
         </table></div> : <p className="small muted">No settled day yet: the first settles after 4:20 PM ET.</p>}
+      </section>
+
+      <section className="card" id="desk-marks">
+        <h2>Desks marked by time: 5, 10, 20 and 60 sessions</h2>
+        <p className="small secondary">For desks whose own exits are weeks away or that never had prices: every analyst-change and drift entry from its entry, and every insider buy and Congress buy from the open after it was filed (when it became public), marked at the close 5, 10, 20 and 60 sessions later. &quot;Against SPY&quot; is the return less SPY&apos;s over the same sessions, signed the trade&apos;s way; &quot;beat&quot; is the share that did better than SPY. Whole-market daily prices, before costs. A study: no cards, no book, never scored; the desks&apos; own exits are unchanged.</p>
+        {deskStats.length ? <div className="table-wrap"><table>
+          <thead><tr><th>Desk</th><th className="num">Entries</th>{MARKS.map((m) => <th key={m} className="num">{m} sessions: mean · vs SPY · beat</th>)}</tr></thead>
+          <tbody>{deskStats.map((d) => (
+            <tr key={d.desk}><td>{DESK_LABEL[d.desk]}</td><td className="num">{d.n}</td>{d.byMark.map((m, k) => <td key={k} className="num small" style={{ whiteSpace: "nowrap" }}>{m.n ? <><span className={cls(m.mean ?? 0)}>{fmtPct(m.mean!)}</span> · <span className={cls(m.vsSpy ?? 0)}>{fmtPct(m.vsSpy!)}</span> · {Math.round((m.beat ?? 0) * 100)}% <span className="muted">({m.n})</span></> : "—"}</td>)}</tr>
+          ))}</tbody>
+        </table></div> : <p className="small muted">Filling in: the hourly job marks a batch at a time.</p>}
       </section>
 
       <section className="card" id="never-exited">

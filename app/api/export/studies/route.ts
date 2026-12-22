@@ -15,6 +15,7 @@ const STUDY_SQL: Record<string, string> = {
   market_calls: `SELECT trade_date, called_at, definition, price, prev_close, move_at_call_pct, price_call, call, confidence, summary, reasons, key_news, risks, events_today, model, cost_usd, close_price, move_pct, right_call, price_right FROM market_calls ORDER BY trade_date`,
   market_call_briefings: `SELECT trade_date, called_at, briefing FROM market_calls ORDER BY trade_date`,
   convert_deals: `SELECT * FROM convert_deals ORDER BY filed, symbol`,
+  desk_marks: `SELECT * FROM desk_marks ORDER BY desk, entry_date`,
   stocktwits_trending: `SELECT * FROM st_snapshots ORDER BY 1`,
   themes: `SELECT * FROM theme_runs ORDER BY 1`,
   earnings_reactions: `SELECT * FROM earnings_reactions ORDER BY 1`,

@@ -1201,6 +1201,28 @@ CREATE TABLE IF NOT EXISTS daytrade_snaps (
 );
 CREATE INDEX IF NOT EXISTS daytrade_snaps_taken_idx ON daytrade_snaps (taken_at DESC);
 
+-- Desk marks (lib/scout/desk-marks.ts): analyst-change and drift entries, insider and Congress buys from the open after
+-- they were filed, marked at 5, 10, 20 and 60 sessions against SPY. A study; refreshed until the 60th session.
+CREATE TABLE IF NOT EXISTS desk_marks (
+  desk text NOT NULL,
+  key text NOT NULL,
+  symbol text NOT NULL,
+  side text NOT NULL,
+  entry_date date,
+  entry_price numeric,
+  ret_5 numeric,
+  ret_10 numeric,
+  ret_20 numeric,
+  ret_60 numeric,
+  spy_5 numeric,
+  spy_10 numeric,
+  spy_20 numeric,
+  spy_60 numeric,
+  note text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (desk, key)
+);
+
 -- Market call (lib/scout/market-call.ts): about 10 AM ET each trading day the AI calls whether SPY closes above or below
 -- its price then, from the news and the intraday and daily charts; scored on the official close. A study only.
 CREATE TABLE IF NOT EXISTS market_calls (
