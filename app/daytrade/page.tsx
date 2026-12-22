@@ -202,24 +202,26 @@ function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, Fad
           <tr title="today's trades still open, at the price when the page loaded (not in the rows above until they settle after 4:20 PM ET)"><td><i>Today, running</i></td><td className="num">{run.length}</td><td className={`num ${cls(sum / run.length)}`}>{fmt(sum / run.length)} now</td><td className="num">{Math.round((run.filter((x) => x > 0).length / run.length) * 100)}%</td><td className={`num ${cls(sum)}`}>{fmt(sum)}</td></tr>
         ); })()}</tbody>
       </table></div>}
-      {days.length ? <div className="table-wrap"><table>
-        <thead><tr><th>Day</th><th className="num">#</th><th>Trade</th><th className="num">Pre-market</th><th className="num">Open</th><th className="num">Close</th><th className="num" title="the best and worst the trade has been since the open (minute highs and lows)">Best · worst</th><th className="num">Result</th></tr></thead>
-        <tbody>{rows.map((r) => (
-          <tr key={`${r.tradeDate}|${r.symbol}`}>
-            <td className="small" style={{ whiteSpace: "nowrap" }}>{r.tradeDate}</td>
-            <td className="num">{r.rank}</td>
-            <td><b className={r.side === "long" ? "pos" : "neg"}>{r.side === "long" ? "▲ long" : "▼ short"}</b> <Ticker symbol={r.symbol} /></td>
-            <td className={`num ${cls(r.gapPct)}`} title={`${usd(r.premarket)} against the last close ${usd(r.prevClose)}`}>{fmt(r.gapPct)}</td>
-            <td className="num">{r.entry ? <span title={r.exit ? "entry: the 9:30 open" : "entry stored at the 9:30 open (the whole market's first minute)"}>{usd(r.entry)}</span> : live[r.symbol] ? <span className="muted" title="the 9:30 open as read now (IEX); the whole market's is stored about 9:47">{usd(live[r.symbol].entry)}</span> : "—"}</td>
-            <td className="num">{r.exit ? usd(r.exit) : live[r.symbol] ? <span className="small muted" title="latest trade (IEX) when the page loaded">now {usd(live[r.symbol].now)}</span> : r.last ? <span className="small muted" title={`last stored ${r.lastAt ? etLabel(r.lastAt) : ""}`}>last {usd(r.last)}</span> : "—"}</td>
-            <td className="num small" style={{ whiteSpace: "nowrap" }}>{r.best === null ? "—" : <><span className="pos">{fmt(r.best)}</span> · <span className="neg">{fmt(r.worst)}</span></>}</td>
-            <td className={`num ${cls(r.retPct ?? live[r.symbol]?.retPct ?? lastRet(r))}`} style={{ whiteSpace: "nowrap" }}>{r.retPct !== null ? fmt(r.retPct) : live[r.symbol] && !r.note
+      {days.length ? <SortableTable
+        headers={[{ label: "Day" }, { label: "#", num: true }, { label: "Trade" }, { label: "Pre-market", num: true }, { label: "Open", num: true }, { label: "Close", num: true }, { label: "Best", num: true, title: "the most the trade was up since the open (minute highs and lows)" }, { label: "Worst", num: true, title: "the most the trade was down since the open" }, { label: "Result", num: true }]}
+        rows={rows.map((r) => {
+          const res = r.retPct ?? live[r.symbol]?.retPct ?? lastRet(r);
+          return { key: `${r.tradeDate}|${r.symbol}`, cells: [
+            { node: r.tradeDate, sort: r.tradeDate, className: "small", style: { whiteSpace: "nowrap" } },
+            { node: r.rank, sort: r.rank, className: "num" },
+            { node: <><b className={r.side === "long" ? "pos" : "neg"}>{r.side === "long" ? "▲ long" : "▼ short"}</b> <Ticker symbol={r.symbol} /></>, sort: `${r.side} ${r.symbol}` },
+            { node: fmt(r.gapPct), sort: r.gapPct, className: `num ${cls(r.gapPct)}`, title: `${usd(r.premarket)} against the last close ${usd(r.prevClose)}` },
+            { node: r.entry ? <span title={r.exit ? "entry: the 9:30 open" : "entry stored at the 9:30 open (the whole market's first minute)"}>{usd(r.entry)}</span> : live[r.symbol] ? <span className="muted" title="the 9:30 open as read now (IEX); the whole market's is stored about 9:47">{usd(live[r.symbol].entry)}</span> : "—", sort: r.entry ?? live[r.symbol]?.entry ?? null, className: "num" },
+            { node: r.exit ? usd(r.exit) : live[r.symbol] ? <span className="small muted" title="latest trade (IEX) when the page loaded">now {usd(live[r.symbol].now)}</span> : r.last ? <span className="small muted" title={`last stored ${r.lastAt ? etLabel(r.lastAt) : ""}`}>last {usd(r.last)}</span> : "—", sort: r.exit ?? live[r.symbol]?.now ?? r.last, className: "num" },
+            { node: fmt(r.best), sort: r.best, className: "num small pos" },
+            { node: fmt(r.worst), sort: r.worst, className: "num small neg" },
+            { node: r.retPct !== null ? fmt(r.retPct) : live[r.symbol] && !r.note
               ? <span title="paper P&L so far at the price when the page loaded (settled after 4:20 PM ET)">{fmt(live[r.symbol].retPct)} now<Sparkline closes={r.side === "short" ? live[r.symbol].closes.map((c) => -c) : live[r.symbol].closes} /></span>
               : lastRet(r) !== null ? <span title="at the last stored price (settled after 4:20 PM ET)">{fmt(lastRet(r))} so far</span>
-              : <span className="small muted">{r.note ?? "after the close"}</span>}</td>
-          </tr>
-        ))}</tbody>
-      </table></div> : <p className="small muted">The first picks are made at 9:29 AM ET on the next trading day.</p>}
+              : <span className="small muted">{r.note ?? "after the close"}</span>, sort: res, className: `num ${cls(res)}`, style: { whiteSpace: "nowrap" } },
+          ] };
+        })}
+      /> : <p className="small muted">The first picks are made at 9:29 AM ET on the next trading day.</p>}
     </section>
   );
 }
