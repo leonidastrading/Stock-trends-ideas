@@ -12,11 +12,11 @@ export const BOOK = {
   /** Each new position aims at this share of the account's value at entry (start value plus closed P&L so far): 1% = $1,000 at the start, the Scoreboard's stake; whole shares, rounded to the nearest, at least one. */
   positionPct: 0.01,
   /**
-   * No limit on exposure (null): this is a test of the scout, not trading yet, so every scored call is taken and the
-   * book shows how far past the account's value longs plus shorts go (the margin a real account would need). A number
-   * here (1.0 = 100% of the account) would turn calls away once gross exposure would pass it.
+   * Gross exposure limit, longs plus shorts as a share of the account (1.5 = 150%): a call that would take the book past
+   * it is turned away ("no room under the gross cap"). From 23 Dec 2026 (Vadim): with no cap the book reached 4.86x gross
+   * and 2x net long, so its result said more about leverage than skill. ?cap=none on the Book page shows it uncapped.
    */
-  grossCap: null as number | null,
+  grossCap: 1.5 as number | null,
   /** Book filters, all off: the most new positions opened per entry day (null: no limit). */
   maxNewPerDay: null as number | null,
   /** The card score that ranks the day's calls under a daily cut: rank | materiality | confidence | novelty | breadth | lateness (least late first). null: card order. */
