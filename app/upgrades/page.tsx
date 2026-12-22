@@ -56,7 +56,7 @@ export default async function UpgradesPage() {
                 <td className={`num ${tone(r?.ret)}`}>{pct(r?.ret)}</td>
                 <td className={`num ${tone(r?.vsSpy)}`}>{pct(r?.vsSpy)}</td>
                 <td className="small">{cardsOn(u.symbol).length ? <CardChips cards={cardsOn(u.symbol)} max={3} symbol={u.symbol} /> : <span className="muted">none</span>}</td>
-                <td className="small"><ResearchButton symbol={u.symbol} term={`${u.symbol} upgrade`} kind="event" from={{ label: "Upgrades", url: "/upgrades" }} observation={`${u.brokers.join(" and ") || "A broker"} upgraded ${u.symbol} to ${u.to}${u.from ? ` from ${u.from}` : ""} on ${u.day}: "${u.headline}".${u.prevClose ? ` The stock closed at $${u.prevClose.toFixed(2)} before the upgrade.` : ""} Stocks tend to keep rising for weeks after an upgrade. Is that likely here, or is the move already done?`} /></td>
+                <td className="small"><ResearchButton symbol={u.symbol} term={`${u.symbol} upgrade`} kind="event" from={{ label: "Upgrades", url: "/upgrades" }} origin={{ outlet: u.url ? (() => { try { return new URL(u.url).hostname.replace(/^www\./, ""); } catch { return null; } })() : null, author: u.brokers?.join(", ") ?? null, url: u.url ?? null, publishedAt: u.newsAt ?? null }} observation={`${u.brokers.join(" and ") || "A broker"} upgraded ${u.symbol} to ${u.to}${u.from ? ` from ${u.from}` : ""} on ${u.day}: "${u.headline}".${u.prevClose ? ` The stock closed at $${u.prevClose.toFixed(2)} before the upgrade.` : ""} Stocks tend to keep rising for weeks after an upgrade. Is that likely here, or is the move already done?`} /></td>
               </tr>
             ))}</tbody>
           </table></div>

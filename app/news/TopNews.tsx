@@ -48,7 +48,7 @@ export default function TopNews({ top, cards, candidates = [] }: { top: Top; car
               if (c?.kind === "card") return <div className="small muted">Scout already on it: <a href={`/cards/${c.cardId}`}>card #{c.cardId}</a> ({c.status.replace("_", " ")})</div>;
               if (c?.kind === "read") return <div className="small muted" title={c.reason}>Scout read it and made no card: {c.reason.slice(0, 140)}{c.reason.length > 140 ? "…" : ""}</div>;
               const own = storyStocks(p);
-              return <div className="small"><ResearchButton from={{ label: "Top news", url: p.url || "/news" }} term={p.headline.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")} ticker={own.length && own.length <= 3 ? own[0] : null} observation={`Top news (${p.source}), ${p.at.slice(0, 16).replace("T", " ")} UTC: ${p.headline}.${p.why ? ` Why it matters: ${p.why}` : ""}${own.length ? ` Tickers tagged: ${own.join(", ")}.` : ""} Link: ${p.url}`} /></div>;
+              return <div className="small"><ResearchButton from={{ label: "Top news", url: p.url || "/news" }} origin={{ outlet: p.source, author: null, url: p.url || null, publishedAt: p.at }} term={p.headline.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")} ticker={own.length && own.length <= 3 ? own[0] : null} observation={`Top news (${p.source}), ${p.at.slice(0, 16).replace("T", " ")} UTC: ${p.headline}.${p.why ? ` Why it matters: ${p.why}` : ""}${own.length ? ` Tickers tagged: ${own.join(", ")}.` : ""} Link: ${p.url}`} /></div>;
             })()}
           </li>
         ))}

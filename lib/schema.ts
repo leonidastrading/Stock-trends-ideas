@@ -1340,6 +1340,12 @@ CREATE TABLE IF NOT EXISTS card_sources (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS card_sources_file_idx ON card_sources (file_path);
+-- The original item behind the idea, from every entry route (an inbox or uploaded idea, a paste, a page's "Research it"):
+-- the outlet, author, link and publish time it gave. Written once with the card, like the rest of the row.
+ALTER TABLE card_sources ADD COLUMN IF NOT EXISTS origin_outlet text;
+ALTER TABLE card_sources ADD COLUMN IF NOT EXISTS origin_author text;
+ALTER TABLE card_sources ADD COLUMN IF NOT EXISTS origin_url text;
+ALTER TABLE card_sources ADD COLUMN IF NOT EXISTS origin_published text;
 CREATE OR REPLACE TRIGGER card_sources_ro BEFORE UPDATE OR DELETE ON card_sources FOR EACH ROW EXECUTE FUNCTION forbid_change();
 
 -- Every idea in every inbox file (and uploaded document), one row each, for analysis by bot, author, platform and file.

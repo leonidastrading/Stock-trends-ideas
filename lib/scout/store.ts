@@ -291,9 +291,12 @@ export async function cardSource(cardId: number): Promise<{ term: string; observ
 
 /** Where an imported idea came from, kept once per card (see card_sources). */
 export type SourceKind = "inbox" | "upload" | "pasted" | "note" | "site" | "stream" | "scout";
-export interface CardFile { cardId: number; kind: SourceKind; filePath: string | null; fileSha: string | null; repo: string | null; label: string | null; ideaTerm: string | null; matched: "at creation" | "from the import log" | "from the card's own record"; createdAt: string }
+export interface CardFile { cardId: number; kind: SourceKind; filePath: string | null; fileSha: string | null; repo: string | null; label: string | null; ideaTerm: string | null; matched: "at creation" | "from the import log" | "from the card's own record"; createdAt: string;
+  /** The original item behind the idea (outlet, author, link, publish time), when the route gave it. */
+  origin?: import("./importer").OriginSource | null }
 
-const toCardFile = (r: Row): CardFile => ({ cardId: Number(r.card_id), kind: r.kind as CardFile["kind"], filePath: (r.file_path as string) ?? null, fileSha: (r.file_sha as string) ?? null, repo: (r.repo as string) ?? null, label: (r.label as string) ?? null, ideaTerm: (r.idea_term as string) ?? null, matched: r.matched as CardFile["matched"], createdAt: iso(r.created_at)! });
+const toCardFile = (r: Row): CardFile => ({ cardId: Number(r.card_id), kind: r.kind as CardFile["kind"], filePath: (r.file_path as string) ?? null, fileSha: (r.file_sha as string) ?? null, repo: (r.repo as string) ?? null, label: (r.label as string) ?? null, ideaTerm: (r.idea_term as string) ?? null, matched: r.matched as CardFile["matched"], createdAt: iso(r.created_at)!,
+  origin: r.origin_outlet || r.origin_author || r.origin_url || r.origin_published ? { outlet: (r.origin_outlet as string) ?? null, author: (r.origin_author as string) ?? null, url: (r.origin_url as string) ?? null, publishedAt: (r.origin_published as string) ?? null } : null });
 
 export interface InboxTopCard { id: number; createdAt: string; day: string; status: string; direction: "long" | "short"; ticker: string; title: string; rankScore: number; filePath: string | null }
 
@@ -318,7 +321,9 @@ export async function noteTags(): Promise<Map<number, Whose>> {
 
 /** Written once: a later call for the same card changes nothing. */
 export async function addCardFile(f: Omit<CardFile, "createdAt">): Promise<void> {
-  await q(`INSERT INTO card_sources (card_id, kind, file_path, file_sha, repo, label, idea_term, matched) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (card_id) DO NOTHING`, [f.cardId, f.kind, f.filePath, f.fileSha, f.repo, f.label, f.ideaTerm, f.matched]);
+  const o = f.origin ?? null;
+  await q(`INSERT INTO card_sources (card_id, kind, file_path, file_sha, repo, label, idea_term, matched, origin_outlet, origin_author, origin_url, origin_published) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (card_id) DO NOTHING`,
+    [f.cardId, f.kind, f.filePath, f.fileSha, f.repo, f.label, f.ideaTerm, f.matched, o?.outlet?.slice(0, 120) ?? null, o?.author?.slice(0, 120) ?? null, o?.url?.slice(0, 400) ?? null, o?.publishedAt?.slice(0, 40) ?? null]);
 }
 
 export async function cardFile(cardId: number): Promise<CardFile | null> {

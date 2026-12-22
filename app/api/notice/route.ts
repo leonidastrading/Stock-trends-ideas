@@ -26,6 +26,8 @@ const schema = z.object({
   /** Sent by a page's "Research it" button: researched as it is (never read as a pasted article), with its source. */
   direct: z.boolean().optional(),
   from: z.object({ label: z.string().trim().min(1).max(40), url: z.string().trim().max(400).nullable().optional() }).optional(),
+  /** The original item behind a page's "Research it" (a headline): its outlet, author, link and publish time. */
+  origin: z.object({ outlet: z.string().max(120).nullable(), author: z.string().max(120).nullable(), url: z.string().max(400).nullable(), publishedAt: z.string().max(40).nullable() }).partial().optional(),
   /** Sent by the Research tab: start the research and answer at once; the result shows on the tab when it is done. */
   background: z.boolean().optional(),
   /** Sent by the Research tab's upload: the observation is this document's text (the file name, for the record). */
@@ -54,7 +56,7 @@ export async function POST(request: Request) {
   if (!hasDatabase()) return NextResponse.json({ ok: false, errors: ["database not connected"] }, { status: 503 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }, { status: 422 });
-  const { observation, term, kind, tickers, direct, from, background, doc, whose } = parsed.data;
+  const { observation, term, kind, tickers, direct, from, background, doc, whose, origin } = parsed.data;
   try {
     // A long paste, or a document uploaded on its own (however short): the ideas are pulled out first.
     if ((observation.length > PASTE_CHARS || doc) && !direct) {
@@ -104,7 +106,8 @@ export async function POST(request: Request) {
     const named = tickers?.length ? tickers : await namedTickers(label);
     const source = from ?? (background ? { label: "Research tab", url: "/research" } : { label: "Your note", url: "/notice" });
     const run = () => tracked({ term: label, tickers: named, from: source }, async () => {
-      const r = await researchCandidate({ origin: "human", term: label, kindHint: kind ?? null, tickersHint: named, observation, source }, defaultDeps());
+      const originSource = origin ? { outlet: origin.outlet ?? null, author: origin.author ?? null, url: origin.url ?? null, publishedAt: origin.publishedAt ?? null } : null;
+      const r = await researchCandidate({ origin: "human", term: label, kindHint: kind ?? null, tickersHint: named, observation, source, originSource }, defaultDeps());
       return r.outcome === "card" ? { outcome: "card", cardId: r.card.id, status: r.card.status } : { outcome: r.outcome, reason: r.reason };
     });
     if (background) {

@@ -61,6 +61,8 @@ export interface ResearchInput {
   from?: string;
   /** An imported idea's exact source (inbox file path and sha, uploaded document): stored with the card, never put in the prompt. */
   provenance?: import("./importer").FileProvenance;
+  /** The original item behind the idea when it came from a page's "Research it" button (a headline's outlet, link and time). */
+  originSource?: import("./importer").OriginSource | null;
   /**
    * A desk's fixed terms (the management-doubt desk): the card must take this side (any other answer is "no trade",
    * no card), runs this many days, carries these notes first, and with `watchOnly` is logged but not promoted.
@@ -438,8 +440,8 @@ async function researchNow(input: ResearchInput, deps: ResearchDeps): Promise<Re
     const p = input.provenance;
     // An import knows its file; any other card (a scout desk, your note, a page that sent it) is described from its own record.
     const row = p
-      ? { cardId: stored.id, kind: p.kind, filePath: p.path, fileSha: p.sha, repo: p.repo, label: p.label, ideaTerm: p.term, matched: "at creation" as const }
-      : await import("./card-files").then(({ sourceFromRecord }) => ({ ...sourceFromRecord({ cardId: stored.id, origin: input.origin, createdAt: stored.createdAt, term: input.term, observation: input.observation, sourceLabel: input.source?.label ?? null }, [], null), matched: "at creation" as const }));
+      ? { cardId: stored.id, kind: p.kind, filePath: p.path, fileSha: p.sha, repo: p.repo, label: p.label, ideaTerm: p.term, matched: "at creation" as const, origin: p.origin ?? input.originSource ?? null }
+      : await import("./card-files").then(({ sourceFromRecord }) => ({ ...sourceFromRecord({ cardId: stored.id, origin: input.origin, createdAt: stored.createdAt, term: input.term, observation: input.observation, sourceLabel: input.source?.label ?? null }, [], null), matched: "at creation" as const, origin: input.originSource ?? null }));
     await store.addCardFile(row).catch((err) => console.error(`card source not saved for #${stored.id}: ${err instanceof Error ? err.message : String(err)}`));
   }
   // Save the card's sources to the Wayback Machine (in the background job), so they stay verifiable.

@@ -8,7 +8,7 @@ const item = (o: Partial<ImportItem> = {}): ImportItem => ({ observation: "Widge
 describe("card source files", () => {
   it("keeps the exact inbox file with each imported idea, outside the prompt", () => {
     const input = importResearchInput(item(), "2026-11-20-alpha", { kind: "inbox", repo: "me/bot", path: "inbox/2026-11-20-alpha.json", sha: "abc123" });
-    expect(input.provenance).toEqual({ kind: "inbox", path: "inbox/2026-11-20-alpha.json", sha: "abc123", repo: "me/bot", label: "2026-11-20-alpha", term: "inbox: Widget demand" });
+    expect(input.provenance).toEqual({ kind: "inbox", path: "inbox/2026-11-20-alpha.json", sha: "abc123", repo: "me/bot", label: "2026-11-20-alpha", term: "inbox: Widget demand", origin: null });
     expect(input.observation).not.toContain("abc123");
   });
 

@@ -171,12 +171,28 @@ export function importObservation(it: ImportItem, label: string): string {
 export interface SourceFile { kind?: FileProvenance["kind"]; repo?: string | null; path: string; sha?: string | null }
 
 /** Kept with the card (never shown to the model), so results can be scored by the file and bot that sent the idea. */
-export interface FileProvenance { kind: "inbox" | "upload" | "pasted" | "site" | "stream"; path: string | null; sha: string | null; repo: string | null; label: string; term: string }
+/** The original item behind an idea: the outlet, who wrote or said it, its link and when it was published (each null when not given). */
+export interface OriginSource { outlet: string | null; author: string | null; url: string | null; publishedAt: string | null }
+
+/** Pure: the outlet a link is on ("reuters.com"), else the kind of source given. */
+export function outletOf(url: string | null | undefined, type?: string | null): string | null {
+  try { if (url && /^https?:\/\//i.test(url)) return new URL(url).hostname.replace(/^www\./, ""); } catch { /* not a link */ }
+  return type?.trim() || null;
+}
+
+/** Pure: an idea's own source fields as an origin, or null when it gives none. */
+export function originOf(it: Pick<ImportItem, "author" | "source_url" | "published_at" | "source_type" | "sources">): OriginSource | null {
+  const url = it.source_url?.trim() || it.sources?.find((s) => /^https?:\/\//i.test(s)) || null;
+  const o = { outlet: outletOf(url, it.source_type), author: it.author?.trim() || null, url, publishedAt: it.published_at?.trim() || null };
+  return o.outlet || o.author || o.url || o.publishedAt ? o : null;
+}
+
+export interface FileProvenance { kind: "inbox" | "upload" | "pasted" | "site" | "stream"; path: string | null; sha: string | null; repo: string | null; label: string; term: string; origin?: OriginSource | null }
 
 /** Pure: where an import item came from, with the file when the caller knows it. */
 export function provenanceOf(it: ImportItem, label: string, file?: SourceFile | null): FileProvenance {
   const kind: FileProvenance["kind"] = file?.kind ?? (it.source === "bot" ? "inbox" : it.source === "site" ? "site" : it.source === "you" ? (/^uploaded /.test(label) ? "upload" : "pasted") : "stream");
-  return { kind, path: file?.path ?? null, sha: file?.sha ?? null, repo: file?.repo ?? null, label, term: importTerm(it) };
+  return { kind, path: file?.path ?? null, sha: file?.sha ?? null, repo: file?.repo ?? null, label, term: importTerm(it), origin: originOf(it) };
 }
 
 /** Platforms a file name, bot name or an idea's sources can name, as written in a card. */
