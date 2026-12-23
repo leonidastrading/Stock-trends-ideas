@@ -10,6 +10,7 @@
  * Parsers are pure; a missing field stays null and is reported as missing, never guessed.
  */
 import { getText } from "../http";
+import { getTextOrRelay } from "./relay-fetch";
 
 const BROWSER = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", accept: "application/json, text/plain, */*" };
 
@@ -62,7 +63,8 @@ export function parseCalendarDay(json: unknown, date: string): EarningsReport[] 
 
 /** One day's calendar. `fresh` skips the cache (the nightly scan must see the actuals, not an earlier copy). */
 export async function calendarDay(date: string, fetchImpl?: typeof fetch, fresh = false): Promise<EarningsReport[]> {
-  const j = JSON.parse(await getText(`https://api.nasdaq.com/api/calendar/earnings?date=${date}`, { headers: BROWSER, fetchImpl, cacheMs: fresh ? 0 : 30 * 60000, minIntervalMs: 400, timeoutMs: 15_000 }));
+  // Nasdaq never answers cloud addresses (22 Dec 2026): after no answer the request goes through the relay.
+  const j = JSON.parse((await getTextOrRelay(`https://api.nasdaq.com/api/calendar/earnings?date=${date}`, { headers: BROWSER, fetchImpl, cacheMs: fresh ? 0 : 30 * 60000, minIntervalMs: 400, timeoutMs: 12_000 })).body);
   return parseCalendarDay(j, date);
 }
 

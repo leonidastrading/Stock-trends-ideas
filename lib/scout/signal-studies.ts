@@ -283,10 +283,12 @@ export async function runFedReg(now: Date, fetchImpl?: typeof fetch): Promise<st
   const since = new Date(now.getTime() - 2 * DAY_MS).toISOString().slice(0, 10);
   const docs: FedDoc[] = [];
   const errors: string[] = [];
-  try { docs.push(...parseFedReg(await getJson(`${base}/public-inspection-documents/current.json?per_page=500`, { fetchImpl, cacheMs: 0 }), "public inspection")); } catch (e) { errors.push(`public inspection failed: ${e instanceof Error ? e.message.slice(0, 100) : e}`); }
+  // The Federal Register blocks Vercel's addresses (22 Dec 2026): a refusal goes through the relay.
+  const frJson = async <T,>(url: string): Promise<T> => JSON.parse((await import("../sources/relay-fetch").then(({ getTextOrRelay }) => getTextOrRelay(url, { fetchImpl, cacheMs: 0 }))).body) as T;
+  try { docs.push(...parseFedReg(await frJson(`${base}/public-inspection-documents/current.json?per_page=500`), "public inspection")); } catch (e) { errors.push(`public inspection failed: ${e instanceof Error ? e.message.slice(0, 100) : e}`); }
   try {
     for (let page = 1; page <= 5; page++) {
-      const j = await getJson<{ total_pages?: number }>(`${base}/documents.json?per_page=200&page=${page}&order=newest&conditions[publication_date][gte]=${since}&${fields}`, { fetchImpl, cacheMs: 0 });
+      const j = await frJson<{ total_pages?: number }>(`${base}/documents.json?per_page=200&page=${page}&order=newest&conditions[publication_date][gte]=${since}&${fields}`);
       docs.push(...parseFedReg(j, "published"));
       if (!j.total_pages || page >= j.total_pages) break;
     }

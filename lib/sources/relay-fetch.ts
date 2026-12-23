@@ -11,7 +11,11 @@ const RELAY_FIRST_MS = 30 * 60_000;
 const relayFirstUntil = new Map<string, number>();
 
 /** Pure: does this error look like a site refusing the caller's network (not a missing page or a slow reply)? */
-export const refused = (e: unknown) => /\b(403|401|429)\b|cloudflare|access denied|attention required|forbidden/i.test(e instanceof Error ? e.message : String(e));
+export const refused = (e: unknown) => /\b(403|401|429)\b|cloudflare|access denied|attention required|forbidden|ip address has been blocked/i.test(e instanceof Error ? e.message : String(e));
+
+/** Sites that do not refuse cloud addresses but never answer them (Nasdaq's API hangs, 22 Dec 2026): no answer counts as a refusal there. */
+const HANGS_ON_CLOUD = new Set(["api.nasdaq.com"]);
+const noAnswer = (e: unknown) => /fetch failed|timed? ?out|aborted|ECONNRESET|socket hang up|other side closed/i.test(e instanceof Error ? e.message : String(e));
 
 export async function getTextOrRelay(url: string, opts: GetOptions = {}, env: NodeJS.ProcessEnv = process.env): Promise<{ body: string; via: "direct" | "relay" }> {
   const host = new URL(url).host;
@@ -27,7 +31,7 @@ export async function getTextOrRelay(url: string, opts: GetOptions = {}, env: No
   try {
     return { body: await getText(url, opts), via: "direct" };
   } catch (e) {
-    if (!r || !refused(e)) throw e;
+    if (!r || !(refused(e) || (HANGS_ON_CLOUD.has(host) && noAnswer(e)))) throw e;
     try {
       const out = await viaRelay();
       relayFirstUntil.set(host, Date.now() + RELAY_FIRST_MS);

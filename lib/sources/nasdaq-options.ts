@@ -7,6 +7,7 @@
  * it downstream, as it is for Cboe's chains. No key needed.
  */
 import { getText } from "../http";
+import { getTextOrRelay } from "./relay-fetch";
 import type { Chain, OptionContract } from "./cboe-options";
 
 const BROWSER = { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", accept: "application/json" };
@@ -93,7 +94,8 @@ export async function nasdaqChain(symbol: string, fetchImpl?: typeof fetch, now 
   let json: unknown = null;
   for (const assetclass of ["stocks", "etf"]) {
     const url = `https://api.nasdaq.com/api/quote/${encodeURIComponent(symbol)}/option-chain?assetclass=${assetclass}&limit=10000&fromdate=all&todate=undefined&excode=oprac&callput=callput&money=all&type=all`;
-    json = JSON.parse(await getText(url, { headers: BROWSER, fetchImpl, cacheMs: 0, minIntervalMs: 400, timeoutMs: 30000 }));
+    // Nasdaq never answers cloud addresses (22 Dec 2026): after no answer the request goes through the relay.
+    json = JSON.parse((await getTextOrRelay(url, { headers: BROWSER, fetchImpl, cacheMs: 0, minIntervalMs: 400, timeoutMs: 12000 })).body);
     if (!notInClass(json)) break;
   }
   return parseNasdaqChain(json, symbol, now);

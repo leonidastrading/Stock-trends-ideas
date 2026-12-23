@@ -33,7 +33,7 @@ describe("edgar relay", () => {
     const ok = await fetch(`${base}/fetch?url=${target}`, { headers: { authorization: "Bearer t0k" } });
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { hits: { total: { value: number } } }).hits.total.value).toBe(11);
-    expect(((await (await fetch(`${base}/health`)).json()) as { hosts: string[] }).hosts).toEqual(["efts.sec.gov", "cdn.cboe.com", "www.globenewswire.com"]);
+    expect(((await (await fetch(`${base}/health`)).json()) as { hosts: string[] }).hosts).toEqual(["efts.sec.gov", "cdn.cboe.com", "www.globenewswire.com", "api.nasdaq.com", "www.federalregister.gov"]);
   });
   it("the scout's EDGAR source goes through the relay when configured", async () => {
     expect(route({} as NodeJS.ProcessEnv)).toBeNull();

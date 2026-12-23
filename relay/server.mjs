@@ -9,7 +9,7 @@
  * Environment:
  *   RELAY_TOKEN          required; callers send "Authorization: Bearer <token>"
  *   SEC_USER_AGENT       required; "Name email" as the SEC asks
- *   RELAY_ALLOWED_HOSTS  optional; comma-separated, default "efts.sec.gov,cdn.cboe.com,www.globenewswire.com"
+ *   RELAY_ALLOWED_HOSTS  optional; comma-separated, default "efts.sec.gov,cdn.cboe.com,www.globenewswire.com,api.nasdaq.com,www.federalregister.gov"
  *   PORT                 optional; default 8080
  *
  *   GET /health                      -> { ok: true, hosts: [...] }
@@ -17,7 +17,7 @@
  */
 import { createServer } from "node:http";
 
-const DEFAULT_HOSTS = ["efts.sec.gov", "cdn.cboe.com", "www.globenewswire.com"];
+const DEFAULT_HOSTS = ["efts.sec.gov", "cdn.cboe.com", "www.globenewswire.com", "api.nasdaq.com", "www.federalregister.gov"];
 const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
 
 /** The SEC's hosts get the declared "Name email" User-Agent; no other site is sent the contact. */
