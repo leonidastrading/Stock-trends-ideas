@@ -268,8 +268,9 @@ export async function runPreEarnings(deps: { data?: MarketData | null; env: Node
   const measured = await measure(data, today, deps.now).catch((e) => { console.warn(`pre-earnings measure: ${e instanceof Error ? e.message : e}`); return 0; });
 
   const days = nextWeekdays(today);
-  const calendars = await Promise.all(days.map((d) => calendarDay(d, deps.fetchImpl).catch(() => null)));
-  if (calendars.every((c) => c === null)) return `pre-earnings: the earnings calendar could not be read (${measured} past reports measured)`;
+  const errs: string[] = [];
+  const calendars = await Promise.all(days.map((d) => calendarDay(d, deps.fetchImpl).catch((e) => { errs.push(e instanceof Error ? e.message.slice(0, 200) : String(e)); return null; })));
+  if (calendars.every((c) => c === null)) return `pre-earnings: the earnings calendar could not be read (${measured} past reports measured)${errs[0] ? `: ${errs[0]}` : ""}`;
   // A report date that moved: the row under the old date is dropped (only for days whose calendar was read).
   for (let i = 0; i < days.length; i++) {
     const c = calendars[i];
