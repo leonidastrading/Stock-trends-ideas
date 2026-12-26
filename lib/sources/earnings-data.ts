@@ -61,9 +61,44 @@ export function parseCalendarDay(json: unknown, date: string): EarningsReport[] 
   }).filter((r) => /^[A-Z]{1,5}(\.[A-Z])?$/.test(r.symbol));
 }
 
-/** One day's calendar. `fresh` skips the cache (the nightly scan must see the actuals, not an earlier copy). */
-export async function calendarDay(date: string, fetchImpl?: typeof fetch, fresh = false): Promise<EarningsReport[]> {
-  // Nasdaq never answers cloud addresses (22 Dec 2026): after no answer the request goes through the relay.
+/** Pure: one day of Finnhub's earnings calendar as reports (no market cap or name: those are filled in by the caller). */
+export function parseFinnhubDay(j: { earningsCalendar?: Array<Record<string, unknown>> }, date: string): EarningsReport[] {
+  return (j.earningsCalendar ?? []).filter((r) => String(r.date ?? "") === date).map((r) => {
+    const hour = String(r.hour ?? "");
+    return {
+      symbol: String(r.symbol ?? "").trim().toUpperCase().replace(/-/g, "."), name: "", reportDate: date,
+      timing: (hour === "bmo" ? "before_open" : hour === "amc" ? "after_close" : "unknown") as Timing,
+      epsActual: money(r.epsActual), epsEstimate: money(r.epsEstimate), marketCap: null, quarterEnd: null, lastYearEps: null, estimates: null,
+      revenueActual: money(r.revenueActual), revenueEstimate: money(r.revenueEstimate),
+    };
+  }).filter((r) => /^[A-Z]{1,5}(\.[A-Z])?$/.test(r.symbol));
+}
+
+/**
+ * One day's calendar. `fresh` skips the cache (the nightly scan must see the actuals, not an earlier copy). From
+ * Finnhub when its key is set, with market caps from SEC share counts times the last close: Nasdaq's calendar stopped
+ * answering cloud addresses and then the Mac relay as well (25 Dec 2026). Nasdaq stays as the fallback.
+ */
+export async function calendarDay(date: string, fetchImpl?: typeof fetch, fresh = false, env: NodeJS.ProcessEnv = process.env): Promise<EarningsReport[]> {
+  const key = env.FINNHUB_API_KEY?.trim();
+  if (key) {
+    try {
+      const j = JSON.parse(await getText(`https://finnhub.io/api/v1/calendar/earnings?${new URLSearchParams({ from: date, to: date })}`, { headers: { "X-Finnhub-Token": key, accept: "application/json" }, fetchImpl, cacheMs: fresh ? 0 : 30 * 60000, minIntervalMs: 250, timeoutMs: 15_000 }));
+      const rows = parseFinnhubDay(j, date);
+      const { sharesByTicker } = await import("./market-cap");
+      const shares = await sharesByTicker(date, env, fetchImpl).catch(() => new Map<string, number>());
+      const { marketDataFromEnv } = await import("../alpaca");
+      const data = marketDataFromEnv(env);
+      const withShares = rows.filter((r) => shares.has(r.symbol)).map((r) => r.symbol);
+      const back = new Date(Date.parse(`${date}T12:00:00Z`) - 10 * 86400_000).toISOString().slice(0, 10);
+      const bars = data && withShares.length ? await data.getDailyBars(withShares, back, date, { feed: "sip", adjustment: "raw" }).catch(() => []) : [];
+      const last = new Map<string, number>();
+      for (const b of bars.sort((a, b2) => a.date.localeCompare(b2.date))) if (b.date < date || !last.has(b.symbol)) last.set(b.symbol, b.c);
+      return rows.map((r) => { const s = shares.get(r.symbol), px = last.get(r.symbol); return { ...r, marketCap: s && px ? Math.round(s * px) : null }; });
+    } catch {
+      /* Finnhub unavailable: Nasdaq below */
+    }
+  }
   const j = JSON.parse((await getTextOrRelay(`https://api.nasdaq.com/api/calendar/earnings?date=${date}`, { headers: BROWSER, fetchImpl, cacheMs: fresh ? 0 : 30 * 60000, minIntervalMs: 400, timeoutMs: 12_000 })).body);
   return parseCalendarDay(j, date);
 }
