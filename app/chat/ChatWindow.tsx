@@ -52,7 +52,8 @@ export default function ChatWindow({ past, tickers, cardIds = {} }: { past: Past
 
   useEffect(() => {
     let saved: string | null = null;
-    try { saved = localStorage.getItem(KEY); } catch { /* storage unavailable */ }
+    // A link from the Research tab (/chat?thread=12) opens that answer.
+    try { saved = new URLSearchParams(window.location.search).get("thread") || localStorage.getItem(KEY); } catch { /* storage unavailable */ }
     if (saved) void load(Number(saved));
   }, []);
 

@@ -42,7 +42,7 @@ export async function startRequest(m: { term: string; tickers?: string[]; from?:
 export function requestOutcome(r: ResearchResult | { error: string }): { status: ResearchRequest["status"]; cardId: number | null; cardStatus: string | null; reason: string | null } {
   if ("error" in r) return { status: "error", cardId: null, cardStatus: null, reason: r.error.slice(0, 500) };
   if (r.cardId) return { status: "card", cardId: r.cardId, cardStatus: r.status ?? null, reason: null };
-  return { status: r.outcome === "rejected" ? "rejected" : "error", cardId: null, cardStatus: null, reason: `${r.outcome}${r.reason ? `: ${r.reason}` : ""}`.slice(0, 500) };
+  return { status: r.outcome === "rejected" || r.outcome === "answered in Chat" ? "rejected" : "error", cardId: null, cardStatus: null, reason: `${r.outcome}${r.reason ? `: ${r.reason}` : ""}`.slice(0, 500) };
 }
 
 export async function finishRequest(id: number, r: ResearchResult | { error: string }): Promise<void> {

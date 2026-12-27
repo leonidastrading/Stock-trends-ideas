@@ -105,6 +105,28 @@ export async function POST(request: Request) {
     // read the way the chat reads them ($NVDA, NVDA, or a lower-case word that is a listed symbol and not an English word).
     const named = tickers?.length ? tickers : await namedTickers(label);
     const source = from ?? (background ? { label: "Research tab", url: "/research" } : { label: "Your note", url: "/notice" });
+    // A "what if" question with no ticker named has no facts to check: answered in Chat, not researched into a card.
+    const { isScenario } = await import("@/lib/scout/scenario");
+    if (!direct && !named.length && isScenario(observation)) {
+      const { authUser } = await import("@/lib/auth");
+      const who = authUser(request.headers.get("authorization")) ?? 1;
+      const answer = () => tracked({ term: label, tickers: [], from: source }, async () => {
+        const st = await import("@/lib/scout/store");
+        const { buildBriefing, chatTurn } = await import("@/lib/scout/chat");
+        const id = await st.createChatThread(await buildBriefing(), who);
+        const thread = (await st.getChatThread(id, who))!;
+        const at = new Date().toISOString();
+        const reply = (await chatTurn(thread, observation, () => undefined)).text;
+        await st.appendChat(id, [{ role: "user", content: observation, at }, { role: "assistant", content: reply, at: new Date().toISOString() }]);
+        return { outcome: "answered in Chat", reason: `a what-if question, so no card: read the answer at /chat?thread=${id} — ${reply.replace(/\s+/g, " ").slice(0, 300)}…` };
+      });
+      if (background) {
+        after(async () => { await answer().catch((err) => console.error(`scenario answer failed: ${err instanceof Error ? err.message : String(err)}`)); });
+        return NextResponse.json({ ok: true, started: true }, { status: 202 });
+      }
+      const a = await answer();
+      return NextResponse.json({ ok: false, outcome: a.outcome, errors: [a.reason] }, { status: 422 });
+    }
     const run = () => tracked({ term: label, tickers: named, from: source }, async () => {
       const originSource = origin ? { outlet: origin.outlet ?? null, author: origin.author ?? null, url: origin.url ?? null, publishedAt: origin.publishedAt ?? null } : null;
       const r = await researchCandidate({ origin: "human", term: label, kindHint: kind ?? null, tickersHint: named, observation, source, originSource }, defaultDeps());
