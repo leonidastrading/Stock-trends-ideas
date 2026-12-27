@@ -82,3 +82,13 @@ describe("everyday words are not tickers; the chat searches the news", () => {
     expect(await newsSearch("now?", fetchImpl)).toBeNull();
   });
 });
+
+describe("places and abbreviations in a typed question", () => {
+  it("are not tickers unless written with $", async () => {
+    const { tickersAsked } = await import("@/lib/scout/live-context");
+    const listed = new Set(["USA", "FED", "NVDA", "RDDT"]);
+    expect(tickersAsked("if usa starts a war with cuba what stocks are going to be affected to the upside", listed, 4, new Set())).toEqual([]);
+    expect(tickersAsked("USA and the FED; nvda and rddt", listed, 4, new Set())).toEqual(["NVDA", "RDDT"]);
+    expect(tickersAsked("what about $USA", listed, 4, new Set())).toEqual(["USA"]);
+  });
+});

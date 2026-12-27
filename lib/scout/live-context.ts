@@ -15,6 +15,12 @@ export function cardRefs(text: string, max = 3): number[] {
 /** Everyday words that are also tickers: not taken as a stock when typed in lower case. */
 const COMMON = new Set("a i am an and are as at be big but by can do for go has he her him his how if in is it its key low me my new no not now of on one or our out own see she so the to two up us was we what who why will with you all any are buy day did get got had has let may net off old per put run sell set top try use way well yes year also back been best both call come does down each even ever fast from give good have here high just keep last like long look made make many more most much must near next only open over part play plan real rest same says show some such sure take tell than that them then they this time very want were when will with work your card cards stock stocks price news idea ideas trade trades deal info data cost rate live life love home safe team wish hope fun joy peak true real cash earn earns beat beats miss gap gaps bull bear bulls bears call calls puts move moves week month today next past cut cuts low lows high highs buy sell hold fast slow big main nice cool hot gold oil bond rally dump pump moon".split(" "));
 
+/**
+ * Places and everyday abbreviations that are also listed symbols: read as a ticker only when written with "$" ("if usa
+ * starts a war with cuba" researched the Liberty All-Star fund, USA, 27 Dec 2026).
+ */
+const NOT_TICKERS = new Set("usa us uk eu uae nyc dc la sf ny ca tx fl un nato opec china japan india cuba iran iraq israel russia korea mexico canada brazil ceo cfo cto coo gdp cpi ppi pce fed fomc sec fda doj ftc irs ipo etf ai agi ev evs api usd eur gbp jpy cny btc eth spx ndx dow vix asap fyi imo tbh lol omg wsb dd yolo".split(" "));
+
 let english: Set<string> | null = null;
 /** English words of 2-5 letters (data/english-short-words.txt, from the MIT-licensed an-array-of-english-words), loaded once. */
 export function englishWords(): Set<string> {
@@ -42,6 +48,7 @@ export function tickersAsked(text: string, listed: Set<string>, max = 4, words: 
     if (!listed.has(sym) || out.includes(sym)) continue;
     const typedAsTicker = !!m[1] || raw === sym;
     if (!typedAsTicker && (COMMON.has(raw.toLowerCase()) || words.has(raw.toLowerCase()))) continue;
+    if (!m[1] && NOT_TICKERS.has(raw.toLowerCase())) continue; // "usa", "USA", "FED": a place or a word, unless "$USA
     if (raw === sym && COMMON.has(raw.toLowerCase()) && raw.length <= 2) continue; // "AM", "IT" in capitals: still too ambiguous
     out.push(sym);
     if (out.length >= max) break;
