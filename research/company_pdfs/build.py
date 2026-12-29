@@ -495,7 +495,7 @@ def build(wb, ticker, out_dir):
     if alloc.get("CEO"):
         story.append(Paragraph(f"<b>CEO:</b> {esc(alloc['CEO'])} ({esc(alloc.get('Founder or hire', '').lower())}, age {esc(alloc.get('CEO age (28 Nov 2026)', ''))}, in the job since {esc(alloc.get('CEO since', ''))})", body))
     story += [Image(chart_png(ticker, bars, first, last), width=7.4 * inch, height=3.9 * inch),
-              Paragraph(f"Five years of weekly bars from Nasdaq's daily prices, adjusted for splits ({len(bars)} weeks to {last:%d %b %Y}). Green: the week closed higher; red: lower.", small)]
+              Paragraph(f"Five years of weekly bars from {os.environ.get('PRICE_SOURCE', 'Nasdaq')}'s daily prices, adjusted for splits ({len(bars)} weeks to {last:%d %b %Y}). Green: the week closed higher; red: lower.", small)]
 
     # ---- Latest major news
     news = headlines(ticker, name)
