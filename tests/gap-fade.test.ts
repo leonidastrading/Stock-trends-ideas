@@ -129,3 +129,16 @@ describe("gap fade, a whole day", () => {
     expect((await gapRows()).filter((x) => x.tradeDate === day2)).toEqual([]);
   });
 });
+
+describe("gap fade's market data calls", () => {
+  it("are on the read-only allowlist (latest trades, many symbols' minute bars, a quote on either feed)", async () => {
+    const { AlpacaClient } = await import("@/lib/alpaca");
+    const seen: string[] = [];
+    const fetchImpl = (async (url: string) => { seen.push(new URL(url).pathname); return new Response(JSON.stringify({ trades: { A: { p: 10, t: "2026-12-30T14:20:00Z" } }, bars: {}, quotes: {} }), { status: 200 }); }) as unknown as typeof fetch;
+    const c = new AlpacaClient({ creds: { keyId: "k", secretKey: "s" }, fetchImpl });
+    expect(await c.getLatestTrades(["A"])).toEqual({ A: { p: 10, t: "2026-12-30T14:20:00Z" } });
+    await c.getMinuteBarsMany(["A"], new Date(Date.now() - 3600_000 * 3), new Date(Date.now() - 3600_000), "sip");
+    await c.getQuoteOn("A", new Date(Date.now() - 3600_000), "iex");
+    expect(seen).toEqual(["/v2/stocks/trades/latest", "/v2/stocks/bars", "/v2/stocks/quotes"]);
+  });
+});
