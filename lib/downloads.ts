@@ -21,6 +21,8 @@ export const GROUPS: Array<{ title: string; items: Item[] }> = [
   ] },
   { title: "Day trading and the market", items: [
     [S("fades"), "9:29 fade trades (CSV)", "Each morning's top five on Stocktwits faded against the pre-market move: picks, entry, exit, best, worst, result."],
+    [S("gap_fade"), "Gap fade: on the list vs not on the list (CSV)", "Every stock gapped 5%+ at 9:29 ($5 to $15, $5M+ dollar volume), on the trending ten or not: group, rank, gap, open, close, result, best, worst, spread, borrow, news, and the reason for any blank."],
+    [S("gap_fade_days"), "Gap fade, day by day (CSV)", "Each day of the gap-fade log: logged, no reading or missed, the list reading used, and how many stocks landed in each group."],
     [S("joins"), "Joined the list, held to the close (CSV)", "Every US stock that joined the trending ten: the price and the day's move when it joined, the close, the result."],
     [S("daytrade_readings"), "Trending ten, every reading (CSV)", "Every five-minute reading kept (the last two weeks): rank, symbol, price, last close, watchers, summary."],
     [S("market_calls"), "Market calls (CSV)", "Each 10 AM call on SPY's close: price, call, confidence, reasons, news it rests on, the price-only guess, and both results."],

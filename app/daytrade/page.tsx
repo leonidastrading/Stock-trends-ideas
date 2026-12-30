@@ -7,6 +7,7 @@ import { marketDataFromEnv } from "@/lib/alpaca";
 import { hasDatabase } from "@/lib/db";
 import { DAYTRADE, daytradeBoard, daytradeSnaps, fadeReturn, fadeRows, fadeStats, joinRows, joinStats, rankMove, withMove, type JoinRow, runDaytrade, type DtSnap, type FadeRow } from "@/lib/scout/daytrade";
 import { notStock } from "@/lib/scout/st-trending";
+import { GAP_FADE, GAP_FADE_RULES, gapDays, gapResults, gapRows, type GapDay, type GapRow, type GroupStats } from "@/lib/scout/gap-fade";
 import { etLabel, fmtEtAgo, toEt } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,8 @@ export default async function DaytradePage() {
   const hasBefore = snaps.length > 1;
   const fadeLive = await liveFades(fades, data, live).catch(() => ({} as Record<string, FadeLive>));
   const joins = await joinRows(90).catch(() => [] as JoinRow[]);
+  const gaps = await gapRows().catch(() => [] as GapRow[]);
+  const gapDayRows = await gapDays().catch(() => [] as GapDay[]);
   const today = toEt(new Date(board.latest.takenAt)).date;
   const joinedToday = new Map(joins.filter((j) => j.tradeDate === today).map((j) => [j.symbol, j]));
   // The day's move when it joined: the settled figure (whole-market price at the reading), else the reading's own prices.
@@ -58,6 +61,8 @@ export default async function DaytradePage() {
       <FadeSection rows={fades} live={fadeLive} />
 
       <JoinSection rows={joins} />
+
+      <GapFadeSection rows={gaps} days={gapDayRows} />
 
       <section className="card">
         <h2>Trending now</h2>
@@ -222,6 +227,73 @@ function FadeSection({ rows, live }: { rows: FadeRow[]; live: Record<string, Fad
           ] };
         })}
       /> : <p className="small muted">The first picks are made at 9:29 AM ET on the next trading day.</p>}
+    </section>
+  );
+}
+
+const pctOf = (x: number | null) => (x === null ? "—" : `${Math.round(x * 100)}%`);
+const signedPts = (x: number | null) => (x === null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x).toFixed(2)}`);
+const money = (n: number | null) => (n === null ? "—" : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(0)}K` : `$${n.toFixed(0)}`);
+
+/** Gap fade: on the list vs not on the list (lib/scout/gap-fade.ts). Its own log; the 9:29 fade and the join study are separate. */
+function GapFadeSection({ rows, days }: { rows: GapRow[]; days: GapDay[] }) {
+  const mine = days.filter((d) => d.rulesVersion === GAP_FADE.version);
+  const first = mine.length ? mine.map((d) => d.tradeDate).sort()[0] : null;
+  const { on, off, early } = gapResults(rows, days);
+  const ok = mine.filter((d) => d.status === "ok").length, noReading = mine.filter((d) => d.status === "no reading").length, missed = mine.filter((d) => d.status === "missed").length;
+  const latest = mine[0];
+  const diff = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
+  const sideCell = (s: { n: number; mean: number | null; right: number | null }) => (s.n ? <>{s.n} · <span className={cls(s.mean)}>{fmt(s.mean)}</span> · {pctOf(s.right)} right</> : "—");
+  const metric: Array<[string, (g: GroupStats) => React.ReactNode, ((a: GroupStats, b: GroupStats) => React.ReactNode) | null, string?]> = [
+    ["Trades", (g) => g.trades, null],
+    ["Days", (g) => g.days, null],
+    ["Average", (g) => <span className={cls(g.mean)}>{fmt(g.mean)}</span>, (a, b) => signedPts(diff(a.mean, b.mean))],
+    ["Median", (g) => <span className={cls(g.median)}>{fmt(g.median)}</span>, (a, b) => signedPts(diff(a.median, b.median))],
+    ["% right", (g) => pctOf(g.right), (a, b) => (diff(a.right, b.right) === null ? "—" : `${signedPts(diff(a.right, b.right)! * 100)} pts`)],
+    ["Average without the best three", (g) => <span className={cls(g.meanWithoutBest3)}>{fmt(g.meanWithoutBest3)}</span>, (a, b) => signedPts(diff(a.meanWithoutBest3, b.meanWithoutBest3))],
+    ["Average by day", (g) => <span className={cls(g.meanByDay)}>{fmt(g.meanByDay)}</span>, (a, b) => signedPts(diff(a.meanByDay, b.meanByDay)), "each day averaged first, then the days averaged"],
+    ["Average after costs", (g) => <><span className={cls(g.afterCosts)}>{fmt(g.afterCosts)}</span>{g.noSpread ? <span className="small muted"> ({g.noSpread} left out: no spread)</span> : null}</>, (a, b) => signedPts(diff(a.afterCosts, b.afterCosts)), "the full 9:30 spread taken off once; trades with no spread are left out"],
+    ["Shorts (gapped up)", (g) => sideCell(g.shorts), (a, b) => signedPts(diff(a.shorts.mean, b.shorts.mean))],
+    ["Longs (gapped down)", (g) => sideCell(g.longs), (a, b) => signedPts(diff(a.longs.mean, b.longs.mean))],
+    ["News since the close", (g) => sideCell(g.news), (a, b) => signedPts(diff(a.news.mean, b.news.mean))],
+    ["No news", (g) => sideCell(g.noNews), (a, b) => signedPts(diff(a.noNews.mean, b.noNews.mean))],
+  ];
+  const shownDays = [...new Set(rows.filter((r) => r.rulesVersion === GAP_FADE.version).map((r) => r.tradeDate))].slice(0, 10);
+  const shown = rows.filter((r) => r.rulesVersion === GAP_FADE.version && shownDays.includes(r.tradeDate));
+  const why = (r: GapRow, f: string) => r.blanks[f];
+  return (
+    <section className="card" id="gap-fade">
+      <h2>{GAP_FADE.name}</h2>
+      <p className="small secondary">Does being on Stocktwits&apos; trending ten make a gapped stock more likely to fade than one that gapped the same way but was not on it? At 9:29 AM ET every US stock or ADR gapped 5% or more from the last close, priced $5 to under $15, with $5M+ average dollar volume over 20 sessions, is put in one of two groups, fixed then: on the list or not. Gap up: short; gap down: long; 9:30 open to 4:00 close, no stop or target. Paper only, forward only.</p>
+      <p className="small"><b>Rules frozen from {first ?? "the first day logged (none yet)"}</b> (version {GAP_FADE.version}; a change starts a new log). {mine.length ? <>{mine.length} day{mine.length === 1 ? "" : "s"} logged: {ok} counted{noReading ? `, ${noReading} no reading` : ""}{missed ? `, ${missed} missed` : ""}. Latest, {latest.tradeDate}: {latest.status === "ok" ? `${latest.onList} on the list, ${latest.offList} not on the list (of ${latest.priced} candidates priced)` : `${latest.status}${latest.note ? ` (${latest.note})` : ""}`}.</> : "The first scan is at 9:29 AM ET on the next trading day."}</p>
+      <details className="small"><summary>The rules</summary><ol>{GAP_FADE_RULES.map((r) => <li key={r}>{r}</li>)}</ol></details>
+      {(on.trades > 0 || off.trades > 0) && <>
+        {early && <p className="small warn">Too early to judge: {on.trades} of {GAP_FADE.judgeAt} on-the-list trades settled.</p>}
+        <div className="table-wrap"><table>
+          <thead><tr><th></th><th className="num">On the list</th><th className="num">Not on the list</th><th className="num" title="on the list minus not on the list, in % points">Difference</th></tr></thead>
+          <tbody>{metric.map(([label, cell, d, title]) => (
+            <tr key={label} title={title}><td>{label}</td><td className="num">{cell(on)}</td><td className="num">{cell(off)}</td><td className="num">{d ? (early ? <span className="small muted">too early to judge</span> : d(on, off)) : ""}</td></tr>
+          ))}</tbody>
+        </table></div>
+      </>}
+      {shown.length > 0 && <SortableTable
+        headers={[{ label: "Day" }, { label: "Group" }, { label: "Trade" }, { label: "Gap", num: true }, { label: "Open", num: true }, { label: "Close", num: true }, { label: "Result", num: true }, { label: "Best", num: true }, { label: "Worst", num: true }, { label: "Pre-mkt $ vol", num: true }, { label: "Spread", num: true, title: "the bid and ask at 9:30" }, { label: "News" }, { label: "Borrow" }]}
+        rows={shown.map((r) => ({ key: `${r.tradeDate}|${r.symbol}`, cells: [
+          { node: r.tradeDate, sort: r.tradeDate, className: "small", style: { whiteSpace: "nowrap" } },
+          { node: r.group === "on" ? <span title={r.topFive ? "in the top five" : undefined}>on #{r.rank}{r.topFive ? " ★" : ""}</span> : <span className="muted" title={r.earlierSeenAt ? `on the list earlier, first seen ${etLabel(r.earlierSeenAt)}` : undefined}>not on{r.earlierOnList ? " (earlier)" : ""}</span>, sort: r.group === "on" ? r.rank : 99 },
+          { node: <><b className={r.direction === "long" ? "pos" : "neg"}>{r.direction === "long" ? "▲ long" : "▼ short"}</b> <Ticker symbol={r.symbol} /></>, sort: `${r.direction} ${r.symbol}` },
+          { node: fmt(r.gapPct), sort: r.gapPct, className: `num ${cls(r.gapPct)}`, title: `${usd(r.premarket)} (${r.premarketSource ?? "?"}) against the last close ${usd(r.lastClose)}` },
+          { node: usd(r.open), sort: r.open, className: "num", title: why(r, "result") },
+          { node: usd(r.close), sort: r.close, className: "num" },
+          { node: r.retPct !== null ? fmt(r.retPct) : <span className="small muted">{why(r, "result") ?? "after 4:20 PM"}</span>, sort: r.retPct, className: `num ${cls(r.retPct)}` },
+          { node: fmt(r.best), sort: r.best, className: "num small pos", title: why(r, "best_worst") },
+          { node: fmt(r.worst), sort: r.worst, className: "num small neg", title: why(r, "best_worst") },
+          { node: money(r.premarketDollarVol), sort: r.premarketDollarVol, className: "num small", title: why(r, "premarket_dollar_vol") },
+          { node: r.spreadPct !== null ? <span title={`bid ${usd(r.bid)}, ask ${usd(r.ask)}`}>{r.spreadPct.toFixed(2)}%{r.quoteSource === "IEX only" ? <span className="small muted"> IEX only</span> : null}</span> : <span className="small muted" title={why(r, "quote")}>—</span>, sort: r.spreadPct, className: "num small" },
+          { node: r.news === null ? <span className="small muted" title={why(r, "news")}>—</span> : r.news ? (r.newsUrl ? <a href={r.newsUrl} target="_blank" rel="noreferrer" title={r.newsHeadline ?? undefined}>yes</a> : <span title={r.newsHeadline ?? undefined}>yes</span>) : "no", sort: r.news === null ? null : r.news ? 1 : 0, className: "small" },
+          { node: r.direction === "short" ? <span className="small muted" title={[r.borrowSource, r.borrowFlag ? `flag: ${r.borrowFlag}` : why(r, "borrow_flag")].filter(Boolean).join(" · ")}>{r.borrowFee ?? "—"}</span> : "", sort: r.borrowFlag, className: "small" },
+        ] }))}
+      />}
     </section>
   );
 }

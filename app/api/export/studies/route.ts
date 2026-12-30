@@ -10,6 +10,8 @@ export const maxDuration = 60;
 /** The studies and desks as CSV, every row, for the Downloads page: ?table=<one of STUDY_TABLES>. */
 const STUDY_SQL: Record<string, string> = {
   fades: `SELECT * FROM daytrade_fades ORDER BY trade_date, rank`,
+  gap_fade: `SELECT t.*, d.status AS day_status FROM gapfade_trades t JOIN gapfade_days d USING (trade_date) ORDER BY t.trade_date, t.grp, t.gap_pct DESC`,
+  gap_fade_days: `SELECT * FROM gapfade_days ORDER BY trade_date`,
   joins: `SELECT * FROM daytrade_joins ORDER BY trade_date, joined_at`,
   daytrade_readings: `SELECT s.taken_at, i.* FROM daytrade_snaps s, jsonb_to_recordset(s.items) AS i(rank int, symbol text, name text, exchange text, watchers int, score numeric, price numeric, "prevClose" numeric, summary text) ORDER BY s.taken_at, i.rank`,
   market_calls: `SELECT trade_date, called_at, definition, price, prev_close, move_at_call_pct, price_call, call, confidence, summary, reasons, key_news, risks, events_today, model, cost_usd, close_price, move_pct, right_call, price_right FROM market_calls ORDER BY trade_date`,

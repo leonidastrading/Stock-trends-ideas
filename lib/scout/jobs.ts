@@ -17,6 +17,7 @@ export const JOBS = {
   marketcall: { everyMin: 5, about: "Market call: about 10 AM ET, will SPY close above or below its price then (scored after the close)" },
   convertdeals: { everyMin: 30, about: "Convertible deals: variable-price financings from SEC filings, shorted on paper for 20 sessions" },
   daytrade: { everyMin: 4, about: "Daytrade: Stocktwits' trending ten, read and kept every five minutes" },
+  gapfade: { everyMin: 4, about: "Daytrade: gap fade, on the list vs not on the list (9:29 AM ET scan, settled after 4:20 PM)" },
   sttrending: { everyMin: 10, about: "Stocktwits' trending ten at 9 AM and 3 PM ET" },
   listings: { everyMin: 180, about: "cards written before their stock listed (IPOs): start the paper track once it trades" },
   petitions: { everyMin: 360, rev: 2, about: "FDA citizen petitions on regulations.gov (short sellers' weekly)" },

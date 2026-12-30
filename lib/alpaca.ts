@@ -289,6 +289,41 @@ export class AlpacaClient {
     return out;
   }
 
+  /** The latest trade per symbol on one feed (free accounts: IEX in real time). */
+  async getLatestTrades(symbols: readonly string[], feed: "iex" | "sip" = "iex"): Promise<Record<string, { p: number; t: string }>> {
+    const out: Record<string, { p: number; t: string }> = {};
+    for (let i = 0; i < symbols.length; i += 200) {
+      const r = await this.get<{ trades?: Record<string, { p: number; t: string }> }>(DATA_HOST, "/v2/stocks/trades/latest", { symbols: symbols.slice(i, i + 200).join(","), feed });
+      for (const [s, x] of Object.entries(r.trades ?? {})) if (x && x.p > 0) out[s] = { p: x.p, t: x.t };
+    }
+    return out;
+  }
+
+  /** 1-minute bars (extended hours included) for many symbols in [start, end], all pages, with each bar's VWAP. SIP is free up to 15 minutes ago. */
+  async getMinuteBarsMany(symbols: readonly string[], start: Date, end: Date, feed: "iex" | "sip" = "sip"): Promise<Record<string, Array<MinuteBar & { vw?: number }>>> {
+    const out: Record<string, Array<MinuteBar & { vw?: number }>> = {};
+    if (feed === "sip") end = new Date(Math.min(end.getTime(), Date.now() - 16 * 60000));
+    if (end <= start) return out;
+    for (let i = 0; i < symbols.length; i += 100) {
+      let pageToken: string | undefined;
+      do {
+        const resp = await this.get<{ bars: Record<string, Array<{ t: string; o: number; h: number; l: number; c: number; v: number; vw?: number }>> | null; next_page_token?: string | null }>(
+          DATA_HOST, "/v2/stocks/bars",
+          { symbols: symbols.slice(i, i + 100).join(","), timeframe: "1Min", start: start.toISOString(), end: end.toISOString(), adjustment: "raw", feed, sort: "asc", limit: 10000, page_token: pageToken },
+        );
+        for (const [s, rows] of Object.entries(resp.bars ?? {})) for (const r of rows ?? []) (out[s] ??= []).push({ t: r.t, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, vw: r.vw });
+        pageToken = resp.next_page_token ?? undefined;
+      } while (pageToken);
+    }
+    return out;
+  }
+
+  /** The last real bid and ask at or before `at` on one feed (read newest first from the minute before it). SIP is free once 15 minutes old. */
+  async getQuoteOn(symbol: string, at: Date, feed: "iex" | "sip"): Promise<{ bid: number; ask: number; t: string } | null> {
+    const r = await this.get<{ quotes?: Record<string, Array<{ t: string; bp: number; ap: number }>> }>(DATA_HOST, "/v2/stocks/quotes", { symbols: symbol, start: new Date(at.getTime() - 60_000).toISOString(), end: at.toISOString(), feed, limit: 1000, sort: "desc" });
+    return lastQuoteBefore(r.quotes?.[symbol] ?? [], at);
+  }
+
   /** Latest trade and the last two daily bars per symbol (market data only; free accounts get the IEX feed). */
   async getSnapshots(symbols: readonly string[]): Promise<Record<string, Snapshot>> {
     const out: Record<string, Snapshot> = {};
@@ -371,6 +406,12 @@ export interface MarketData {
   listAssets?(): Promise<Array<{ symbol: string; name: string; exchange: string }>>;
   /** Optional: the day's biggest movers (market data only). */
   getMovers?(top?: number): Promise<{ gainers: Mover[]; losers: Mover[] }>;
+  /** Optional: the latest trade per symbol on one feed. */
+  getLatestTrades?(symbols: readonly string[], feed?: "iex" | "sip"): Promise<Record<string, { p: number; t: string }>>;
+  /** Optional: 1-minute bars for many symbols at once, with VWAP. */
+  getMinuteBarsMany?(symbols: readonly string[], start: Date, end: Date, feed?: "iex" | "sip"): Promise<Record<string, Array<MinuteBar & { vw?: number }>>>;
+  /** Optional: the last real bid and ask at or before a moment on one feed. */
+  getQuoteOn?(symbol: string, at: Date, feed: "iex" | "sip"): Promise<{ bid: number; ask: number; t: string } | null>;
   /** Optional: latest price and the previous close (market data only). */
   getSnapshots?(symbols: readonly string[]): Promise<Record<string, Snapshot>>;
   /** Optional: option-chain implied volatility (market data only). */

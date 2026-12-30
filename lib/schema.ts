@@ -1270,6 +1270,76 @@ CREATE TABLE IF NOT EXISTS daytrade_joins (
   PRIMARY KEY (trade_date, symbol)
 );
 
+-- Gap fade, on the list vs not on the list (Vadim, 30 Dec 2026; lib/scout/gap-fade.ts): every US stock gapped 5% or
+-- more at 9:29 AM ET, priced $5 to under $15, with $5M+ average dollar volume, in two groups fixed at 9:29 (on
+-- Stocktwits' trending ten or not), faded from the 9:30 open to the 4:00 close. Forward only, paper only, kept for good.
+-- The morning's candidates (US stocks and ADRs with their split-adjusted last close and 20-session dollar volume).
+CREATE TABLE IF NOT EXISTS gapfade_universe (
+  day date NOT NULL,
+  symbol text NOT NULL,
+  name text,
+  exchange text,
+  last_close numeric NOT NULL,
+  close_date date NOT NULL,
+  adv20 numeric NOT NULL,
+  PRIMARY KEY (day, symbol)
+);
+CREATE TABLE IF NOT EXISTS gapfade_days (
+  trade_date date PRIMARY KEY,
+  rules_version int NOT NULL,
+  status text NOT NULL,
+  scanned_at timestamptz,
+  reading_at timestamptz,
+  list_symbols text,
+  universe int,
+  priced int,
+  on_list int,
+  off_list int,
+  note text
+);
+CREATE TABLE IF NOT EXISTS gapfade_trades (
+  trade_date date NOT NULL,
+  symbol text NOT NULL,
+  rules_version int NOT NULL,
+  grp text NOT NULL,
+  rank int,
+  top_five boolean,
+  earlier_on_list boolean,
+  earlier_seen_at timestamptz,
+  name text,
+  exchange text,
+  direction text NOT NULL,
+  last_close numeric NOT NULL,
+  close_date date,
+  premarket_price numeric NOT NULL,
+  premarket_source text,
+  premarket_at timestamptz,
+  gap_pct numeric NOT NULL,
+  adv20 numeric,
+  open_price numeric,
+  close_price numeric,
+  ret_pct numeric,
+  best_pct numeric,
+  worst_pct numeric,
+  premarket_dollar_vol numeric,
+  bid numeric,
+  ask numeric,
+  spread_pct numeric,
+  quote_source text,
+  quote_at timestamptz,
+  borrow_fee text,
+  borrow_shares text,
+  borrow_source text,
+  borrow_at timestamptz,
+  borrow_flag text,
+  news boolean,
+  news_headline text,
+  news_url text,
+  news_at timestamptz,
+  blanks jsonb NOT NULL DEFAULT '{}'::jsonb,
+  PRIMARY KEY (trade_date, symbol)
+);
+
 -- Daytrade fade study (Vadim, 15 Dec 2026): at 9:29 AM ET the first five US stocks on Stocktwits' trending list, each
 -- against its pre-market move (up: short, down: long), in at the open and out at the close. Paper only; kept for good.
 CREATE TABLE IF NOT EXISTS daytrade_fades (

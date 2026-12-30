@@ -30,6 +30,7 @@ export async function GET(request: Request, ctx: { params: Promise<{ name: strin
       case "deskmarks": result = await import("@/lib/scout/desk-marks").then(({ runDeskMarks }) => runDeskMarks(deps.data ?? null, deps.now)); break;
       case "marketcall": result = await Promise.all([import("@/lib/scout/market-call"), import("@/lib/scout/llm")]).then(([{ runMarketCall }, { callResearchModel }]) => runMarketCall({ data: deps.data ?? null, callModel: callResearchModel, now: deps.now })); break;
       case "convertdeals": result = await import("@/lib/scout/convert-deals").then(({ runConvertDeals }) => runConvertDeals({ data: deps.data ?? null, env: deps.env, now: deps.now })); break;
+      case "gapfade": result = await import("@/lib/scout/gap-fade").then(({ runGapFade }) => runGapFade({ data: deps.data ?? null })); break;
       case "daytrade": result = await import("@/lib/scout/daytrade").then(({ runDaytrade }) => runDaytrade({ data: deps.data ?? null })); break;
       case "listings": result = await import("@/lib/scout/listing-wait").then(({ runListingWatch }) => runListingWatch(deps.data ?? null, deps.now)); break;
       case "petitions": result = await import("@/lib/scout/petitions").then(({ runPetitionWatch }) => runPetitionWatch(deps.env, deps.now)); break;
