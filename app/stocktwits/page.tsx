@@ -38,7 +38,7 @@ export default async function StocktwitsPage({ searchParams }: { searchParams: P
     <>
       <h1>Stocktwits</h1>
       <p className="small muted">TRENDING TEN · {longDay(snap.date).toUpperCase()} · {slotLabel(snap.slot)} ET</p>
-      <p className="small secondary">The top of <a href="https://stocktwits.com/sentiment" target="_blank" rel="noreferrer">Stocktwits&apos; trending list</a> as of {fmtEtAgo(snap.takenAt)}, with why each one is trending (Stocktwits&apos; own summary), its latest headlines and a live chart. A new list is kept at 9 AM and 3 PM New York time every day; the move since is from the price at the snapshot.</p>
+      <p className="small secondary">The top of <a href="https://stocktwits.com/sentiment" target="_blank" rel="noreferrer">Stocktwits&apos; trending list</a> as of {fmtEtAgo(snap.takenAt)}, with why each one is trending (Stocktwits&apos; own summary), its latest headlines and a live chart. A new list is kept at 9 AM and 3 PM New York time every day; the move since is from the price at the snapshot. ETFs, other funds and crypto are left off (the numbers are their places on Stocktwits&apos; list).</p>
 
       {snap.market.length > 0 && (
         <section className="card">

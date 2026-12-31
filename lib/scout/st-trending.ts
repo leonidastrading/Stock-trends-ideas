@@ -4,6 +4,7 @@
  * plus the market's top headlines at that moment. Each snapshot is kept, so the tab can show how the list's stocks
  * did after they trended. No AI.
  */
+import { isFund } from "./funds";
 import { listingOf } from "./company-match";
 import type { MarketData, NewsItem } from "../alpaca";
 import { query as q } from "../db";
@@ -51,7 +52,7 @@ export function untokenize(i: StItem): StItem {
 
 const toSnap = (r: Record<string, unknown>): StSnapshot => ({
   id: Number(r.id), date: r.et_date instanceof Date ? r.et_date.toISOString().slice(0, 10) : String(r.et_date).slice(0, 10), slot: r.slot as Slot, takenAt: new Date(r.taken_at as string).toISOString(),
-  market: (r.market as StSnapshot["market"]) ?? [], items: ((r.items as StItem[]) ?? []).map(untokenize).filter((i) => !isCrypto(i)),
+  market: (r.market as StSnapshot["market"]) ?? [], items: ((r.items as StItem[]) ?? []).map(untokenize).filter((i) => !isCrypto(i) && !isFund(i.name)),
 });
 
 export async function stSnapshots(limit = 30): Promise<StSnapshot[]> {
